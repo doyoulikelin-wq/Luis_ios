@@ -1,0 +1,248 @@
+{
+  "version": 1,
+  "method": "2026-12-02 核阅公开主题及保留原问的回复。中文标题为提问意译，英文讨论译为中文。样本用于设计提问入口，答复卡由项目另行撰写。",
+  "items": [
+    {
+      "id": "S01",
+      "community": "PTT Taoism",
+      "title": "《道德经》首章可以借《齐物论》重新断句吗？",
+      "url": "https://www.ptt.cc/bbs/Taoism/M.1649307846.A.4E9.html",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S02",
+      "community": "PTT Taoism",
+      "title": "鸿钧在小说、神谱和自称的师承中是什么身份？",
+      "url": "https://www.ptt.cc/bbs/Taoism/M.1421083695.A.5EC.html",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S03",
+      "community": "PTT Taoism",
+      "title": "正月初九怎样备供，玉皇殿与三清殿的位置有何关系？",
+      "url": "https://www.ptt.cc/bbs/Taoism/M.1233587366.A.78B.html",
+      "kind": "community-question",
+      "language": "zh",
+      "evidence": "回复中引述原问题"
+    },
+    {
+      "id": "S04",
+      "community": "PTT Taoism",
+      "title": "法会上唱的是经文吗，有对应的曲谱吗？",
+      "url": "https://www.ptt.cc/bbs/Taoism/M.1241755314.A.D41.html",
+      "kind": "community-question",
+      "language": "zh",
+      "evidence": "回复中引述原问题"
+    },
+    {
+      "id": "S05",
+      "community": "PTT Folklore",
+      "title": "约好掷筊三次，前后结果不一致还要重问吗？",
+      "url": "https://www.ptt.cc/bbs/Folklore/M.1438849295.A.305.html",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S06",
+      "community": "PTT Folklore",
+      "title": "在特定宫庙请平安符，要先掷筊或过炉吗？",
+      "url": "https://www.ptt.cc/bbs/Folklore/M.1605203606.A.2ED.html",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S07",
+      "community": "PTT Folklore",
+      "title": "家里祭祖，中元还能参加庙里的集体普渡吗？",
+      "url": "https://www.ptt.cc/bbs/Folklore/M.1595328523.A.84D.html",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S08",
+      "community": "PTT Folklore",
+      "title": "合炉后，祖先牌位放家里或放灵骨塔如何权衡？",
+      "url": "https://www.ptt.cc/bbs/Folklore/M.1453895435.A.437.html",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S09",
+      "community": "Dcard 靈異",
+      "title": "怎样理解戒邪淫和个人正常欲望之间的关系？",
+      "url": "https://www.dcard.tw/f/marvel/p/256817248",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S10",
+      "community": "Dcard 靈異",
+      "title": "家奉玄天上帝回祖庙进香，神像和五营旗要怎么准备？",
+      "url": "https://www.dcard.tw/f/marvel/p/237373395",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S11",
+      "community": "PTT Chinese",
+      "title": "《道德经》第二章里的「弗居」和「不去」怎样连起来读？",
+      "url": "https://www.ptt.cc/bbs/Chinese/M.1663128617.A.B43.html",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S12",
+      "community": "Reddit r/taoism",
+      "title": "静坐时陷入自我批评，如何建立能持续的习惯？",
+      "url": "https://www.reddit.com/r/taoism/comments/1mze2iz/advice_for_establishing_a_consistent_sitting/",
+      "kind": "community-question",
+      "language": "en"
+    },
+    {
+      "id": "S13",
+      "community": "Reddit r/taoism",
+      "title": "从关公开始接触道教，面对繁多经典和仪式怎么入门？",
+      "url": "https://www.reddit.com/r/taoism/comments/1s7t9ft/began_studying_taoism_and_theres_too_many_things/",
+      "kind": "community-question",
+      "language": "en"
+    },
+    {
+      "id": "S14",
+      "community": "Reddit r/taoism",
+      "title": "想了解宗教道教的生活实践，可以从哪里找材料？",
+      "url": "https://www.reddit.com/r/taoism/comments/199e6ss/looking_for_resources_about_religious_taoism/",
+      "kind": "community-question",
+      "language": "en"
+    },
+    {
+      "id": "S15",
+      "community": "Reddit r/taoism",
+      "title": "把无为理解成拖延后，如何重新看待工作中的行动？",
+      "url": "https://www.reddit.com/r/taoism/comments/1472j0l/has_wu_wei_ever_trapped_you_in_cultivated/",
+      "kind": "community-question",
+      "language": "en"
+    },
+    {
+      "id": "S16",
+      "community": "命理網 DestinyNet",
+      "title": "一个卦有多条动爻，应该先看本卦还是之卦？",
+      "url": "https://destiny.to/ubbthreads/topic/252847",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S17",
+      "community": "命理網 DestinyNet",
+      "title": "本卦与变卦的判断看似相反，应如何阅读？",
+      "url": "https://destiny.to/ubbthreads/topic/146308",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S18",
+      "community": "命理網 DestinyNet",
+      "title": "用六爻问一个产品，世爻和财爻如何区分？",
+      "url": "https://destiny.to/ubbthreads/ubbthreads.php/ubb/printthread/Board/4/main/113483/type/thread",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S19",
+      "community": "命理網 DestinyNet",
+      "title": "梅花易数报三组数字后如何排卦？",
+      "url": "https://destiny.to/ubbthreads/topic/104097",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S20",
+      "community": "命理網 DestinyNet",
+      "title": "奇门起局的节气与干支对不上，置闰、拆补如何区分？",
+      "url": "https://destiny.to/ubbthreads/topic/42473",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S21",
+      "community": "Dcard 靈異",
+      "title": "同样的八字，有网站说缺水，别处给的喜用又不同，怎么理解？",
+      "url": "https://www.dcard.tw/f/marvel/p/241956809",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S22",
+      "community": "Dcard 命理",
+      "title": "相同资料在两个紫微网站排出的命宫主星不同，先查哪里？",
+      "url": "https://www.dcard.tw/f/fortune_telling/p/252997851",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S23",
+      "community": "PTT PoleStar",
+      "title": "晚子时排紫微命盘，日期怎么填？",
+      "url": "https://www.ptt.cc/bbs/PoleStar/M.1280887936.A.32A.html",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S24",
+      "community": "命理網 DestinyNet",
+      "title": "阳宅所说的纳气门，是住宅的门还是大楼入口？",
+      "url": "https://destiny.to/ubbthreads/topic/141134/4",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S25",
+      "community": "PTT FengShui",
+      "title": "农民历中的移徙和入宅如何区分？",
+      "url": "https://www.ptt.cc/bbs/FengShui/M.1283178547.A.5C3.html",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S26",
+      "community": "PTT Folklore",
+      "title": "搬家时想拜土地公，日历宜入宅又忌祭祀怎么理解？",
+      "url": "https://www.ptt.cc/bbs/Folklore/M.1744904649.A.2B3.html",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S27",
+      "community": "Dcard 靈異",
+      "title": "梦中的场景后来相似地发生，该怎样理解这种巧合？",
+      "url": "https://www.dcard.tw/f/marvel/p/226067482",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "S28",
+      "community": "PTT WomenTalk",
+      "title": "家里中秋惯用老婆饼送礼，它和月饼应当怎样区分？",
+      "url": "https://www.ptt.cc/bbs/WomenTalk/M.1696172505.A.53E.html",
+      "kind": "community-question",
+      "language": "zh"
+    },
+    {
+      "id": "R01",
+      "community": "上海市徐汇区人民检察院",
+      "title": "以挽回感情为由收取法事费用的案例",
+      "url": "https://www.sh.jcy.gov.cn/xhjcx/jcyw/dxal/100364.jhtml",
+      "kind": "editorial-reference",
+      "language": "zh"
+    },
+    {
+      "id": "R02",
+      "community": "福建省人民政府门户网站",
+      "title": "道教的全真派和正一派有何区别",
+      "url": "https://www.fj.gov.cn/hdjl/hdjlzsk/mzzjt/zj/202012/t20201224_5500308.htm",
+      "kind": "editorial-reference",
+      "language": "zh"
+    }
+  ]
+}

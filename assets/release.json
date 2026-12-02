@@ -1,0 +1,364 @@
+{
+  "version": 1,
+  "repository": "doyoulikelin-wq/Luis_ios",
+  "tag": "dpsk-taoist-assets-v1",
+  "release_url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/tag/dpsk-taoist-assets-v1",
+  "layout": "concatenate-parts-in-index-order",
+  "archive": {
+    "name": "dpsk-taoist-115-v1.zip",
+    "size": 3320961306,
+    "sha256": "f4abeab3e8c0810277ae9e926c07658516eaeae94158eeea959371890349e9d8"
+  },
+  "parts": [
+    {
+      "index": 1,
+      "name": "dpsk-taoist-115-v1.zip.001",
+      "size": 67108864,
+      "sha256": "3ccbd230cf580b24276106392fe2ee7cadb67ee29b2466ed94b97b51b7e16daa",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.001"
+    },
+    {
+      "index": 2,
+      "name": "dpsk-taoist-115-v1.zip.002",
+      "size": 67108864,
+      "sha256": "20e36a19bd0253eaf38b0f49c199e86e1ffc80bd6a9f42a5c9505d966e192022",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.002"
+    },
+    {
+      "index": 3,
+      "name": "dpsk-taoist-115-v1.zip.003",
+      "size": 67108864,
+      "sha256": "eef06d502bb90555d0db31789f6523011e3a8679836363341a0d36ca74691c55",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.003"
+    },
+    {
+      "index": 4,
+      "name": "dpsk-taoist-115-v1.zip.004",
+      "size": 67108864,
+      "sha256": "55aa91a87c191476b3b1043fd174c5e3ca60c74fa4775929a04797ffaaf2b607",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.004"
+    },
+    {
+      "index": 5,
+      "name": "dpsk-taoist-115-v1.zip.005",
+      "size": 67108864,
+      "sha256": "304aff979a6e1a32e86cf07fae8a5069ae4180ff43eede7c43f003accaf58bf7",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.005"
+    },
+    {
+      "index": 6,
+      "name": "dpsk-taoist-115-v1.zip.006",
+      "size": 67108864,
+      "sha256": "8006944ddda2543668455b47b725d96307300baea9f954559979a8d91df709a4",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.006"
+    },
+    {
+      "index": 7,
+      "name": "dpsk-taoist-115-v1.zip.007",
+      "size": 67108864,
+      "sha256": "f91c22cb448f0aa1de4a85b13bbd20504b563b1bf80743e9b6da48c78524f6bc",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.007"
+    },
+    {
+      "index": 8,
+      "name": "dpsk-taoist-115-v1.zip.008",
+      "size": 67108864,
+      "sha256": "04c6c2fb2988c80a6ec289df71e1e411369b09d0a6ae898df649d75d24f81c91",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.008"
+    },
+    {
+      "index": 9,
+      "name": "dpsk-taoist-115-v1.zip.009",
+      "size": 67108864,
+      "sha256": "a6750b15b9e8a9c23b182e21f7cd01655fbb21ae05ecc0c4a7d4acde9ba6c11e",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.009"
+    },
+    {
+      "index": 10,
+      "name": "dpsk-taoist-115-v1.zip.010",
+      "size": 67108864,
+      "sha256": "9f95dc2aad369cde9302d2ce70a97ee76089967ac631ff5df8ab6b0cdc85b1e1",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.010"
+    },
+    {
+      "index": 11,
+      "name": "dpsk-taoist-115-v1.zip.011",
+      "size": 67108864,
+      "sha256": "344cfd5a70b73baffe00db3a4015695cc0a3beb71239e4280ba363126f5d0d3f",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.011"
+    },
+    {
+      "index": 12,
+      "name": "dpsk-taoist-115-v1.zip.012",
+      "size": 67108864,
+      "sha256": "b416090ce38c95f1a5c08be94c6b53ddfb632b5fa33bf878655733212b5ba6a9",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.012"
+    },
+    {
+      "index": 13,
+      "name": "dpsk-taoist-115-v1.zip.013",
+      "size": 67108864,
+      "sha256": "ce99eda7e7abaca87c8faaedae374b42109b7d9227bd0a1edf4643f8c464f68c",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.013"
+    },
+    {
+      "index": 14,
+      "name": "dpsk-taoist-115-v1.zip.014",
+      "size": 67108864,
+      "sha256": "0b61275ec7aaef7150ccaf266ebe92ee139c09a1069a17e6a7052c02cb40cac1",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.014"
+    },
+    {
+      "index": 15,
+      "name": "dpsk-taoist-115-v1.zip.015",
+      "size": 67108864,
+      "sha256": "a211d89f17a5075b6ee48c331cd6d833e9b46ee116ca7f17bab5efefbf19014f",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.015"
+    },
+    {
+      "index": 16,
+      "name": "dpsk-taoist-115-v1.zip.016",
+      "size": 67108864,
+      "sha256": "4a68028d07356cf2eaac053f3e9b4e56900c6bd76585997654e1bd7d2dcaab8d",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.016"
+    },
+    {
+      "index": 17,
+      "name": "dpsk-taoist-115-v1.zip.017",
+      "size": 67108864,
+      "sha256": "9221abd2436d97e7110ecb7a6fcbeb0b8b90ebe7be097bc8189f12efbc00b99f",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.017"
+    },
+    {
+      "index": 18,
+      "name": "dpsk-taoist-115-v1.zip.018",
+      "size": 67108864,
+      "sha256": "c02644b31a80a8e58c93a2f65a5533b574734bfa703fa2a79df0a0d4b2529eb6",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.018"
+    },
+    {
+      "index": 19,
+      "name": "dpsk-taoist-115-v1.zip.019",
+      "size": 67108864,
+      "sha256": "d9826c18f96e4f40d8cc56b6485c11eab5698e7bf55523fd290e964031c02279",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.019"
+    },
+    {
+      "index": 20,
+      "name": "dpsk-taoist-115-v1.zip.020",
+      "size": 67108864,
+      "sha256": "1a90f4685c3247873235ac98a6fc442a7d241978a2c6a70a8a948aa76dc5f988",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.020"
+    },
+    {
+      "index": 21,
+      "name": "dpsk-taoist-115-v1.zip.021",
+      "size": 67108864,
+      "sha256": "9783b3f66217bb5de105a5512bea1743341517cf49cdcc51ac6848132783d8ee",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.021"
+    },
+    {
+      "index": 22,
+      "name": "dpsk-taoist-115-v1.zip.022",
+      "size": 67108864,
+      "sha256": "32e1b2ca3d76792473f19daafc9736b441bc769309c1479b0d43e188009babda",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.022"
+    },
+    {
+      "index": 23,
+      "name": "dpsk-taoist-115-v1.zip.023",
+      "size": 67108864,
+      "sha256": "c2e4b26b76377f1932613828b332cd2670aa04c6453da06233223d7920576965",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.023"
+    },
+    {
+      "index": 24,
+      "name": "dpsk-taoist-115-v1.zip.024",
+      "size": 67108864,
+      "sha256": "7db20f5009ca6351b1bb871f3197bb3d2d9fe5f40d01e65c2fe03f7b7d16c4ad",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.024"
+    },
+    {
+      "index": 25,
+      "name": "dpsk-taoist-115-v1.zip.025",
+      "size": 67108864,
+      "sha256": "82887f8af737a8064374ecce4643bd848339194f27a2f9a44627775f3f185a4d",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.025"
+    },
+    {
+      "index": 26,
+      "name": "dpsk-taoist-115-v1.zip.026",
+      "size": 67108864,
+      "sha256": "4dcf6c4becd1e9609a4ec843b5e08339923372fb8b53b67081515782dc343507",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.026"
+    },
+    {
+      "index": 27,
+      "name": "dpsk-taoist-115-v1.zip.027",
+      "size": 67108864,
+      "sha256": "8c10f8905ff1decc097d0a749e01f94253cf30e6e8e3ad695ed84373604c3942",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.027"
+    },
+    {
+      "index": 28,
+      "name": "dpsk-taoist-115-v1.zip.028",
+      "size": 67108864,
+      "sha256": "e074f70580adac039f602a7b7972305bc3a1c1107bed19e133386b4e45b95258",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.028"
+    },
+    {
+      "index": 29,
+      "name": "dpsk-taoist-115-v1.zip.029",
+      "size": 67108864,
+      "sha256": "7e5f6656fd57ae6d9fbe63963bd6be18823690d31fa0198e87481915c20095b9",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.029"
+    },
+    {
+      "index": 30,
+      "name": "dpsk-taoist-115-v1.zip.030",
+      "size": 67108864,
+      "sha256": "8ffd6ecf3a58ed5f38b266c402ded85660fecefe3c5e18100aa45a54dbbd1c61",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.030"
+    },
+    {
+      "index": 31,
+      "name": "dpsk-taoist-115-v1.zip.031",
+      "size": 67108864,
+      "sha256": "15a51403c285d95ee57d53dd1f4bbc28551f2385799382d8affbb8f2d7897646",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.031"
+    },
+    {
+      "index": 32,
+      "name": "dpsk-taoist-115-v1.zip.032",
+      "size": 67108864,
+      "sha256": "e109f86a0c6bd4f1b40567bbf7abf7d137001c07cb755d3e45d3510920ae3dd6",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.032"
+    },
+    {
+      "index": 33,
+      "name": "dpsk-taoist-115-v1.zip.033",
+      "size": 67108864,
+      "sha256": "d54c5b3c01514b31058fd8c188f50253d591dcd9fba018e4c0d2e46d61d73b39",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.033"
+    },
+    {
+      "index": 34,
+      "name": "dpsk-taoist-115-v1.zip.034",
+      "size": 67108864,
+      "sha256": "e12578e2c584b35331256db0f79af4ce9940e97be027b32bfcb7701ff349cf03",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.034"
+    },
+    {
+      "index": 35,
+      "name": "dpsk-taoist-115-v1.zip.035",
+      "size": 67108864,
+      "sha256": "0490a28acd26754ce6b4a1a24c919ecdce413d2c9aacdc1ae17157a46185e5e2",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.035"
+    },
+    {
+      "index": 36,
+      "name": "dpsk-taoist-115-v1.zip.036",
+      "size": 67108864,
+      "sha256": "b895cd156e5b32108e2af0a03d06da8c983cbdef1cce72ebbc2eb6a5290b48da",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.036"
+    },
+    {
+      "index": 37,
+      "name": "dpsk-taoist-115-v1.zip.037",
+      "size": 67108864,
+      "sha256": "6d6583038ba13c151dbbc228cab5f477d3c92a24a23eb3d69ef70981872235c2",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.037"
+    },
+    {
+      "index": 38,
+      "name": "dpsk-taoist-115-v1.zip.038",
+      "size": 67108864,
+      "sha256": "5685a3c682c8c42d431a4bc8a19ce476077b16f9698630358c1b4826e71f558b",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.038"
+    },
+    {
+      "index": 39,
+      "name": "dpsk-taoist-115-v1.zip.039",
+      "size": 67108864,
+      "sha256": "a4fd40f23e78a7c354c9f4f87567f9b1e02838b783ed4ff24e20097557510dd2",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.039"
+    },
+    {
+      "index": 40,
+      "name": "dpsk-taoist-115-v1.zip.040",
+      "size": 67108864,
+      "sha256": "cbb39eb3133084a586a8e42f549e1d257751631796d7d01f52908443199e4be9",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.040"
+    },
+    {
+      "index": 41,
+      "name": "dpsk-taoist-115-v1.zip.041",
+      "size": 67108864,
+      "sha256": "0b21a1cf26afec2ae6c10b2a9009a69c6c60451aced3361cc6d5b2c93a5749a9",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.041"
+    },
+    {
+      "index": 42,
+      "name": "dpsk-taoist-115-v1.zip.042",
+      "size": 67108864,
+      "sha256": "83302e65572de76344317ad53c3468cc6a981ba0840635e5da4613db25fc64a9",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.042"
+    },
+    {
+      "index": 43,
+      "name": "dpsk-taoist-115-v1.zip.043",
+      "size": 67108864,
+      "sha256": "37291bc202bbcd20bd4155ea711ad166ba4653342ca68d504a9d929d4e6ca144",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.043"
+    },
+    {
+      "index": 44,
+      "name": "dpsk-taoist-115-v1.zip.044",
+      "size": 67108864,
+      "sha256": "9577270b21c6f12dce45c4903556490d046efc198bda80d1e1040f86dc256ab4",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.044"
+    },
+    {
+      "index": 45,
+      "name": "dpsk-taoist-115-v1.zip.045",
+      "size": 67108864,
+      "sha256": "e4238eda0faa9dd4e7021b4b17df9d5ef285191ef7e5f33cbe12b56d2f12fe40",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.045"
+    },
+    {
+      "index": 46,
+      "name": "dpsk-taoist-115-v1.zip.046",
+      "size": 67108864,
+      "sha256": "3e4672130fcf3212b0090e1993a8f30bf877f6cfbd1adc4c6afa72d3c30403fd",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.046"
+    },
+    {
+      "index": 47,
+      "name": "dpsk-taoist-115-v1.zip.047",
+      "size": 67108864,
+      "sha256": "0a3f0a8d425a57be4d4c6151bfc12b62b676ffc32f8c5a869571dfff64a434be",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.047"
+    },
+    {
+      "index": 48,
+      "name": "dpsk-taoist-115-v1.zip.048",
+      "size": 67108864,
+      "sha256": "c0aa4c5c4cae0260e4634d062d3547f8ae82fd9f28dbf9c5d927737b10279e10",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.048"
+    },
+    {
+      "index": 49,
+      "name": "dpsk-taoist-115-v1.zip.049",
+      "size": 67108864,
+      "sha256": "9f274393ad530f3c4c78bbf3670dd48f3869c11800f2e47c57f1b659571a151f",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.049"
+    },
+    {
+      "index": 50,
+      "name": "dpsk-taoist-115-v1.zip.050",
+      "size": 32626970,
+      "sha256": "0ceec5b235344343b1920e7964a0e5ba39bcb664a615626e579db28a08e777b4",
+      "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v1/dpsk-taoist-115-v1.zip.050"
+    }
+  ]
+}

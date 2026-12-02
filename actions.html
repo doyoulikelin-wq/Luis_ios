@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f7f5ec"><title>动作索引 · 问道</title>
+  <link rel="stylesheet" href="./app/style.css"><link rel="stylesheet" href="./app/actions.css">
+</head>
+<body>
+  <a class="skip" href="#filter-action">跳至动作搜索</a>
+  <header class="masthead">
+    <a class="wordmark" href="./index.html" aria-label="问道首页"><span class="seal" aria-hidden="true">道</span><span>问道</span></a>
+    <nav aria-label="页面导航"><a href="./index.html#ask">道长问答</a><a href="#library">动作索引</a></nav>
+  </header>
+  <main>
+    <section class="action-hero" aria-labelledby="page-title">
+      <div class="action-heading"><h1 id="page-title">动作索引</h1><p id="summary">115 项动作与待机素材</p></div>
+      <div class="action-desk">
+        <figure class="companion">
+          <figcaption><h2>大肥鱼道长</h2><span class="state" id="animation-state" aria-live="polite">准备中</span></figcaption>
+          <div class="stage action-stage"><img id="poster" src="./assets/poster.png" width="640" height="360" alt=""><canvas id="stage" width="640" height="360" aria-label="道长动作预览"></canvas></div>
+        </figure>
+        <article id="selection" class="selection" tabindex="-1" aria-label="所选动作">
+          <div class="selection-heading"><span id="chosen-id" class="folio">01</span><h2 id="chosen-name">待机呼吸休闲</h2></div>
+          <p class="selection-meta" id="meta"></p>
+          <div class="selection-controls"><button class="primary" type="button" id="play" disabled>播放动作</button><a id="release" href="https://github.com/doyoulikelin-wq/Luis_ios/releases/tag/dpsk-taoist-assets-v1">获取完整素材</a></div>
+          <p class="notice" role="status" id="notice"></p>
+          <div class="install-tip" id="install" hidden><p>还原完整 ZIP 后，在仓库目录运行</p><code id="command"></code></div>
+          <details class="details media-details"><summary>查看两种视频的路径与 SHA-256</summary><dl id="media"></dl></details>
+        </article>
+      </div>
+    </section>
+    <section class="index" id="library" aria-labelledby="browse-title">
+      <div class="index-heading"><div><h2 id="browse-title">全部动作</h2><p id="matches" role="status"></p></div>
+        <div class="action-filters"><div class="filter"><label for="filter-action">查找动作</label><input id="filter-action" type="search" placeholder="输入编号或动作名"></div>
+          <label class="installed-filter"><input id="installed-only" type="checkbox">只看已安装</label></div>
+      </div>
+      <ul id="actions" class="action-grid" aria-label="动作清单"></ul>
+      <p class="notice" id="empty" hidden>没有匹配的动作。可以更换关键词，或取消安装状态筛选。</p>
+    </section>
+    <noscript><p>请开启 JavaScript 以搜索和播放。<a href="./assets/catalog.json">打开完整动作清单</a></p></noscript>
+  </main>
+  <footer class="footer"><a href="./index.html">回到道长问答</a></footer>
+  <script type="module" src="./app/actions.js"></script>
+</body></html>

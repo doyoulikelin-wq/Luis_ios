@@ -1,0 +1,23 @@
+# Library expansions are local; the fourteen reviewed starter atlases ship with the app.
+/assets/media/
+/assets/frames/*
+!/assets/frames/available.json
+!/assets/frames/idle/
+!/assets/frames/02/
+!/assets/frames/04/
+!/assets/frames/15/
+!/assets/frames/16/
+!/assets/frames/18/
+!/assets/frames/20/
+!/assets/frames/24/
+!/assets/frames/74/
+!/assets/frames/75/
+!/assets/frames/90/
+!/assets/frames/95/
+!/assets/frames/102/
+!/assets/frames/113/
+**/.install-*
+/downloads/
+**/__pycache__/
+**/xcuserdata/
+**/.DS_Store

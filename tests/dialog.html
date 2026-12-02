@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>问答与语音回调复验</title>
+<h1>问答与语音回调复验</h1><pre id="result">正在启动本地页面…</pre>
+<iframe title="问答实测" width="800" height="600"></iframe>
+<script type="module">
+const frame=document.querySelector('iframe'), output=document.querySelector('#result');
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const require=(ok,message)=>{ if (!ok) throw Error(message); };
+async function until(check) {
+  const end=performance.now()+24000;
+  while (performance.now()<end) { if (check()) return; await sleep(50); }
+  throw Error('等待页面或动作超时');
+}
+try {
+  frame.src='../index.html#entry-festivals.3';
+  await until(()=>frame.contentDocument?.getElementById('topic-label')?.textContent==='节令与地方岁时');
+  const doc=frame.contentDocument, win=frame.contentWindow, el=id=>doc.getElementById(id);
+  require(el('entry-link').hash==='#entry-festivals.3','单条答复链接错误');
+  const spoken=[];
+  // Capture bridge messages without making the regression test read aloud.
+  Object.defineProperty(win,'webkit',{configurable:true,value:{messageHandlers:{daoVoice:{
+    postMessage: msg=>{if (msg.type==='speak') spoken.push({text:msg.text,id:el('pet-canvas').dataset.clip});}
+  }}}});
+  const ask=q=>{el('question').value=q;el('ask-form').requestSubmit();};
+  el('voice').click();
+  const countBefore=spoken.length;
+  ask('无为和拖延有什么区别？');
+  ask('用神怎么取？');
+  require(el('choices').children.length===2,'两用词未显示两类候选');
+  const choice=Array.from(el('choices').children).find(n=>n.textContent.includes('八字'));
+  choice.click();
+  require(el('reply-title').textContent==='用神怎么取？','澄清丢失了原问');
+  await until(()=>spoken.length>countBefore);
+  const fresh=spoken.slice(countBefore);
+  require(fresh.length===1 && fresh[0].id==='113' && fresh[0].text===el('reply').textContent,'旧语音或动作与新答案错配');
+  ask('我想买八字眉笔画八字眉');
+  require(el('topic-label').textContent==='请补充你的问题','越界问题被强制归类');
+  output.textContent='PASS · 固定链接、两义澄清、原问保留、快速连问、动作首帧语音 token、未收录问法';
+  document.documentElement.dataset.result='pass';
+} catch(error) {
+  output.textContent='FAIL · '+error.message;
+  document.documentElement.dataset.result='fail';
+} finally { frame.remove(); }
+</script></html>

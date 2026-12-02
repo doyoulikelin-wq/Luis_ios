@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><base href="../"><title>道士动画接点复测</title></head>
+<body><canvas id="screen"></canvas><pre id="result">正在比较实际透明画布…</pre>
+<script type="module">
+import {mountPlayer} from './app/player.js';
+
+const screen = document.getElementById('screen');
+const result = document.getElementById('result');
+const check = (ok, message) => { if (!ok) throw new Error(message); };
+const library = await (await fetch('assets/catalog.json')).json();
+const byId = new Map(library.actions.map(clip => [clip.id, clip]));
+const idle = byId.get(library.idleId);
+const reference = new Map();
+const starts = [];
+const errors = [];
+let state, player, scheduled;
+let time = performance.now();
+window.requestAnimationFrame = callback => { scheduled = callback; return 1; };
+window.cancelAnimationFrame = () => { scheduled = null; };
+
+function step() {
+  const fn = scheduled;
+  check(fn, '播放器没有调度下一帧');
+  time += 1000 / library.fps + 0.001;
+  fn(time);
+}
+const phase = () => Number(screen.dataset.frame);
+const backgrounds = ['#000', '#fff'].map(color => {
+  const canvas = document.createElement('canvas');
+  canvas.width = library.width;
+  canvas.height = library.height;
+  const ctx = canvas.getContext('2d', {willReadFrequently: true});
+  return () => {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(screen, 0, 0);
+    return new Uint32Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
+  };
+});
+function remember(index) {
+  if (index < 8 || index >= idle.length - 8) reference.set(index, backgrounds.map(capture => capture()));
+}
+function compare(index, context) {
+  for (let bg = 0; bg < backgrounds.length; bg++) {
+    const expected = reference.get(index)[bg];
+    const pixels = backgrounds[bg]();
+    for (let i = 0; i < pixels.length; i++) {
+      if (pixels[i] !== expected[i]) throw new Error(`${context} 底色 ${bg} 第 ${i} 像素与呼吸不符`);
+    }
+  }
+}
+async function waitForDecode(id) {
+  const end = performance.now() + 25000;
+  while (state.loading && performance.now() < end) await new Promise(resolve => setTimeout(resolve, 10));
+  check(!state.loading && state.pendingId === id, '动作未备好 ' + id + ' ' + errors);
+}
+try {
+  player = await mountPlayer(screen, {
+    onState: value => { state = value; },
+    onStart: (id, token) => starts.push([id, token, screen.dataset.clip, phase()]),
+    onError: error => errors.push(String(error))
+  });
+  check(player.ids.length === 115 && state.activeId === '01' && phase() === 0, '待机没有从第0帧开始');
+  check(!player.queue('01', 0) && !player.queue('999', 0), '不可触发的编号进入队列');
+  time = performance.now();
+  remember(0);
+  for (let f = 1; f < idle.length; f++) {
+    step();
+    check(phase() === f && screen.dataset.clip === '01', '待机跳帧 ' + f);
+    remember(f);
+  }
+
+  const selection = new URLSearchParams(location.search).get('scope') === 'installed'
+    ? player.availableIds : library.bundled;
+  const actions = selection.filter(id => id !== idle.id);
+  const schedule = async i => {
+    const id = actions[i];
+    player.queue(actions[(i + 1) % actions.length], '撤回');
+    player.cancelPending();
+    player.queue(actions[(i + 2) % actions.length], '被替换');
+    player.queue(id, '旧对话');
+    player.queue(id, '对话-' + id);
+    await waitForDecode(id);
+  };
+  await schedule(0);
+  let compared = 0;
+  for (let i = 0; i < actions.length; i++) {
+    const id = actions[i], clip = byId.get(id);
+    for (let f = 0; f < clip.length; f++) {
+      step();
+      check(screen.dataset.clip === id && phase() === f, `${id} 播放顺序在 ${f} 中断`);
+      if (f === 0) {
+        check(JSON.stringify(starts.at(-1)) === JSON.stringify([id, '对话-' + id, id, 0]), '台词和首帧错位');
+        if (i + 1 < actions.length) await schedule(i + 1);
+      }
+      if (f < 8 || f >= clip.length - 8) {
+        compare(f < 8 ? f : idle.length - clip.length + f, id + '/' + f);
+        compared += 2;
+      }
+    }
+    for (let f = 0; f < idle.length; f++) {
+      step();
+      check(screen.dataset.clip === '01' && phase() === f, `从${id}回到待机时 ${f} 错相`);
+    }
+  }
+  check(!errors.length && starts.length === actions.length, '多触发或未触发的台词');
+  result.textContent = JSON.stringify({status:'pass', actions: actions.length, darkAndLightFrames: compared,
+      differingPixels:0, checkedSpeechTokens:starts.length});
+  document.body.dataset.status = 'pass';
+} catch (error) {
+  result.textContent = String(error.stack || error);
+  document.body.dataset.status = 'fail';
+} finally { player?.dispose(); }
+</script></body></html>

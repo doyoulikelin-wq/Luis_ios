@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f7f5ec">
+  <title>问道 · 大肥鱼道长问答</title>
+  <link rel="stylesheet" href="./app/style.css">
+</head>
+<body>
+  <a class="skip" href="#question">跳至提问</a>
+  <header class="masthead">
+    <a class="wordmark" href="#ask" aria-label="问道，返回提问"><span class="seal" aria-hidden="true">道</span><span>问道</span></a>
+    <nav aria-label="页面导航"><a href="#ask">道长问答</a><a href="#topics">主题索引</a></nav>
+  </header>
+  <main>
+    <section class="desk" id="ask" aria-label="问答台">
+      <figure class="companion">
+        <figcaption><h2>大肥鱼道长</h2><span id="player-state" class="state">准备中</span></figcaption>
+        <button type="button" id="pet-touch" class="stage" aria-label="轻触道长，打个招呼">
+          <img id="poster" src="./assets/poster.png" width="640" height="360" alt="">
+          <canvas id="pet-canvas" width="640" height="360" aria-hidden="true"></canvas>
+        </button>
+        <div class="stage-tools"><button id="greet" class="quiet" type="button">打个招呼</button><button id="voice" class="voice" type="button" aria-pressed="false">开启语音</button></div>
+        <p id="media-notice" class="notice" role="status" hidden></p>
+      </figure>
+      <div class="conversation">
+        <h1>向道长请教</h1>
+        <p class="intro">聊聊道家典籍、宫观礼俗与传统术数。</p>
+        <form id="ask-form">
+          <label for="question">你的问题</label>
+          <div class="composer">
+            <textarea id="question" name="question" rows="3" maxlength="1000" placeholder="例如：第一次进道观怎么上香，要带供品吗？" required></textarea>
+            <div class="composer-end"><button class="primary" id="submit-question" type="submit" disabled>请教道长 <span aria-hidden="true">↗</span></button></div>
+          </div>
+        </form>
+        <div id="starters" class="starters" hidden><p>可以这样问</p><div class="chips" id="starter-list"></div></div>
+        <p class="notice" role="status" id="data-notice" hidden></p>
+        <article class="answer" id="answer" aria-labelledby="reply-title" hidden>
+          <div class="answer-head"><span class="answer-author">道长答</span><span id="topic-label" class="topic-label"></span></div>
+          <h2 id="reply-title"></h2>
+          <p id="reply" class="reply" aria-live="polite" aria-atomic="true"></p>
+          <div id="choices" class="chips" aria-label="澄清问题"></div>
+          <a id="entry-link" class="topic-label" hidden>本条问答的固定链接</a>
+          <details id="source-detail" class="details" hidden><summary>查看提问出处与延伸阅读</summary><ul id="sources"></ul></details>
+          <details id="correction" class="details" hidden>
+            <summary>改选主题</summary>
+            <div class="correction"><label for="correct-topic">用哪个主题理解刚才的问题？</label><select id="correct-topic"></select><button type="button" id="apply-topic" class="small-button">按此主题回答</button></div>
+          </details>
+          <div id="followups" class="followups" hidden><h3>继续问</h3><div class="chips" id="followup-list"></div></div>
+        </article>
+      </div>
+    </section>
+    <section class="index" id="topics" aria-labelledby="index-title">
+      <div class="index-heading"><div><h2 id="index-title">主题索引</h2><p id="topic-count">按主题查看社区问题</p></div>
+        <div class="filter"><label for="filter">筛选主题</label><input type="search" id="filter" placeholder="搜索主题或问法"></div>
+      </div>
+      <div class="topic-grid" id="topic-grid"></div>
+      <p class="notice" id="no-topics" hidden>没有匹配的主题。试试换个词，或直接向道长提问。</p>
+      <article class="topic-detail" id="topic-detail" tabindex="-1" hidden>
+        <div class="topic-detail-head"><h3 id="detail-title"></h3><a href="#topics" class="close-detail">收起</a></div>
+        <p id="detail-description" hidden></p><ul class="example-list" id="detail-examples"></ul>
+      </article>
+    </section>
+    <noscript><p>请开启 JavaScript 以使用问答和动画。<a href="./data/topics.json">查看问题索引数据</a></p></noscript>
+  </main>
+  <footer class="footer"><a href="./actions.html">115 项动作索引 <span aria-hidden="true">↗</span></a></footer>
+  <script type="module" src="./app/ui.js"></script>
+</body>
+</html>

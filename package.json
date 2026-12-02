@@ -1,0 +1,6 @@
+{
+  "name": "luis-ios-wendao",
+  "private": true,
+  "type": "module",
+  "scripts": {"test": "node --test tests/router.test.js"}
+}
