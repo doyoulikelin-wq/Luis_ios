@@ -2,5 +2,5 @@
   "name": "luis-ios-wendao",
   "private": true,
   "type": "module",
-  "scripts": {"test": "node --test tests/router.test.js"}
+  "scripts": {"test": "node --test tests/router.test.js tests/video-review-state.test.js"}
 }

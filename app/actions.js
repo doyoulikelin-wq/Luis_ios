@@ -19,6 +19,14 @@ async function run() {
     read('catalog.json'), read('frames/available.json').catch(() => null), read('release.json').catch(() => null)
   ]);
   const clips = new Map(catalog.actions.map(clip => [clip.id, clip]));
+  if (['http:', 'https:'].includes(location.protocol)) {
+    fetch('./review-media/available.json')
+      .then(response => response.ok ? response.json() : null)
+      .then(info => {
+        if (info?.archiveSha256 === catalog.archive.sha256 && info.available?.length) get('review-link').hidden = false;
+      })
+      .catch(() => {});
+  }
   const confirmed = install?.archiveSha256 === catalog.archive.sha256 ? install : null;
   const available = new Set([...catalog.bundled, ...(confirmed?.ids ?? [])].filter(id => clips.has(id)));
   const videos = new Set(confirmed?.mediaIds ?? []);

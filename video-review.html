@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5ee">
+  <title>动画审核 · 问道</title>
+  <link rel="stylesheet" href="./app/video-review.css">
+</head>
+<body>
+  <a class="skip" href="#viewer">跳至当前视频</a>
+  <header class="mast"><div class="mast-inner">
+    <a class="brand" href="./index.html"><span class="seal" aria-hidden="true">道</span>问道</a>
+    <span class="mast-divider" aria-hidden="true"></span><a class="library" href="./actions.html">动作库</a>
+    <button id="export" class="outline export" disabled><span aria-hidden="true">↓</span> 导出审核记录</button>
+  </div></header>
+  <main>
+    <div class="page-head">
+      <div><h1>动画审核</h1><p>先逐条看成片，再为有问题的视频标注发生时间。</p></div>
+      <ol class="phases" aria-label="审核流程"><li id="phase-one" class="active"><span>1</span>画面初审</li><li aria-hidden="true" class="connector"></li><li id="phase-two"><span>2</span>时间标注</li></ol>
+    </div>
+    <p id="storage-notice" class="alert" role="status" hidden></p>
+    <p id="boot" class="loading" role="status">正在读取动画清单…</p>
+    <div id="workspace" class="workspace" hidden>
+      <section id="viewer" class="viewer card" aria-labelledby="clip-name">
+        <header class="clip-head"><div class="clip-title"><span id="clip-id" class="clip-id"></span><h2 id="clip-name"></h2></div><span id="clip-meta" class="meta"></span></header>
+        <div class="screen" id="screen">
+          <video id="video" muted playsinline preload="auto" aria-label="当前审核视频"></video>
+          <p id="media-error" class="media-error" role="alert" hidden></p>
+        </div>
+        <div class="transport">
+          <button class="play-btn" id="play" aria-label="播放" title="播放或暂停（空格）" disabled><i class="play-icon" aria-hidden="true"></i></button>
+          <span class="clock" id="now">0.000</span>
+          <input id="seek" type="range" min="0" max="1" value="0" step="any" aria-label="视频播放进度（秒）" disabled>
+          <span class="clock total" id="duration">0.000 s</span>
+          <button class="replay" id="replay" title="从头重播" disabled>重播</button>
+        </div>
+        <div class="frame-tools" id="frame-tools" hidden><span id="frame-count"></span><button class="outline" id="back-frame">上一帧</button><button class="outline" id="next-frame">下一帧</button></div>
+      </section>
+      <aside class="decision card" aria-labelledby="decision-heading">
+        <div class="round-line"><span class="round" id="round">第一轮</span><span id="counter"></span></div>
+        <progress id="progress" value="0" max="1" aria-label="本轮已完成"></progress>
+        <h2 id="decision-heading">这段视频有问题吗？</h2>
+        <p id="hint" class="hint">选择后自动播放下一条。</p>
+        <div id="screen-actions" class="vote">
+          <button class="choice good" id="ok" disabled><span class="choice-icon" aria-hidden="true">✓</span>没有问题</button>
+          <button class="choice bad" id="issue" disabled><span class="choice-icon" aria-hidden="true">!</span>有问题</button>
+        </div>
+        <div id="detail-actions" hidden>
+          <label class="time-label" for="seconds">问题发生在第几秒？</label>
+          <div class="time-entry"><input id="seconds" type="number" min="0" step="any" inputmode="decimal" placeholder="如 4.540"><span>秒</span><button id="add-time" class="outline" type="button">添加</button></div>
+          <button id="capture" class="capture" type="button">＋ 记下当前时间</button>
+          <ul id="marks" class="marks" aria-label="已标注时间点"></ul>
+          <button id="save-times" class="choice good save" type="button">保存并继续 <span aria-hidden="true">→</span></button>
+        </div>
+        <p id="feedback" class="feedback" role="status" hidden></p>
+        <div class="queue-counts"><div><strong id="ok-count">0</strong><span>没有问题</span></div><div><strong id="issue-count">0</strong><span>有问题</span></div><div><strong id="left-count">0</strong><span id="left-label">待初审</span></div></div>
+      </aside>
+    </div>
+    <section id="finished" class="finished card" hidden><div class="done-mark" aria-hidden="true">✓</div><h2>审核完成</h2><p id="done-summary"></p><button id="done-export" class="choice good">导出审核记录</button></section>
+    <details id="history" class="history card" hidden>
+      <summary><strong>审核清单</strong><span id="history-count"></span></summary>
+      <p>选择已审的视频可以修改判断或时间点。</p>
+      <div id="history-list" class="history-list"></div>
+    </details>
+    <footer id="foot" hidden><span class="saved-dot" aria-hidden="true"></span><span id="save-status">审核进度保存在当前浏览器。</span></footer>
+  </main>
+  <script type="module" src="./app/video-review.js"></script>
+</body>
+</html>
