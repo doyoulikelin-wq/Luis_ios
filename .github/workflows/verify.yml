@@ -16,7 +16,7 @@ jobs:
           node-version: '22'
       - run: npm test
       - run: python3 tools/build_index.py --check
-      - run: python3 -m unittest discover -s tests -p test_serve_video_review.py
+      - run: python3 -m unittest discover -s tests -p 'test_serve*review.py'
   character-video:
     runs-on: ubuntu-latest
     steps:

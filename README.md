@@ -36,6 +36,10 @@ python tools/install_assets.py downloads/dpsk-taoist-115-v1.zip
 
 ## 验证与维护
 
+已有二次复核报告时，可对仍标为疑点的动画逐条填写意见。运行 `python tools/serve_disputed_review.py --report-root 报告目录` 后打开[疑点复核页](http://127.0.0.1:8767/)。页面会播放已截取的片段，也能按原片帧号查看截图、把当前帧引用到意见里。点击「保存并看下一条」将答复写入报告目录内单独的 JSON 文件，刷新后可以继续填写。
+
+本次报告目录已带全部截取素材。其他报告需从发行原片制作时，安装 PyAV 和 Pillow 后运行 `python tools/build_disputed_evidence.py --report-root 报告目录 --assets 发行素材目录`。工具按 `复核结果.json` 中的原标点及复核代表帧截取，并与原片解码像素逐帧比对。
+
 在仓库根目录运行 `python tools/serve_video_review.py`，打开[本机动画审核页](http://127.0.0.1:8765/video-review.html)。服务使用已安装的 MP4，或用 `--assets 解包目录` 指向完整发行素材。第一轮从 01 起逐条播放，选择“没有问题”或“有问题”后进入下一条。第二轮仅回看标记为有问题的视频，可以输入秒数、暂停取点或逐帧定位，同一条可记多个时间点。审核进度保存在当前浏览器，支持在清单中改判，结果可导出为包含素材编号、秒数、零基帧号及视频 SHA-256 的 JSON。
 
 人物动画按 12 类缺陷逐项验收。动作 93 的双下颌已作为真实失败样本固定下来，当前全库人物复核为 1 项确认失败、114 项待审。[缺陷分类、阶段对照与验收结果](docs/人物动画缺陷与验收.md) · [复跑人物基准](benchmarks/character_video/README.md)

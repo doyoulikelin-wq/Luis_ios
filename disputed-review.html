@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5ef"><title>疑点复核 · 问道</title>
+  <link rel="stylesheet" href="/app/video-review.css"><link rel="stylesheet" href="/app/disputed-review.css">
+</head>
+<body>
+  <a class="skip" href="#opinion">跳至填写意见</a>
+  <header class="mast"><div class="mast-inner"><span class="brand"><span class="seal" aria-hidden="true">道</span>问道</span>
+    <span class="mast-divider" aria-hidden="true"></span><span class="library">动画审核</span>
+    <a class="outline report-link" href="http://127.0.0.1:8766/" target="_blank" rel="noopener">完整复核报告 ↗</a></div></header>
+  <main>
+    <div class="page-head"><div><h1>疑点复核</h1><p>对照片段与原帧，写下你的判断。</p></div>
+      <div class="overall" hidden id="overall"><div><span>已填写</span><strong id="count"></strong></div><progress id="progress" aria-label="已填写数量"></progress></div></div>
+    <p id="boot" role="status">正在读取疑点与截帧…</p>
+    <div class="workspace" id="workspace" hidden>
+      <section class="card viewer" aria-labelledby="name">
+        <div class="clip-head"><div class="clip-title"><span class="clip-id" id="clip-id"></span><h2 id="name"></h2></div><a id="full-video" class="meta" target="_blank" rel="noopener">完整视频 ↗</a></div>
+        <div class="window-nav"><label for="window">截取片段</label><select id="window"></select></div>
+        <div class="screen"><video id="movie" controls loop muted playsinline preload="auto" aria-label="疑点片段"></video><img id="still" alt="" hidden><p class="media-error" id="media-message" role="status" hidden></p></div>
+        <div class="display-controls"><div class="mode" aria-label="查看方式"><button id="play-mode" aria-pressed="true">片段回放</button><button id="still-mode" aria-pressed="false">查看原帧</button></div><output id="position" class="timecode"></output></div>
+        <div class="film">
+          <div class="film-head"><h3>逐帧对照</h3><label>跳至标记 <select id="mark-select" aria-label="跳至原标点或复核代表帧"></select></label></div>
+          <div class="strip"><button id="prev-frame" class="arrow" aria-label="上一帧">‹</button><div id="thumbs" class="thumbs"></div><button id="next-frame" class="arrow" aria-label="下一帧">›</button></div>
+        </div>
+      </section>
+      <section class="decision card" aria-labelledby="opinion-label">
+        <div class="round-line"><span class="round" id="ordinal"></span><span id="initial"></span></div>
+        <h3 class="subhead">这段的疑点</h3><p id="finding"></p>
+        <details class="scope"><summary>查看复核依据</summary><p id="scope"></p></details>
+        <form id="entry">
+          <label id="opinion-label" class="form-heading" for="opinion">你的意见</label>
+          <textarea id="opinion" rows="4" placeholder="写下你看到的问题，或说明为什么可以保留。" required></textarea>
+          <div class="aux"><button id="cite" type="button" class="capture">＋ 引用当前帧</button><span id="draft-status" role="status"></span></div>
+          <label class="verdict-label" for="verdict">结论 <small>选填</small></label>
+          <select id="verdict"><option value="">只记录文字意见</option><option value="confirmed">确认有问题</option><option value="clear">可以保留</option><option value="unsure">暂时无法判断</option></select>
+          <p id="feedback" class="feedback" role="status" hidden></p>
+          <div id="conflict" hidden><p id="other-answer"></p><button type="button" id="use-other" class="outline">载入已保存意见</button><button type="button" id="keep-mine" class="outline">保留本页草稿</button></div>
+          <button id="save-next" class="choice good" type="submit">保存并看下一条 →</button>
+        </form>
+        <div class="navigation"><button id="previous" class="text-button">← 上一条</button><span id="save-label"></span></div>
+      </section>
+    </div>
+    <section class="finished card" id="finished" hidden><div class="done-mark" aria-hidden="true">✓</div><h2>疑点复核已填完</h2><p id="done-summary"></p><button id="edit-first" class="choice good">回看已填意见</button></section>
+    <details id="queue" class="history card" hidden><summary><strong>本轮清单</strong><span id="queue-count"></span></summary><div id="queue-list" class="history-list"></div></details>
+  </main>
+  <script type="module" src="/app/disputed-review.js"></script>
+</body></html>
