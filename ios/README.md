@@ -31,7 +31,10 @@ Windows 已验证 Xcode 工程文件与共享方案可解析、资源构建和�
 
 ```sh
 xcodebuild -project ios/Luis.xcodeproj -scheme Luis -configuration Debug \
-  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/luis-derived CODE_SIGNING_ALLOWED=NO build
+bash ios/smoke.sh /tmp/luis-derived/Build/Products/Debug-iphonesimulator/Luis.app /tmp/luis-smoke
 ```
+
+模拟器脚本运行 Debug 安装包，等待真实 WKWebView 显示 20 个主题、启用提问按钮、在画布绘出待机和建立原生语音桥，并保存本次运行的 `page.json`、`launch.png`。可用 `LUIS_SIMULATOR_UDID` 选择指定设备。
 
 在模拟器或真机中依次点「开启语音」、提交两道不同主题的问题、进入「115 项动作索引」、播放 04，再点社区出处。这样可核对当前回答的朗读、切页停音、完整动作接回呼吸及系统外链。
