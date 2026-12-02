@@ -1,0 +1,181 @@
+{
+  "version": "dpsk-character-v1",
+  "coordinate_system": "零基帧；帧区间两端包含；时间秒为帧号/fps；像素坐标以原始画布左上角为原点。",
+  "decision": "任意一帧可见并经确认的非预期缺陷即拒收；代理阈值只触发复查。未覆盖、不可辨、资料版本不符均不能放行。",
+  "sources": {
+    "issue93": "https://github.com/doyoulikelin-wq/Luis_ios/issues/1",
+    "vbench": "https://github.com/Vchitect/VBench",
+    "vbench2": "https://github.com/Vchitect/VBench/blob/master/VBench-2.0/README.md",
+    "davis": "https://github.com/davisvideochallenge/davis2017-evaluation/blob/master/davis2017/metrics.py",
+    "humanscore": "https://github.com/tiangexiang/HumanScore",
+    "mediapipe": "https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker",
+    "tapvid": "https://tapvid.github.io/",
+    "compbench": "https://github.com/KaiyueSun98/T2V-CompBench",
+    "tecogan": "https://arxiv.org/abs/1811.09393",
+    "animeinterp": "https://github.com/lisiyao21/AnimeInterp",
+    "matting": "https://github.com/PeterL1n/RobustVideoMatting",
+    "legacy": "../../assets/provenance.json"
+  },
+  "families": [
+    {
+      "id": "face_contour",
+      "name": "面部多层轮廓／五官变形",
+      "symptom": "双下颌、双唇线、一只眼短时分裂。",
+      "metric": "在额部定位的脸框内，沿标注的真实边缘量多余平行线的长度占比、间距 px、左右支持列数、最长持续帧和首末帧。",
+      "execution": "case_detector_and_review",
+      "conditional": false,
+      "control": "真衣领、张嘴、闭眼、偏头或遮挡。",
+      "sources": [
+        "issue93",
+        "davis",
+        "vbench2"
+      ]
+    },
+    {
+      "id": "body_anatomy",
+      "name": "肢体与手部解剖",
+      "symptom": "手指粘连、多手、断腕、手臂穿体。",
+      "metric": "在清楚可见的关节上记录应见数与实见数、连接错误帧；同视角可补充骨段长度相对参考骨段的偏差和异常持续帧。",
+      "execution": "annotated_review",
+      "conditional": false,
+      "control": "衣袖、正常遮挡、透视缩短和角色设定的手指数。",
+      "sources": [
+        "humanscore",
+        "vbench2",
+        "mediapipe"
+      ]
+    },
+    {
+      "id": "identity",
+      "name": "人物与服饰一致性",
+      "symptom": "脸型、发色、道冠、领纹或配饰随时间漂移。",
+      "metric": "以本角色定稿的同姿态参考标点和服饰区域对齐，记录标志偏移／脸宽、消失或串换帧数和最长区间。",
+      "execution": "annotated_review",
+      "conditional": false,
+      "control": "转头、明暗、口型和已设定换装。",
+      "sources": [
+        "vbench",
+        "vbench2"
+      ]
+    },
+    {
+      "id": "occlusion",
+      "name": "遮挡顺序与重现",
+      "symptom": "袖口穿过脸、道具从手后跳到手前、遮挡后错位。",
+      "metric": "标注接触区域、预期前后层和可见帧，记录层序翻转帧数、重现后对应点误差／头宽。",
+      "execution": "annotated_review",
+      "conditional": true,
+      "control": "不可见期间不插值充作实测点。",
+      "sources": [
+        "tapvid",
+        "compbench"
+      ]
+    },
+    {
+      "id": "hand_prop",
+      "name": "持物接触与滑移",
+      "symptom": "笔从指尖滑开、拂尘浮动、放手后还黏在手上。",
+      "metric": "仅在动作脚本规定的握持区间跟踪掌心与道具握点，记录相对位移峰值／掌宽、意外脱离帧。",
+      "execution": "annotated_review",
+      "conditional": true,
+      "control": "抛接、松手、道具柔性形变。",
+      "sources": [
+        "tapvid",
+        "compbench"
+      ]
+    },
+    {
+      "id": "body_physics",
+      "name": "支撑、重心和落地",
+      "symptom": "站定时脚滑、落地悬浮、身体瞬移或关节突折。",
+      "metric": "标出落地、支撑段和地面，量支撑点相对地面位移／身高、垂直间隙 px、关节变化峰值和帧号。",
+      "execution": "annotated_review",
+      "conditional": true,
+      "control": "计划中的跳跃、滑步、透视和镜头移动。",
+      "sources": [
+        "humanscore",
+        "vbench2"
+      ]
+    },
+    {
+      "id": "action_order",
+      "name": "动作内容、次序与完成度",
+      "symptom": "说要行礼却只抬手，落地之前已恢复站姿。",
+      "metric": "从动作定义列出必需事件，逐个标首末帧，统计遗漏、错序、错误动作次数和事件时间差。",
+      "execution": "annotated_review",
+      "conditional": false,
+      "control": "待机的预期动作是完整呼吸周期，不能要求它完成手势。",
+      "sources": [
+        "compbench",
+        "vbench"
+      ]
+    },
+    {
+      "id": "binding",
+      "name": "数量与属性绑定",
+      "symptom": "道具增生、左右手互换、符纸和其他对象串色。",
+      "metric": "标注对象、属性和持有者，统计仅在可见段出现的数量差、绑定错误帧和持续时间。",
+      "execution": "annotated_review",
+      "conditional": true,
+      "control": "预期的爱心特效、粒子数量变化及遮挡。",
+      "sources": [
+        "compbench"
+      ]
+    },
+    {
+      "id": "flicker",
+      "name": "局部闪烁或纹理跳动",
+      "symptom": "同一区域一帧变亮又恢复，脸纹在动。",
+      "metric": "全帧三帧窗在黑白底寻找局部亮度脉冲，报告峰值格位置与像素数；语义复核时区分运动边缘、特效与非预期闪烁。",
+      "execution": "whole_clip_candidate_and_review",
+      "conditional": false,
+      "control": "移动边缘、眨眼、计划中的光效。",
+      "sources": [
+        "vbench",
+        "tecogan",
+        "animeinterp"
+      ]
+    },
+    {
+      "id": "motion_detail",
+      "name": "冻结、拖影与细节丢失",
+      "symptom": "动作突然冻住、插帧拖尾，面部线稿在运动中融化。",
+      "metric": "全片报可见 RGBA 完全重复的最长区间；在同一物体同姿态比较线宽 px、锐边扩展和拖尾帧；另审运动意图。",
+      "execution": "whole_clip_duplicate_and_annotated_review",
+      "conditional": false,
+      "control": "动作定格、长停顿、合法运动模糊。",
+      "sources": [
+        "vbench",
+        "tecogan",
+        "animeinterp"
+      ]
+    },
+    {
+      "id": "matte",
+      "name": "透明边缘与灰影",
+      "symptom": "轮廓外灰边、半透明脏团、细线被抠掉。",
+      "metric": "复用已冻结的离体低饱和半透明连通域规则；黑白两底检查灰边与细线；有真值时可逐帧记录 alpha 绝对误差和边界精确率／召回率。",
+      "execution": "legacy_gate_and_review",
+      "conditional": false,
+      "control": "带颜色特效、衣料透光和抗锯齿。",
+      "sources": [
+        "matting",
+        "davis",
+        "legacy"
+      ]
+    },
+    {
+      "id": "idle_seam",
+      "name": "构图尺度与动态呼吸接点",
+      "symptom": "人物大小或中心漂移，回待机时停顿、反向或跳相位。",
+      "metric": "在规定的进入及恢复相位逐帧叠图，统计额外差异像素、框位置／高度差和相邻速度变化；进入接点前另审动作自有帧。",
+      "execution": "legacy_gate_and_review",
+      "conditional": false,
+      "control": "动作中有意伸展、呼吸带来的轻微尺度变化。",
+      "sources": [
+        "legacy",
+        "vbench"
+      ]
+    }
+  ]
+}

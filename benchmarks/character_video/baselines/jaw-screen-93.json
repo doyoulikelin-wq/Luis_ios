@@ -1,0 +1,315 @@
+{
+  "version": 1,
+  "benchmark": "dpsk-jaw-band-1",
+  "action": "93",
+  "release": "https://github.com/doyoulikelin-wq/Luis_ios/releases/tag/dpsk-taoist-assets-v1",
+  "issue": "https://github.com/doyoulikelin-wq/Luis_ios/issues/1",
+  "fps": 24,
+  "frame_origin": 0,
+  "units": {
+    "left_cols": "matching native columns of 15",
+    "right_cols": "matching native columns of 15",
+    "median_band_contrast_8bit": "median of matched columns, RGB code luma 0–255; independent of frame time",
+    "tracking_ncc": "normalized cross correlation"
+  },
+  "fixture_manifest": "fixtures/jaw93/manifest.json",
+  "fixture_manifest_sha256": "67a84ec2e3d76363c0f24fb8d199079eb9efd9b2be4d35a7fd56308028dfa3c6",
+  "human_reference": {
+    "label": "duplicate_jaw",
+    "frames": [
+      109,
+      110,
+      111,
+      112
+    ],
+    "without_duplicate_jaw": [
+      74,
+      75,
+      76,
+      77,
+      103,
+      115,
+      117
+    ],
+    "scope": "v1 cited issue screenshots and byte-bound release extracts only"
+  },
+  "sources": [
+    {
+      "spec_sha256_lf": "d67f676d4d57bf715264c243773b16c8990022e44e99c90075cc35d44ab90f2d",
+      "source": {
+        "kind": "atlas",
+        "action": "93",
+        "sha256": "741f6971b14044fc412fa13ef3c0a95153eb89e34a8192907b3bd7b71ba1da02"
+      },
+      "frames": 130,
+      "expected_frames": 130,
+      "coverage": "complete",
+      "candidate_ranges_inclusive": [
+        [
+          107,
+          114
+        ]
+      ],
+      "untracked_ranges_inclusive": [
+        [
+          78,
+          89
+        ]
+      ],
+      "screening": "review_required",
+      "issue_frame_readings": [
+        {
+          "frame": 109,
+          "dx": 0,
+          "dy": 0,
+          "tracking_ncc": 0.9566,
+          "status": "candidate",
+          "left_cols": 15,
+          "right_cols": 15,
+          "median_band_contrast_8bit": 91.0
+        },
+        {
+          "frame": 110,
+          "dx": 0,
+          "dy": 0,
+          "tracking_ncc": 0.9395,
+          "status": "candidate",
+          "left_cols": 15,
+          "right_cols": 15,
+          "median_band_contrast_8bit": 93.5
+        },
+        {
+          "frame": 111,
+          "dx": 0,
+          "dy": 0,
+          "tracking_ncc": 0.9518,
+          "status": "candidate",
+          "left_cols": 15,
+          "right_cols": 15,
+          "median_band_contrast_8bit": 94.2
+        },
+        {
+          "frame": 112,
+          "dx": 1,
+          "dy": 0,
+          "tracking_ncc": 0.9269,
+          "status": "candidate",
+          "left_cols": 15,
+          "right_cols": 15,
+          "median_band_contrast_8bit": 93.4
+        }
+      ],
+      "negative_control_readings": [
+        {
+          "frame": 74,
+          "dx": -10,
+          "dy": -25,
+          "tracking_ncc": 0.5595,
+          "status": "no_candidate",
+          "left_cols": 0,
+          "right_cols": 0,
+          "median_band_contrast_8bit": 0.0
+        },
+        {
+          "frame": 75,
+          "dx": -10,
+          "dy": -17,
+          "tracking_ncc": 0.534,
+          "status": "no_candidate",
+          "left_cols": 0,
+          "right_cols": 3,
+          "median_band_contrast_8bit": 86.9
+        },
+        {
+          "frame": 76,
+          "dx": -11,
+          "dy": -2,
+          "tracking_ncc": 0.5504,
+          "status": "no_candidate",
+          "left_cols": 0,
+          "right_cols": 2,
+          "median_band_contrast_8bit": 128.7
+        },
+        {
+          "frame": 77,
+          "dx": -12,
+          "dy": 16,
+          "tracking_ncc": 0.5377,
+          "status": "no_candidate",
+          "left_cols": 0,
+          "right_cols": 0,
+          "median_band_contrast_8bit": 0.0
+        },
+        {
+          "frame": 103,
+          "dx": -2,
+          "dy": 1,
+          "tracking_ncc": 0.8904,
+          "status": "no_candidate",
+          "left_cols": 0,
+          "right_cols": 0,
+          "median_band_contrast_8bit": 0.0
+        },
+        {
+          "frame": 115,
+          "dx": 0,
+          "dy": -1,
+          "tracking_ncc": 0.9548,
+          "status": "no_candidate",
+          "left_cols": 0,
+          "right_cols": 0,
+          "median_band_contrast_8bit": 0.0
+        },
+        {
+          "frame": 117,
+          "dx": 0,
+          "dy": -1,
+          "tracking_ncc": 0.9528,
+          "status": "no_candidate",
+          "left_cols": 0,
+          "right_cols": 0,
+          "median_band_contrast_8bit": 0.0
+        }
+      ]
+    },
+    {
+      "spec_sha256_lf": "d67f676d4d57bf715264c243773b16c8990022e44e99c90075cc35d44ab90f2d",
+      "source": {
+        "kind": "decoded_video",
+        "file": "preview.mp4",
+        "sha256": "dbd4b746ccc5abe49f4401c614c0b818baba8369ea5b05bd64cf2925221ac72b"
+      },
+      "frames": 130,
+      "expected_frames": 130,
+      "coverage": "complete",
+      "candidate_ranges_inclusive": [
+        [
+          107,
+          114
+        ]
+      ],
+      "untracked_ranges_inclusive": [
+        [
+          78,
+          89
+        ]
+      ],
+      "screening": "review_required",
+      "issue_frame_readings": [
+        {
+          "frame": 109,
+          "dx": 0,
+          "dy": 0,
+          "tracking_ncc": 0.9566,
+          "status": "candidate",
+          "left_cols": 15,
+          "right_cols": 15,
+          "median_band_contrast_8bit": 91.0
+        },
+        {
+          "frame": 110,
+          "dx": 0,
+          "dy": 0,
+          "tracking_ncc": 0.9395,
+          "status": "candidate",
+          "left_cols": 15,
+          "right_cols": 15,
+          "median_band_contrast_8bit": 93.5
+        },
+        {
+          "frame": 111,
+          "dx": 0,
+          "dy": 0,
+          "tracking_ncc": 0.9518,
+          "status": "candidate",
+          "left_cols": 15,
+          "right_cols": 15,
+          "median_band_contrast_8bit": 94.2
+        },
+        {
+          "frame": 112,
+          "dx": 1,
+          "dy": 0,
+          "tracking_ncc": 0.9269,
+          "status": "candidate",
+          "left_cols": 15,
+          "right_cols": 15,
+          "median_band_contrast_8bit": 93.4
+        }
+      ],
+      "negative_control_readings": [
+        {
+          "frame": 74,
+          "dx": -10,
+          "dy": -25,
+          "tracking_ncc": 0.5595,
+          "status": "no_candidate",
+          "left_cols": 0,
+          "right_cols": 0,
+          "median_band_contrast_8bit": 0.0
+        },
+        {
+          "frame": 75,
+          "dx": -10,
+          "dy": -17,
+          "tracking_ncc": 0.534,
+          "status": "no_candidate",
+          "left_cols": 0,
+          "right_cols": 3,
+          "median_band_contrast_8bit": 86.9
+        },
+        {
+          "frame": 76,
+          "dx": -11,
+          "dy": -2,
+          "tracking_ncc": 0.5504,
+          "status": "no_candidate",
+          "left_cols": 0,
+          "right_cols": 2,
+          "median_band_contrast_8bit": 128.7
+        },
+        {
+          "frame": 77,
+          "dx": -12,
+          "dy": 16,
+          "tracking_ncc": 0.5377,
+          "status": "no_candidate",
+          "left_cols": 0,
+          "right_cols": 0,
+          "median_band_contrast_8bit": 0.0
+        },
+        {
+          "frame": 103,
+          "dx": -2,
+          "dy": 1,
+          "tracking_ncc": 0.8904,
+          "status": "no_candidate",
+          "left_cols": 0,
+          "right_cols": 0,
+          "median_band_contrast_8bit": 0.0
+        },
+        {
+          "frame": 115,
+          "dx": 0,
+          "dy": -1,
+          "tracking_ncc": 0.9548,
+          "status": "no_candidate",
+          "left_cols": 0,
+          "right_cols": 0,
+          "median_band_contrast_8bit": 0.0
+        },
+        {
+          "frame": 117,
+          "dx": 0,
+          "dy": -1,
+          "tracking_ncc": 0.9528,
+          "status": "no_candidate",
+          "left_cols": 0,
+          "right_cols": 0,
+          "median_band_contrast_8bit": 0.0
+        }
+      ]
+    }
+  ],
+  "spec_sha256_lf": "d67f676d4d57bf715264c243773b16c8990022e44e99c90075cc35d44ab90f2d"
+}

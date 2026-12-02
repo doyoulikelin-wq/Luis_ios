@@ -1,0 +1,126 @@
+{
+  "source_release": "https://github.com/doyoulikelin-wq/Luis_ios/releases/tag/dpsk-taoist-assets-v1",
+  "issue": "https://github.com/doyoulikelin-wq/Luis_ios/issues/1",
+  "action": "93",
+  "atlas_digest": "741f6971b14044fc412fa13ef3c0a95153eb89e34a8192907b3bd7b71ba1da02",
+  "frame_origin": 0,
+  "licence": "CC BY-NC-SA 4.0. See ../../../../ASSET-LICENSE.md for character and animation credits. Modification: selected full RGBA frames extracted losslessly from the published atlas, preserving canvas placement.",
+  "frames": [
+    {
+      "frame": 74,
+      "file": "F074.png",
+      "label": "without_duplicate_jaw",
+      "source_page": "frames/93/06.webp",
+      "page_sha256": "da5c15c992ff9bd6f45f6cf94a8f52d44ada647421c9a1e004803487fd9a222c",
+      "png_sha256": "61a465f374f74d49e59b98d68655ea591da47519028f55536e4cb0e4c4a5bdfd",
+      "rgba_sha256": "3401a1b626244698a2c6824bc34e3bce4f7676ff88f7559101f8f44243c00c51"
+    },
+    {
+      "frame": 75,
+      "file": "F075.png",
+      "label": "without_duplicate_jaw",
+      "source_page": "frames/93/06.webp",
+      "page_sha256": "da5c15c992ff9bd6f45f6cf94a8f52d44ada647421c9a1e004803487fd9a222c",
+      "png_sha256": "af5f7aef3ba9e6e6ee676f53d42a23e014ec198d3c5c5c730720a79cfc9554cc",
+      "rgba_sha256": "5921924a4298c7b746b17484603b8e9d0ba5ca4bcd3143c3abd797707be29ac8"
+    },
+    {
+      "frame": 76,
+      "file": "F076.png",
+      "label": "without_duplicate_jaw",
+      "source_page": "frames/93/06.webp",
+      "page_sha256": "da5c15c992ff9bd6f45f6cf94a8f52d44ada647421c9a1e004803487fd9a222c",
+      "png_sha256": "05c327fba55a096454774b18ca975709efbe8007baa9591fd593667da8195466",
+      "rgba_sha256": "1d386f738074b384ce786216beaf27c36c899f14a4f9319450beff06e49ceced"
+    },
+    {
+      "frame": 77,
+      "file": "F077.png",
+      "label": "without_duplicate_jaw",
+      "source_page": "frames/93/06.webp",
+      "page_sha256": "da5c15c992ff9bd6f45f6cf94a8f52d44ada647421c9a1e004803487fd9a222c",
+      "png_sha256": "a4186c07cdad851fc552271a086734c24f69a397b0aa4430585b2f8e68ffef06",
+      "rgba_sha256": "80a68e82ce64ae225b75a7f96827b79aa37ddb817a6995a839dccb7b9b1f6b51"
+    },
+    {
+      "frame": 103,
+      "file": "F103.png",
+      "label": "without_duplicate_jaw",
+      "source_page": "frames/93/08.webp",
+      "page_sha256": "a324af02078ecdd4efb5354457941d2c0c099f182ebab723a733f30ab8e67d4b",
+      "png_sha256": "70771a41265275ea353c16e59e114a02bd8917f231a9ee0c1e581c49da61d34e",
+      "rgba_sha256": "a99bcbb2fb00073a0d499d35c13a2be4d8498e7fd792169159f3793713af781f"
+    },
+    {
+      "frame": 109,
+      "file": "F109.png",
+      "label": "duplicate_jaw",
+      "source_page": "frames/93/09.webp",
+      "page_sha256": "f70995d94fa9c2a333b4e408bdadc1f13a7d31e9082ed0a8cedba6621d2f6b89",
+      "png_sha256": "b1a08b82b354e8200d0bb3e71103223481a7ea786941c59c647699b86c88a276",
+      "rgba_sha256": "6a90692dcece5e73f31f6264fe27f35da942e5674db26dd79091dd7527ecdfed"
+    },
+    {
+      "frame": 110,
+      "file": "F110.png",
+      "label": "duplicate_jaw",
+      "source_page": "frames/93/09.webp",
+      "page_sha256": "f70995d94fa9c2a333b4e408bdadc1f13a7d31e9082ed0a8cedba6621d2f6b89",
+      "png_sha256": "6fb850143612619291b0e841f3431bf4f033fe8fa911f5f8c598553b5acfcdcb",
+      "rgba_sha256": "e856946c0aab118e942c2805e5cb73ea962f1952c2f033a74e2db53dce6a6e48"
+    },
+    {
+      "frame": 111,
+      "file": "F111.png",
+      "label": "duplicate_jaw",
+      "source_page": "frames/93/09.webp",
+      "page_sha256": "f70995d94fa9c2a333b4e408bdadc1f13a7d31e9082ed0a8cedba6621d2f6b89",
+      "png_sha256": "8c5119e5145c1fb687416c4015a8b334df5b9032d740471de8ee981b8f8f4deb",
+      "rgba_sha256": "dcf5b46e67beca962127917ee82b56bd653a55eb8342a8e571effca693480f04"
+    },
+    {
+      "frame": 112,
+      "file": "F112.png",
+      "label": "duplicate_jaw",
+      "source_page": "frames/93/09.webp",
+      "page_sha256": "f70995d94fa9c2a333b4e408bdadc1f13a7d31e9082ed0a8cedba6621d2f6b89",
+      "png_sha256": "7735b2d287c90718a6ff3e447620810d7df2bf8b3b9a5db8bb90b7726b0a554d",
+      "rgba_sha256": "e24392180a94efa5cfd6b401e077fe125fabc40db5906926bc8808b57250e62b"
+    },
+    {
+      "frame": 115,
+      "file": "F115.png",
+      "label": "without_duplicate_jaw",
+      "source_page": "frames/93/09.webp",
+      "page_sha256": "f70995d94fa9c2a333b4e408bdadc1f13a7d31e9082ed0a8cedba6621d2f6b89",
+      "png_sha256": "6e4338e16765faee700cf54daa9ef7301a34102a0ab3c1ce72fb68a1fcf60b50",
+      "rgba_sha256": "c3613543d92abd3a025259a0003a4c6fe1741cc04219ad8f516b0e8595c0ce36"
+    },
+    {
+      "frame": 117,
+      "file": "F117.png",
+      "label": "without_duplicate_jaw",
+      "source_page": "frames/93/09.webp",
+      "page_sha256": "f70995d94fa9c2a333b4e408bdadc1f13a7d31e9082ed0a8cedba6621d2f6b89",
+      "png_sha256": "8e7304250ea2d1f788f5d1edd1d8da8c2efec2ede27fddd37bb8e0504f5d601e",
+      "rgba_sha256": "0de55f5f229460cf81f6add26719bd214a15876b1dc1ee3378423e7b7334f7a5"
+    }
+  ],
+  "source_archive_sha256": "f4abeab3e8c0810277ae9e926c07658516eaeae94158eeea959371890349e9d8",
+  "reference": {
+    "action": "01",
+    "frame": 0,
+    "file": "idle01-F000-upper-face.png",
+    "region_xyxy": [
+      278,
+      125,
+      355,
+      172
+    ],
+    "format": "L8 grayscale conversion over the standard composite, taken from the authenticated RGBA frame",
+    "source_page": "frames/idle/00.webp",
+    "page_sha256": "77ead5b85d51a765e7b6a13ed8fd512d4c4273cb053b51e61a39428fd8dcb41a",
+    "png_sha256": "47bd91815918fe4d79422b2a9241717141abbc18814ec003cd3fd70f5a14ea33",
+    "grey_sha256": "d224dff46a8b753b4c7ab1a9e8bb2a2fe970d11d7c99d6cfc1100beb9f3407e4"
+  }
+}

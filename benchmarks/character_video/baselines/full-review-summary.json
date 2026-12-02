@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "benchmark": "character-transition-review-v1",
+  "release": "dpsk-taoist-assets-v1",
+  "issue": "https://github.com/doyoulikelin-wq/Luis_ios/issues/1",
+  "issue_reporter": "doyoulikelin-wq",
+  "catalog_sha256": "1f23bda468553ece44d89c01a1787bbb9a2527d96b4cf260cc776fa8b5eb8d52",
+  "catalog_sha256_lf": "ff8b3267206627c5798465490a5b9a004b77b17ba61e99a049f5d75ff9c5a2bf",
+  "scope": "listed windows and fixed ROI on black and white only",
+  "fps": 24,
+  "roi_xyxy": [
+    220,
+    80,
+    420,
+    240
+  ],
+  "backgrounds": [
+    "black",
+    "white"
+  ],
+  "event_windows": {
+    "93": [
+      [
+        74,
+        77
+      ],
+      [
+        105,
+        115
+      ]
+    ]
+  },
+  "frame_numbering": "zero-based inclusive",
+  "selected_items": 115,
+  "frames_decoded": 15315,
+  "distinct_frames_in_sheets": 5524,
+  "sheets": 232,
+  "evidence": {
+    "file": "93-return-jaw.png",
+    "sha256": "71754c49e618f1ffb457eaf9e1fe62369f012059e671b2297823ee94277090a2",
+    "parent_sheet_sha256": "7c11723c4c67203115b72bd9c994bb0e8e02b17e11ee6f9b6f722808d04c8db6",
+    "frames": [
+      105,
+      109,
+      111,
+      115
+    ],
+    "canvas_roi_xyxy": [
+      260,
+      152,
+      374,
+      220
+    ],
+    "resampling": "2x nearest neighbour; same canvas rectangle for every frame, black and white backgrounds",
+    "attribution": "溟月角色原型 @上善无形，鲸鱼娘设计 @ZipZipPipe。道士装动作图集取自本仓库发行包，固定裁切、添加帧号并放大。",
+    "source": "https://github.com/doyoulikelin-wq/Luis_ios/releases/tag/dpsk-taoist-assets-v1",
+    "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "replay": {
+    "command_from_repo": "python benchmarks/character_video/review_batch.py --assets \"<installed or unpacked assets>\" --out \"<output>\" --event 93:74-77 --event 93:105-115 --reviews benchmarks/character_video/baselines/full-review-summary.json",
+    "default_missing_review": "pending_review",
+    "expected_exit_code": 1
+  },
+  "items": {
+    "93": {
+      "atlas_digest": "741f6971b14044fc412fa13ef3c0a95153eb89e34a8192907b3bd7b71ba1da02",
+      "evidence_digest": "629450388425613a383255846fb4492660fb62669e6860f45451bd0c72fa5874",
+      "reviewer": "Codex visual review of release atlas; corroborates doyoulikelin-wq/Luis_ios#1",
+      "reviewed_at": "2026-12-02T12:19:53Z",
+      "decision": "fail",
+      "note": "F109–112 的下颌下方出现第二道浅肤色边缘，黑底、白底均可见；F115 恢复单道。F74–77 是定位落地事件的线索，不计作此项下颌缺陷。",
+      "reviewed_windows": [
+        "event-105-115"
+      ],
+      "backgrounds": [
+        "black",
+        "white"
+      ],
+      "findings": [
+        {
+          "label": "double_contour",
+          "frames": [
+            109,
+            110,
+            111,
+            112
+          ]
+        }
+      ]
+    }
+  },
+  "statuses": {
+    "pending_review": 114,
+    "reviewed_fail": 1
+  },
+  "all_selected_windows_reviewed_pass": false,
+  "full_report_sha256": "6092f0d6493514bd7fcc85681ea82fa9dd01fa83f2cfbacad5c9f124044b7ac7"
+}

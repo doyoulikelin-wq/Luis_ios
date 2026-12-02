@@ -1,0 +1,9 @@
+{
+  "version": "character-temporal-1",
+  "pulse_min_excursion_8bit": 28,
+  "pulse_max_neighbor_difference_8bit": 8,
+  "tile_size_px": 16,
+  "min_pulse_pixels_per_tile": 32,
+  "min_identical_run_frames": 3,
+  "meaning": "全片筛查疑似单帧局部闪变和可见画面连续重复。光效、眨眼、故意停顿可命中，均待按语义复核；未命中不能判定人物合格。"
+}

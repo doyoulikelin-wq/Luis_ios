@@ -36,6 +36,8 @@ python tools/install_assets.py downloads/dpsk-taoist-115-v1.zip
 
 ## 验证与维护
 
+人物动画按 12 类缺陷逐项验收。动作 93 的双下颌已作为真实失败样本固定下来，当前全库人物复核为 1 项确认失败、114 项待审。[缺陷分类、阶段对照与验收结果](docs/人物动画缺陷与验收.md) · [复跑人物基准](benchmarks/character_video/README.md)
+
 - `npm test` 使用 Node.js 22 或更新版本，无需安装 npm 依赖。覆盖标准问句、改写、繁体、同词歧义、手动改类、无关问题以及用户更换话题的情形。
 - `python tools/build_index.py --check` 核对这里引用的社区目录和运行时数据是否同步。增补主题、问答和论坛出处的步骤见[触发索引](docs/触发索引.md#增补和复测)。
 - 在本地服务打开 [播放器专项测试](http://127.0.0.1:8000/tests/player.html)。安装全库后可用 `?scope=installed` 复测 114 个动作、两种底色和台词首帧。发布包的原制作验收另记录了 228 个进出接点、1,840 个浏览器边界帧及整库实速播放。

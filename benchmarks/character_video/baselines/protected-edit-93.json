@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "issue": "https://github.com/doyoulikelin-wq/Luis_ios/issues/1",
+  "action_id": "93",
+  "stage_trace": "stage-trace-93.json",
+  "contract": "For the open-arm sleeve edit at exposure E104 only, the selected fully opaque lower-face patch must retain the same visible RGBA samples before and after this local edit.",
+  "frame_numbering": "E104 (zero-based) in the 120-frame production take, prior to time remapping or encoding.",
+  "protected_region": {
+    "canvas_wh": [
+      640,
+      360
+    ],
+    "mask_definition": "White inside the half-open rectangle, black elsewhere; derived by visually selecting a conservative interior patch of the original face above its jawline.",
+    "rect_xyxy_half_open": [
+      304,
+      194,
+      336,
+      201
+    ],
+    "fully_opaque_before": true,
+    "expected_samples": 224
+  },
+  "inputs": {
+    "production_script": "H3-runtime/temp/remaining-generation/hearts93.py",
+    "production_script_sha256": "266f0cdf871027e0084086097013c779c1cec110cf40270a29fda09568bd0d37",
+    "input_master_webm_sha256": "ab4f953e36debea856d99a0f699d60f417329bd1c02bcb710bdeeb56260b14f6",
+    "before_full_rgba_sha256": "cea42920ee03ddf2426b0b3ab898564a2e6be1a5d33ed5f00f1f820053f5db69",
+    "after_preencode_full_rgba_sha256": "133183cd39edfb7ab48a2925bad0b2a9e77fd7505263b4fd489ff9ef928d2913",
+    "mask_full_l8_sha256": "0a74bf74d7ef6c248c26e9d3e9112de820f02f1f4fec86ae97662e0820a482e3"
+  },
+  "measurement": {
+    "status": "fail",
+    "first_frame": 104,
+    "last_frame": 104,
+    "frames_checked": 1,
+    "protected_samples": 224,
+    "changed_protected_samples": 82,
+    "violations": [
+      {
+        "frame": 104,
+        "changed_pixels": 82,
+        "runs_y_xfirst_xlast": [
+          [
+            198,
+            304,
+            305
+          ],
+          [
+            198,
+            308,
+            313
+          ],
+          [
+            198,
+            316,
+            317
+          ],
+          [
+            198,
+            320,
+            320
+          ],
+          [
+            198,
+            322,
+            323
+          ],
+          [
+            198,
+            328,
+            335
+          ],
+          [
+            199,
+            304,
+            306
+          ],
+          [
+            199,
+            308,
+            315
+          ],
+          [
+            199,
+            317,
+            323
+          ],
+          [
+            199,
+            325,
+            335
+          ],
+          [
+            200,
+            304,
+            335
+          ]
+        ]
+      }
+    ]
+  },
+  "positive_control": {
+    "construction": "Keep the same edit outside the rectangle; explicitly restore its before samples inside. This confirms the protected-region contract only.",
+    "status": "pass",
+    "changed_protected_samples": 0
+  },
+  "reproduction": "Use the producer inputs and decoding procedure specified in stage-trace-93.json. Write the exact input RGBA at E104, the result of hearts93.edit(frames,104), and the binary mask to before/104.png, after/104.png and masks/104.png. From the repository root run python benchmarks/character_video/protected_edit.py --before before --after after --masks masks --first 104 --last 104. Expected exit code 1."
+}

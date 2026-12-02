@@ -1,0 +1,46 @@
+{
+  "version": "dpsk-jaw-band-1",
+  "issue": "https://github.com/doyoulikelin-wq/Luis_ios/issues/1",
+  "asset": "93",
+  "coordinates": "640x360, zero-based native pixels; rectangles and ranges are half-open",
+  "canvas": [640, 360],
+  "composite": [40, 51, 60],
+  "tracking": {
+    "reference_action": "01",
+    "reference_frame": 0,
+    "reference_patch": "fixtures/jaw93/idle01-F000-upper-face.png",
+    "reference_l8_sha256": "d224dff46a8b753b4c7ab1a9e8bb2a2fe970d11d7c99d6cfc1100beb9f3407e4",
+    "template": [278, 125, 355, 172],
+    "search": [200, 24, 435, 231],
+    "minimum_ncc": 0.5
+  },
+  "profile": {
+    "left_x": [294, 309],
+    "right_x": [326, 341],
+    "valley_y": [194, 210],
+    "recovery_distance_px": [3, 14],
+    "upper_offsets": [-4, -3],
+    "second_edge_offsets": [2, 3, 4, 5],
+    "skin_min_red_over_blue": 10,
+    "skin_min_red_over_green": 4,
+    "skin_min_green": 130,
+    "min_upper_luma": 184,
+    "min_valley_luma": 85,
+    "valley_neighbor_tolerance": 3,
+    "min_first_drop": 27,
+    "min_recovered_luma": 178,
+    "min_recovery": 26,
+    "min_second_drop": 32,
+    "max_skin_channel_change": 48,
+    "min_columns_per_cheek": 9
+  },
+  "interpretation": "Two laterally separated, warm skin-coloured bands with two dark lower edges can indicate a duplicate lower jaw. The central neck and white collar are outside the cheek samples. A candidate and a weak track both require review. A negative screen gives no clearance for other defects, face sizes, large rotations, skin tones or characters.",
+  "regression": {
+    "frame_origin": 0,
+    "adjudication": "The issue screenshots identify a duplicate jaw in the return to idle. Labels below refer to this feature alone. The mid-air/landing expression deserves separate review for deformation.",
+    "confirmed_duplicate": [109, 110, 111, 112],
+    "without_duplicate": [74, 75, 76, 77, 103, 115, 117],
+    "source_release": "https://github.com/doyoulikelin-wq/Luis_ios/releases/tag/dpsk-taoist-assets-v1",
+    "fixture": "fixtures/jaw93/manifest.json"
+  }
+}

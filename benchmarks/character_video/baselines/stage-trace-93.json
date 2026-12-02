@@ -1,0 +1,335 @@
+{
+  "schema_version": 1,
+  "issue": "https://github.com/doyoulikelin-wq/Luis_ios/issues/1",
+  "action_id": "93",
+  "fps": 24,
+  "numbering": "0-based. E is the 120-frame working take; F is the 130-frame published clip. Fractional E mapping describes the receiving action frame, which can also contain registered donor material.",
+  "roi_xyxy_half_open": [
+    274,
+    180,
+    364,
+    224
+  ],
+  "finding": "H3 face and initially matted action have one jawline in the inspected window. The registered source supplies a displaced chin. hearts93.edit creates a second contour on the face in memory before the variant is encoded. It is present in the F105–107 direct-copy core and survives the return resampling into the release.",
+  "mechanism": "hearts93.py:36–49 applies the open-arm donor to every x with weight clip((y-197)/12,0,1). The transition and full donor region intersect the moving chin. The registration feature is a blue-foreground median with a capped 2-D translation. The mask follows image rows, while the jaw moves relative to them.",
+  "stage_inputs_relative_to_production_workspace": {
+    "metadata": {
+      "production": "大肥鱼道长/H3余下全部/成片/93-点击回应-开心跃动/production.json",
+      "production_sha256": "d373ef8259525cb43af7c07aebff58a65a062c98e7ae570dbdc3a7ba4851bd92",
+      "driver": "H3-runtime/temp/remaining-generation/drivers/93.json",
+      "driver_json_sha256": "653ac5a6531ef80ec4bfcd85c80544d7a1ef1dd7b0ba1749470e0ed2c1650489",
+      "job": "H3-runtime/temp/remaining-generation/jobs/93.json",
+      "job_json_sha256": "6b1e8c1f4b862cdd4b435dc56ab41c7a108077545f4a61d2d35526b0893f138a"
+    },
+    "upstream_source": {
+      "path": "大肥鱼道长/H3余下全部/source/webm/93-点击回应-开心跃动.webm",
+      "sha256": "86dcb0c3dd7b651de9c107e927d57a5c4224599101706dbdcc782fa48bcd0ad7",
+      "git_blob": "fb614abf8d19c650fb5bd4727b2585282733a996"
+    },
+    "h3": {
+      "directory": "H3-runtime/ComfyUI/output/h3/remaining-93",
+      "count": 120,
+      "sha256_of_concatenated_binary_file_digests": "1099b4d3e22167f9c88bf94456c438d10d5fad5694d0ce88b805c776a2e965cf",
+      "workflow_sha256": "6abb0f65dbf6ee66484952dcd44469aebef316a2b7a93573a0b58ea9836ae98a"
+    },
+    "first_matte": {
+      "directory": "H3-runtime/temp/remaining-generation/base/93-点击回应-开心跃动",
+      "transparent.webm": "ab4f953e36debea856d99a0f699d60f417329bd1c02bcb710bdeeb56260b14f6",
+      "preview.mp4": "3c5a8cfbac92dc1bc6bcd5493b2451d4784a0082f72022d719eea40de5e87c83"
+    },
+    "open_arm_edit": {
+      "directory": "H3-runtime/temp/remaining-generation/variants/93-heart-and-open-arms/base",
+      "transparent.webm": "96bbe245a034805aafca18c454dfde804b8ce4f4726be58a51400528a960dedc",
+      "preview.mp4": "47511fd48c8543605d5ead1fc68e649995745ff654781bda1769a8abac3eb519"
+    },
+    "release": {
+      "directory": "大肥鱼道长/H3余下全部/成片/93-点击回应-开心跃动",
+      "transparent.webm": "07babf303a36794e640a00222bed9fa4de99ca3a6d7d5ceb31f1798b7bf94400",
+      "preview.mp4": "dbd4b746ccc5abe49f4401c614c0b818baba8369ea5b05bd64cf2925221ac72b"
+    },
+    "scripts_sha256": {
+      "H3-runtime/temp/remaining-generation/hearts93.py": "266f0cdf871027e0084086097013c779c1cec110cf40270a29fda09568bd0d37",
+      "H3-runtime/temp/remaining-generation/card78.py": "9b2a6e8871e81c120b28a5e9362da8ea0d8ed795564afc99fbc2b277c4d19194",
+      "H3-runtime/temp/remaining-generation/dolphin42.py": "ad06b2203bb2e1e259b602e98d8a2203e35bf52d22c3226a0fde2d4cd2e60df9",
+      "H3-runtime/temp/remaining-generation/registered_subject.py": "d2eb00609d103274082493cf6a2f564f25fea0957f50e0ecacfe267493d602e8",
+      "H3-runtime/temp/remaining-post/dynamic.py": "977bb9615e24166b7156d5e8c5d5ed7b75df900ecfe4067a8c6f0c7760549323"
+    }
+  },
+  "review_figure_frames": [
+    105,
+    107,
+    109,
+    110,
+    112,
+    115
+  ],
+  "review_figure_sha256": "aaf3a0c7cb652c4e186b059c9705a2fca783cc6e9f98eec2019e3ad845034d82",
+  "mapped_frames": {
+    "105": {
+      "edit_position": 100,
+      "edit_bracket": [
+        100,
+        100
+      ],
+      "upstream_drive_bracket": [
+        202,
+        202
+      ],
+      "atlas_jaw_rgba_sha256": "5c02a82af597fe8776276aa23bac20a1600237e23daf6bf669546cc71cb345a3"
+    },
+    "106": {
+      "edit_position": 101,
+      "edit_bracket": [
+        101,
+        101
+      ],
+      "upstream_drive_bracket": [
+        204,
+        204
+      ],
+      "atlas_jaw_rgba_sha256": "dda51f2066337f0498fa63bb57f985c5e3ee835e569003aaa4d6f5d071e6b0fa"
+    },
+    "107": {
+      "edit_position": 102,
+      "edit_bracket": [
+        102,
+        102
+      ],
+      "upstream_drive_bracket": [
+        206,
+        206
+      ],
+      "atlas_jaw_rgba_sha256": "c3565aeb666759ae7fbc51cfa6c82a9908b44788fa6bb76b601148eecb1fd5d0"
+    },
+    "108": {
+      "edit_position": 103.110058,
+      "edit_bracket": [
+        103,
+        104
+      ],
+      "upstream_drive_bracket": [
+        208,
+        210
+      ],
+      "atlas_jaw_rgba_sha256": "fbc6017d3a4b149619051ad901d66f4015a6e8b629c9b704dc30eea9babf1d44"
+    },
+    "109": {
+      "edit_position": 104.411079,
+      "edit_bracket": [
+        104,
+        105
+      ],
+      "upstream_drive_bracket": [
+        210,
+        212
+      ],
+      "atlas_jaw_rgba_sha256": "13a1956a777fc601bcfec8a63c03c9d73c4e98a6b8eca3f6fc091e5b6f94860c"
+    },
+    "110": {
+      "edit_position": 105.859329,
+      "edit_bracket": [
+        105,
+        106
+      ],
+      "upstream_drive_bracket": [
+        212,
+        214
+      ],
+      "atlas_jaw_rgba_sha256": "e0a62492718e1f00a6120b6754f2b13dbe1e1466408e15988e78874106c9ed84"
+    },
+    "111": {
+      "edit_position": 107.411079,
+      "edit_bracket": [
+        107,
+        108
+      ],
+      "upstream_drive_bracket": [
+        216,
+        218
+      ],
+      "atlas_jaw_rgba_sha256": "5713a4d3df21e4c1ba4561270bda2e991060f609e0d1a8757cc722a2417e73cf"
+    },
+    "112": {
+      "edit_position": 109.022595,
+      "edit_bracket": [
+        109,
+        110
+      ],
+      "upstream_drive_bracket": [
+        220,
+        222
+      ],
+      "atlas_jaw_rgba_sha256": "885b81695ed658d3af4a8b8b231e02ad633d63795aceb9696ba395f0f7456521"
+    },
+    "113": {
+      "edit_position": 110.650146,
+      "edit_bracket": [
+        110,
+        111
+      ],
+      "upstream_drive_bracket": [
+        222,
+        224
+      ],
+      "atlas_jaw_rgba_sha256": "9007d3d1a8bfaba47d45fc2e5a62c5b171ee4a9b7ffb44cd5f068d109206963f"
+    },
+    "114": {
+      "edit_position": 112.25,
+      "edit_bracket": [
+        112,
+        113
+      ],
+      "upstream_drive_bracket": [
+        226,
+        228
+      ],
+      "atlas_jaw_rgba_sha256": "b424de2cbfd9ceffe174c88e2e0583ba48451205552f52b4a62ac36e69cd600c"
+    },
+    "115": {
+      "edit_position": 113.778426,
+      "edit_bracket": [
+        113,
+        114
+      ],
+      "upstream_drive_bracket": [
+        228,
+        230
+      ],
+      "atlas_jaw_rgba_sha256": "e1c8eb68a045a0df405c3cf5fa0206a2c676a5471681362f7f2d892d2800da4d"
+    }
+  },
+  "preencode_replay_samples": {
+    "100": {
+      "raw_png": "frame_00101_.png",
+      "raw_png_sha256": "f77733a7cf09af67c256e1dfa443299b900899370cba7cf38c52b166e201d4f5",
+      "input_rgba_sha256": "71f065989659cc6ef22f758f58593e47a07008c88368ece2a06ea848897d1a12",
+      "registered_donor_rgba_sha256": "3a41638d82dd66bc1c94d30706e560df6a7b2f1d1e28c9293fed297be62513a5",
+      "preencode_rgba_sha256": "203e94904c429c989c90cefe8a1bc9a9be9e3ffcf12b2210fa7fa459ecb2c655",
+      "mean_abs_rgb_preencode_vs_input": 17.952,
+      "mean_abs_rgb_encoded_vs_preencode": 1.236
+    },
+    "102": {
+      "raw_png": "frame_00103_.png",
+      "raw_png_sha256": "badd40a583dd12b364b0e25b693ba3ada253beabd61f79c87a19703e7b7ad4cd",
+      "input_rgba_sha256": "29ae1b9d529f2bc6e437dad1d56d60621f1535fec2a4e54c5ac2ed76b7e9b3df",
+      "registered_donor_rgba_sha256": "c45c758a6c787ec0d66cf2e302bb68f73e52e2c5c2cb2c41ac08ca2146cbfca3",
+      "preencode_rgba_sha256": "57af8dfb3e6750d61f41aa91453febb25f5a03a719be0b2e9ee9131cc2e4e156",
+      "mean_abs_rgb_preencode_vs_input": 29.876,
+      "mean_abs_rgb_encoded_vs_preencode": 1.772
+    },
+    "104": {
+      "raw_png": "frame_00105_.png",
+      "raw_png_sha256": "86593abe9695b702e021c9794020c509ef7ae80d1cb67bcec8d17c70a2eceb44",
+      "input_rgba_sha256": "cea42920ee03ddf2426b0b3ab898564a2e6be1a5d33ed5f00f1f820053f5db69",
+      "registered_donor_rgba_sha256": "e54aa25af5a3ac69feb1f5d89c9fd26225d544769504c50e6fc4fad9e458c984",
+      "preencode_rgba_sha256": "133183cd39edfb7ab48a2925bad0b2a9e77fd7505263b4fd489ff9ef928d2913",
+      "mean_abs_rgb_preencode_vs_input": 32.249,
+      "mean_abs_rgb_encoded_vs_preencode": 1.311
+    },
+    "106": {
+      "raw_png": "frame_00107_.png",
+      "raw_png_sha256": "0d448fab0b2a6c7ada1275a0bf4d730340c5f976faae58ccd5b21454b827ca42",
+      "input_rgba_sha256": "22957da4d91e96d249d4d3d57bccc9501881065863bddc6ac73d4a41ff91d8a6",
+      "registered_donor_rgba_sha256": "9f3eca314a41169e0cc7b1ccdad2d91919962498d51a05326c50b2cef6d2a61d",
+      "preencode_rgba_sha256": "fff00e0ce9f9877e452cd5929186822658adfda3f4ab733eb73b89ed48465402",
+      "mean_abs_rgb_preencode_vs_input": 33.194,
+      "mean_abs_rgb_encoded_vs_preencode": 1.66
+    },
+    "109": {
+      "raw_png": "frame_00110_.png",
+      "raw_png_sha256": "ae9dc358541fc7780ed40ec9b31e63967c0433065214593c685ca461da344395",
+      "input_rgba_sha256": "29cd4095f3b8e7d64802880671fb95242cb6e5b2144a3a6cb8b991a52adbfac3",
+      "registered_donor_rgba_sha256": "db3219097f424f202ac1fd1f7b1d692b94ba9c8d0411aecd967b2b750fc9e236",
+      "preencode_rgba_sha256": "87c1b0d091d19c459a7f6b69c2d2152d4e6608321b3bb9e820bf031de0d9939f",
+      "mean_abs_rgb_preencode_vs_input": 33.812,
+      "mean_abs_rgb_encoded_vs_preencode": 1.568
+    },
+    "114": {
+      "raw_png": "frame_00115_.png",
+      "raw_png_sha256": "3eeb16886bd68c2ef97f90bc56b424a80bdbc4f3e0a994fd0f83e5faa33fcc68",
+      "input_rgba_sha256": "a0789774450273dfe9879c2aebea73b0b1298cbe61a337bb9670d5bd91867fa4",
+      "registered_donor_rgba_sha256": "dd86976217906f43aaaf26bf480c15dbfc23df6e79eb55f62a0c299ac8f050d9",
+      "preencode_rgba_sha256": "70ee99b08456d81a79977bc61e62124bf867f7ac67c5379e03dbb47b413e6c7d",
+      "mean_abs_rgb_preencode_vs_input": 14.655,
+      "mean_abs_rgb_encoded_vs_preencode": 2.121
+    }
+  },
+  "replay_with_production_inputs": [
+    "Use the production scripts at the listed hashes with their original FFmpeg and OpenCV build. Load the initial transparent.webm using targeted_merge.decode (libvpx-vp9, RGBA, 640x360). The work paths in archived job metadata must resolve to the same inputs on the replay host.",
+    "In hearts93.py, retain current and don sent to blend without changing its return. Call hearts93.edit(frames,E) at each listed E. Hash full 360x640x4 row-major uint8 RGBA input, donor, and result. Compare the result visually to the saved H3 PNG and registered donor on the indicated crop.",
+    "Decode the selected open-arm transparent.webm the same way. Compare RGB channels in the half-open crop with float/int signed arithmetic using mean(abs(A-B)); units are 8-bit channel values, before any display resizing. For release frames, reconstruct assets/catalog.json action 93 pages with 4 columns, 12 exposures per page and page-specific crop origin. Hash crop RGBA bytes in row-major order.",
+    "F105–107 use E=F-5 directly. For F108–115 set j=129-F, u=(j-8)/14 and E=119-[17*(3*u^2-2*u^3)+14*(u^3-u^2)]. Take floor/ceil of E to find the two edit exposures, and use drivers/93.json for their upstream driver indices.",
+    "Image rows 1–3 take the nearest integer E from the table. Row 4 is the exact released atlas frame F. Native-plane replays confirm F105–110 in both output streams match the published samples bit for bit before the final sleeve repair."
+  ],
+  "limitations": [
+    "The original H3 PNGs, production scripts and editable masters are local production artifacts. The public release alone supports verification of the final frame digests, not independent execution of the earlier editing stages.",
+    "The separately rebuilt dynamic step uses the recorded inputs and reproduces the released native planes for F105–110, but its entire files do not match the recorded input digests of the last sleeve repair. It is not treated as the identical historical intermediate. The production record lists a further sleeve edit for F111–118; its effect does not explain the double contour already present in E and in F105–110.",
+    "The mean pixel differences describe this crop and case. They are supporting measurements, not generic jaw classification thresholds."
+  ],
+  "last_sleeve_stage_comparison": {
+    "historical_input_file_sha256_from_production_metadata": {
+      "transparent.webm": "941192abf811db555466d52d0ddea8d50211e8d06a6f7bbde0fc271fff577015",
+      "preview.mp4": "811c6bffc036bd2bcbb812cb1d3736643d4b2e472603443301622498529f4f39"
+    },
+    "reconstructed_dynamic_file_sha256": {
+      "transparent.webm": "09191868c0c214b135f703ecc294d0bf4346cef89c4baec6df24188ec78c7942",
+      "preview.mp4": "371bbdffe55477c414c50b4ba1aa5736140cb2559503163e172a394da62afae5"
+    },
+    "checked_release_sha256": {
+      "transparent.webm": "07babf303a36794e640a00222bed9fa4de99ca3a6d7d5ceb31f1798b7bf94400",
+      "preview.mp4": "dbd4b746ccc5abe49f4401c614c0b818baba8369ea5b05bd64cf2925221ac72b"
+    },
+    "native_plane_compare_formats": {
+      "transparent.webm": "yuva420p",
+      "preview.mp4": "yuv420p"
+    },
+    "reconstructed_vs_released_different_frames_full_canvas": {
+      "transparent.webm": [
+        14,
+        15,
+        16,
+        17,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118
+      ],
+      "preview.mp4": [
+        14,
+        15,
+        16,
+        17,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118
+      ]
+    },
+    "documented_last_sleeve_edit_frames": [
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118
+    ],
+    "exactly_equal_frames_in_report_window_both_tracks": [
+      105,
+      106,
+      107,
+      108,
+      109,
+      110
+    ]
+  }
+}
