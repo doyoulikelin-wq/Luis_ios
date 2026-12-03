@@ -1,0 +1,28 @@
+{
+  "version": "dpsk-moving-idle-v2",
+  "canvas": [640, 360],
+  "fps": 24,
+  "idle_id": "01",
+  "reference_seconds": 5,
+  "comparison_entry": 60,
+  "comparison_last": 59,
+  "active_phase_inclusive": [8, 111],
+  "native_guard_minimum": 2,
+  "transition_scan_frames": 36,
+  "interior_observation_start": 16,
+  "minimum_measured_run": 4,
+  "threshold_factors": {"head_width": 1.10, "cheek_width": 1.08, "head_height_or_aspect": 1.08},
+  "protected_interior_margin_max": 32,
+  "known_size_change": ["17"],
+  "accepted_controls": ["24", "38", "49", "50", "70", "75", "76", "82", "87", "89"],
+  "previously_reported_unrelated": {"21": "shadow", "36": "motion_speed"},
+  "rgba_sha256": {
+    "idle": "4b13082ce2f27930225a07a1a226a7e0c3cc3526ed2ab3e31ab6f72308a0abf5",
+    "historical17": "7be31d998dcf2fb84866396bb3946566c4049435f9cf2d6b4c4e5ce39066b148",
+    "approved17": "b8c6bbd9bd2649ec56c5c864779f6370c3570d23edb0780701cf9bc1c7146bdd"
+  },
+  "reference_webm_sha256": {
+    "idle": "fdf62e191e9ae88ca3cdea73877e7e51cb1bff45b8979619ae2a01731480f6fe",
+    "historical17": "c7e8841ea617b94a353484f44d9f509496aae933faca7bba79c7af4b91c3a7a5"
+  }
+}
