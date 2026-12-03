@@ -19,7 +19,7 @@ def main():
     parser.add_argument("stage", choices=("screen", "build", "restore", "check", "release", "all"))
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--source-atlas", type=Path, required=True)
-    parser.add_argument("--source-catalog", type=Path, default=REPO / "assets/catalog.json")
+    parser.add_argument("--source-catalog", type=Path, default=REPO / "benchmarks/sources/catalog-v1.json")
     parser.add_argument("--references", type=Path, help="Directory containing idle, historical17 and approved17 NPZs")
     parser.add_argument("--comfy", type=Path)
     parser.add_argument("--weights", type=Path)

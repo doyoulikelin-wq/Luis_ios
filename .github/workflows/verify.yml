@@ -37,6 +37,7 @@ jobs:
       - run: python -m unittest discover -s benchmarks/edge_prop
       - run: python -m unittest discover -s tests -p 'test_serve*review.py'
       - run: python -m unittest discover -s tests -p test_package_dynamic_release.py
+      - run: python -m unittest discover -s tests -p test_download_assets.py
   ios:
     runs-on: macos-15
     timeout-minutes: 25

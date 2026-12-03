@@ -13,7 +13,7 @@ python tools/serve_proportion_review.py --candidate "候选资产" --original "H
 - 两侧的时间轴一致。可切换单侧播放、拖动进度、逐帧前进或后退，也可用“看进场”“看回待机”从接点前半秒播放。
 - `--report` 默认读取候选目录上一层的 `benchmark-report.json`。报告应含 `items` 数组及逐项 `id` 和 `status`。`review`、`failed`、`insufficient` 的动作进入“待人工复核”。对于全库报告，若动作的 `candidate_sha256` 与当前图集不匹配，该动作也进入复核队列。没有报告时可查看全部已生成的动作。
 
-候选目录含 `catalog.json` 和 `frames/`，几何字段与应用的 `assets/catalog.json` 相同。服务按目录记录的 SHA-256 校验浏览器请求的每张图集，然后恢复整幅原生画布。批量重新生成后，刷新页面即可读取新的候选目录和报告。原发行目录使用仓库中的目录索引，如需复核其他发行版本，可用 `--original-catalog` 指向对应文件。服务只监听本机，并只读两套素材与审核报告。
+候选目录含 `catalog.json` 和 `frames/`，几何字段与应用的 `assets/catalog.json` 相同。服务按目录记录的 SHA-256 校验浏览器请求的每张图集，然后恢复整幅原生画布。批量重新生成后，刷新页面即可读取新的候选目录和报告。原发行目录默认使用 `benchmarks/sources/catalog-v1.json`，如需复核其他发行版本，可用 `--original-catalog` 指向对应文件。服务只监听本机，并只读两套素材与审核报告。
 
 ## 校验浏览器实际播放的画面
 

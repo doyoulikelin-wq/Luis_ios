@@ -21,17 +21,17 @@ def matches(path, spec):
 
 def basename(name):
     if name in {"", ".", ".."} or Path(name).name != name or "/" in name or "\\" in name:
-        raise ValueError("无效分卷文件名")
+        raise ValueError("无效下载文件名")
     return name
 
 
-def fetch_part(path, spec):
+def fetch_verified(path, spec):
     error = None
     for attempt in range(3):
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as fp:
             tmp = Path(fp.name)
         try:
-            request = Request(spec["url"], headers={"User-Agent": "Luis-iOS-assets/1"})
+            request = Request(spec["url"], headers={"User-Agent": "Luis-iOS-assets"})
             with urlopen(request, timeout=120) as response, tmp.open("wb") as output:
                 shutil.copyfileobj(response, output, 1024 * 1024)
             if not matches(tmp, spec):
@@ -44,22 +44,27 @@ def fetch_part(path, spec):
                 time.sleep(2 * (attempt + 1))
         finally:
             tmp.unlink(missing_ok=True)
-    raise RuntimeError(f"无法下载 {path.name}；重新运行会复用已校验的分卷") from error
+    raise RuntimeError(f"无法下载 {path.name}") from error
 
 
 def assemble(manifest, parts_dir, output_dir, offline):
     spec = manifest["archive"]
-    parts = sorted(manifest["parts"], key=lambda r: r["index"])
-    if ([p["index"] for p in parts] != list(range(1, len(parts) + 1))
-        or len({p["name"] for p in parts}) != len(parts)
-        or sum(p["size"] for p in parts) != spec["size"]):
-        raise ValueError("分卷清单不完整")
     output_dir.mkdir(parents=True, exist_ok=True)
     target = output_dir / basename(spec["name"])
     if matches(target, spec):
         return target
     if target.exists():
         raise FileExistsError(f"已有同名文件且校验不同，请另选输出目录：{target}")
+    if manifest.get("layout") == "single-archive":
+        if offline:
+            raise FileNotFoundError(f"请把完整发行文件放在 {target} 后离线校验")
+        fetch_verified(target, spec)
+        return target
+    parts = sorted(manifest["parts"], key=lambda r: r["index"])
+    if ([p["index"] for p in parts] != list(range(1, len(parts) + 1))
+        or len({p["name"] for p in parts}) != len(parts)
+        or sum(p["size"] for p in parts) != spec["size"]):
+        raise ValueError("分卷清单不完整")
     parts_dir.mkdir(parents=True, exist_ok=True)
     for part in parts:
         path = parts_dir / basename(part["name"])
@@ -67,7 +72,7 @@ def assemble(manifest, parts_dir, output_dir, offline):
             if offline:
                 raise ValueError(f"缺少分卷或内容有误：{path}")
             print(f'{part["index"]}/{len(parts)}  {path.name}', flush=True)
-            fetch_part(path, part)
+            fetch_verified(path, part)
     with tempfile.NamedTemporaryFile(dir=output_dir, delete=False) as fp:
         tmp = Path(fp.name)
     try:
@@ -85,8 +90,9 @@ def assemble(manifest, parts_dir, output_dir, offline):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, default=MANIFEST, help="发行清单，默认使用本仓库的版本")
     parser.add_argument("--parts", type=Path, default=Path("downloads/parts"))
     parser.add_argument("--output", type=Path, default=Path("downloads"))
-    parser.add_argument("--offline", action="store_true", help="仅使用已有分卷")
+    parser.add_argument("--offline", action="store_true", help="只校验已有完整文件或拼接已有分卷")
     args = parser.parse_args()
-    print(assemble(json.loads(MANIFEST.read_text(encoding="utf8")), args.parts, args.output, args.offline))
+    print(assemble(json.loads(args.manifest.read_text(encoding="utf8")), args.parts, args.output, args.offline))

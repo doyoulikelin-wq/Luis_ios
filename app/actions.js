@@ -57,7 +57,7 @@ async function run() {
     get('play').disabled = !player || !installed;
     get('play').textContent = isIdle ? '保持待机' : '播放动作';
     get('install').hidden = installed;
-    get('command').textContent = 'python tools/install_assets.py "' + (release?.archive?.name ?? catalog.archive.file) + '" --ids ' + clip.id;
+    get('command').textContent = 'python tools/install_assets.py "downloads/' + (release?.archive?.name ?? catalog.archive.file) + '" --ids ' + clip.id;
     get('media').replaceChildren();
     for (const [key, variant] of Object.entries(clip.media)) {
       const heading = node('dt', key === 'transparent' ? '透明 WebM' : '预览 MP4');

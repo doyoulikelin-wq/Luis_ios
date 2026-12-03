@@ -11,6 +11,9 @@ const library = await (await fetch('assets/catalog.json')).json();
 const byId = new Map(library.actions.map(clip => [clip.id, clip]));
 const idle = byId.get(library.idleId);
 const reference = new Map();
+const neededPhases = new Set();
+// v3's native entry and return guards use three idle frames per side; 17 uses two.
+const guardLength = id => id === '17' ? 2 : 3;
 const starts = [];
 const errors = [];
 let state, player, scheduled;
@@ -38,7 +41,7 @@ const backgrounds = ['#000', '#fff'].map(color => {
   };
 });
 function remember(index) {
-  if (index < 8 || index >= idle.length - 8) reference.set(index, backgrounds.map(capture => capture()));
+  if (neededPhases.has(index)) reference.set(index, backgrounds.map(capture => capture()));
 }
 function compare(index, context) {
   for (let bg = 0; bg < backgrounds.length; bg++) {
@@ -62,6 +65,16 @@ try {
   });
   check(player.ids.length === 115 && state.activeId === '01' && phase() === 0, '待机没有从第0帧开始');
   check(!player.queue('01', 0) && !player.queue('999', 0), '不可触发的编号进入队列');
+  const selection = new URLSearchParams(location.search).get('scope') === 'installed'
+    ? player.availableIds : library.bundled;
+  const actions = selection.filter(id => id !== idle.id);
+  for (const id of actions) {
+    const clip = byId.get(id);
+    for (let f = 0; f < guardLength(id); f++) {
+      neededPhases.add((clip.entry + f) % idle.length);
+      neededPhases.add((clip.resume - f - 1 + idle.length) % idle.length);
+    }
+  }
   time = performance.now();
   remember(0);
   for (let f = 1; f < idle.length; f++) {
@@ -70,9 +83,6 @@ try {
     remember(f);
   }
 
-  const selection = new URLSearchParams(location.search).get('scope') === 'installed'
-    ? player.availableIds : library.bundled;
-  const actions = selection.filter(id => id !== idle.id);
   const schedule = async i => {
     const id = actions[i];
     player.queue(actions[(i + 1) % actions.length], '撤回');
@@ -83,9 +93,14 @@ try {
     await waitForDecode(id);
   };
   await schedule(0);
-  let compared = 0;
+  let compared = 0, nextIdle = 0;
   for (let i = 0; i < actions.length; i++) {
     const id = actions[i], clip = byId.get(id);
+    while (nextIdle !== clip.entry) {
+      step();
+      check(screen.dataset.clip === idle.id && phase() === nextIdle, `进入${id}前待机在${nextIdle}跳相`);
+      nextIdle = (nextIdle + 1) % idle.length;
+    }
     for (let f = 0; f < clip.length; f++) {
       step();
       check(screen.dataset.clip === id && phase() === f, `${id} 播放顺序在 ${f} 中断`);
@@ -93,15 +108,16 @@ try {
         check(JSON.stringify(starts.at(-1)) === JSON.stringify([id, '对话-' + id, id, 0]), '台词和首帧错位');
         if (i + 1 < actions.length) await schedule(i + 1);
       }
-      if (f < 8 || f >= clip.length - 8) {
-        compare(f < 8 ? f : idle.length - clip.length + f, id + '/' + f);
+      const guard = guardLength(id);
+      if (f < guard || f >= clip.length - guard) {
+        const expected = f < guard ? clip.entry + f : clip.resume + f - clip.length + idle.length;
+        compare(expected % idle.length, id + '/' + f);
         compared += 2;
       }
     }
-    for (let f = 0; f < idle.length; f++) {
-      step();
-      check(screen.dataset.clip === '01' && phase() === f, `从${id}回到待机时 ${f} 错相`);
-    }
+    step();
+    check(screen.dataset.clip === idle.id && phase() === clip.resume, `从${id}回到待机时错相`);
+    nextIdle = (clip.resume + 1) % idle.length;
   }
   check(!errors.length && starts.length === actions.length, '多触发或未触发的台词');
   result.textContent = JSON.stringify({status:'pass', actions: actions.length, darkAndLightFrames: compared,

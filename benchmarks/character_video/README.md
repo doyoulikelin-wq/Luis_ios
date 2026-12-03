@@ -10,13 +10,13 @@ python -m unittest discover -s benchmarks/character_video
 
 ### 复现动作 93 和全库的验收状态
 
-把下列命令中的 `ASSETS` 换成仓库的完整 `assets` 目录或发行包的解包目录。示例输出写入 `out`。以下命令可以逐条运行。对于现有发行版，第二条和第四条命令返回 1 是正确的基线结果。
+把下列命令中的 `ASSETS` 换成 v1 完整素材或 v1 ZIP 的解包目录。示例输出写入 `out`。以下命令可以逐条运行。复现 v1 时，第二条和第四条命令返回 1 是已记录的基线结果。
 
 ```sh
-python benchmarks/character_video/jaw93.py --atlas-root ASSETS --report out/jaw93.json --evidence out/jaw93.png
-python benchmarks/character_video/review_batch.py --assets ASSETS --out out/windows --event 93:74-77 --event 93:105-115 --reviews benchmarks/character_video/baselines/full-review-summary.json
-python benchmarks/character_video/temporal.py --root ASSETS --out out/temporal.json
-python benchmarks/character_video/assess.py --review out/windows/report.json --temporal out/temporal.json --jaw93 out/jaw93.json --out out/gate.json
+python benchmarks/character_video/jaw93.py --catalog benchmarks/sources/catalog-v1.json --atlas-root ASSETS --report out/jaw93.json --evidence out/jaw93.png
+python benchmarks/character_video/review_batch.py --catalog benchmarks/sources/catalog-v1.json --assets ASSETS --out out/windows --event 93:74-77 --event 93:105-115 --reviews benchmarks/character_video/baselines/full-review-summary.json
+python benchmarks/character_video/temporal.py --catalog benchmarks/sources/catalog-v1.json --root ASSETS --out out/temporal.json
+python benchmarks/character_video/assess.py --catalog benchmarks/sources/catalog-v1.json --review out/windows/report.json --temporal out/temporal.json --jaw93 out/jaw93.json --out out/gate.json
 ```
 
 - `jaw93.py` 输出每帧的额部定位、左右轮廓列数、疑似和失跟区间。要比较成片 MP4，可另装 `av`，运行 `python benchmarks/character_video/jaw93.py --preview preview.mp4 --expected-frames 130 --report out/preview93.json`。参数 130 对应本版 93；重定时的作品要给出实际计划帧数。图集模式自动取目录中的长度。专项是为本角色这一构图校准的。

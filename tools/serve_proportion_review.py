@@ -178,7 +178,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", type=Path, required=True, help="含 catalog.json 和 frames 的候选目录")
     parser.add_argument("--original", type=Path, required=True, help="原资产目录，或其中的连续播放目录")
-    parser.add_argument("--original-catalog", type=Path, default=REPO / "assets/catalog.json")
+    parser.add_argument("--original-catalog", type=Path, default=REPO / "benchmarks/sources/catalog-v1.json")
     parser.add_argument("--report", type=Path, help="含 items 数组及逐项 status 的 benchmark-report.json")
     parser.add_argument("--port", type=int, default=8768)
     args = parser.parse_args()

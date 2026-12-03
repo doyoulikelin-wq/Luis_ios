@@ -32,7 +32,7 @@ F0 至 F18 的下颊宽和冠颏高各增加约 12%，两者比值从 0.521 到 
 
 ```powershell
 python -m pip install -r benchmarks/character_shape/requirements.txt
-python benchmarks/character_shape/scan.py --release "解包目录" --ids 17 24 70 --output shape-report.json
+python benchmarks/character_shape/scan.py --catalog benchmarks/sources/catalog-v1.json --release "v1 解包目录" --ids 17 24 70 --output shape-report.json
 python -m unittest discover -s benchmarks/character_shape
 ```
 

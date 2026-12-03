@@ -3,7 +3,7 @@
 从仓库根目录运行，`--atlas` 指向原发行的透明图集，`--old-idle-rgba` 指向 11 月 30 日出版的 01 左顾右盼待机。支持原始连续 RGBA、NPY 和含 `rgba` 键的 NPZ。工具核验参考像素摘要和每张图集的 SHA-256，在 640 × 360 原画布上解码全部帧。
 
 ```powershell
-python benchmarks/dynamic_proportion/screening/scan.py --catalog assets/catalog.json --atlas "素材/原发行" --old-idle-rgba "素材/参考/旧01.npz" --out "审核/原版初筛"
+python benchmarks/dynamic_proportion/screening/scan.py --catalog benchmarks/sources/catalog-v1.json --atlas "素材/原发行" --old-idle-rgba "素材/参考/旧01.npz" --out "审核/原版初筛"
 ```
 
 `screen.csv` 每行一个动作。头宽、冠颏高和下颊宽均以像素计，百分比用动作值除以对应待机值计算。它同时回答三个问题。
@@ -19,7 +19,7 @@ python benchmarks/dynamic_proportion/screening/scan.py --catalog assets/catalog.
 图库可在接缝复建过程中分批生成。每条动作的证据图按原生尺度显示前一待机、一组进退动作帧和下一待机。点击总览中的图片可放大看清。再次运行会核对动作摘要并更新有改动的证据。
 
 ```powershell
-python benchmarks/dynamic_proportion/screening/candidate_gallery.py --catalog assets/catalog.json --candidate "素材/新接法" --old-idle-rgba "素材/参考/旧01.npz" --out "审核/目视复核" --font "C:/Windows/Fonts/msyh.ttc"
+python benchmarks/dynamic_proportion/screening/candidate_gallery.py --catalog benchmarks/sources/catalog-v1.json --candidate "素材/新接法" --old-idle-rgba "素材/参考/旧01.npz" --out "审核/目视复核" --font "C:/Windows/Fonts/msyh.ttc"
 ```
 
 原发行的全套固定 F60/F59 辅助对照图可用同目录的 `contact_sheets.py` 生成。候选版实际该接哪个待机相位，以它自己的播放目录为准，使用上级目录的 `verify_library.py` 验证。人工意见绑定每条候选图集的摘要，重新生成的候选需要独立复核。

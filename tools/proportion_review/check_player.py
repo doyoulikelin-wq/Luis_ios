@@ -124,7 +124,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", required=True, type=Path)
     parser.add_argument("--original", required=True, type=Path, help="含原发行 frames/ 的目录")
-    parser.add_argument("--original-catalog", type=Path, default=REPO / "assets/catalog.json")
+    parser.add_argument("--original-catalog", type=Path, default=REPO / "benchmarks/sources/catalog-v1.json")
     parser.add_argument("--url", default="http://127.0.0.1:8768/")
     parser.add_argument("--chromium", help="已有 Chrome 可执行文件，省略时使用 Playwright Chromium")
     parser.add_argument("--output", required=True, type=Path)

@@ -69,7 +69,7 @@ class ShapeHandoffs(unittest.TestCase):
     def test_reviewed_release_controls(self):
         fixture = json.loads((HERE / "reviewed-traces.json").read_bytes())
         clips = fixture["clips"]
-        catalog = json.loads((HERE.parents[1] / "assets/catalog.json").read_bytes())
+        catalog = json.loads((HERE.parents[1] / "benchmarks/sources/catalog-v1.json").read_bytes())
         hashes = {c["id"]: c["media"]["preview"]["sha256"] for c in catalog["actions"]}
 
         def unpack(clip):

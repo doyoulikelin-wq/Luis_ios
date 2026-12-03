@@ -4,7 +4,7 @@
 
 ## 输入
 
-- `--source-catalog` 使用仓库里的 `assets/catalog.json`，`--source-atlas` 指向与该目录文件摘要一致的发行图集根路径。
+- `--source-catalog` 使用仓库里的 `benchmarks/sources/catalog-v1.json`，`--source-atlas` 指向与该目录文件摘要一致的发行图集根路径。
 - `--idle`、`--historical17`、`--approved17` 分别为旧 01、旧 17 及已核验的 17 修订版。支持含 `rgba` 数组的 NPZ、NPY 或连续 RGBA 原始像素。每份必须有 120 帧，原始画布 640×360、8 位 RGBA。构建时按帧顺序计算全部像素的 SHA-256，并与 `contract-v2.json` 核对。
 - 使用当前 H3 环境提供的 PyTorch、OpenCV、Pillow、NumPy、safetensors，`--comfy` 指向包含 `comfy_extras/frame_interpolation_models/ifnet.py` 的 ComfyUI 检出目录。指定 RIFE 4.26 模型文件及计算设备。
 
@@ -12,7 +12,7 @@
 
 ```powershell
 python benchmarks/dynamic_proportion/build_candidates.py `
-  --source-catalog assets/catalog.json --source-atlas D:/资产/旧版图集 `
+  --source-catalog benchmarks/sources/catalog-v1.json --source-atlas D:/资产/旧版图集 `
   --idle D:/复跑输入/idle.npz --historical17 D:/复跑输入/historical17.npz `
   --approved17 D:/复跑输入/approved17.npz `
   --comfy D:/ComfyUI --weights D:/模型/rife_v4.26.safetensors `
@@ -53,11 +53,11 @@ python benchmarks/dynamic_proportion/verify_native_media.py --catalog D:/资产/
 python benchmarks/dynamic_proportion/recover_handoffs.py freeze `
   --catalog D:/资产/活动待机版/catalog.json --pack D:/复跑输入/approved-handoffs.zip
 python benchmarks/dynamic_proportion/recover_handoffs.py restore `
-  --source-catalog assets/catalog.json --source-atlas D:/资产/旧版图集 `
+  --source-catalog benchmarks/sources/catalog-v1.json --source-atlas D:/资产/旧版图集 `
   --references D:/复跑输入 --pack D:/复跑输入/approved-handoffs.zip `
   --out D:/资产/空目录重建版
 python benchmarks/dynamic_proportion/verify_reproduction.py `
-  --source-catalog assets/catalog.json --source-atlas D:/资产/旧版图集 `
+  --source-catalog benchmarks/sources/catalog-v1.json --source-atlas D:/资产/旧版图集 `
   --selected D:/资产/活动待机版/catalog.json `
   --reproduced D:/资产/空目录重建版/catalog.json --out D:/资产/制作复跑核验.json
 ```

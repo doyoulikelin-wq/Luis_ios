@@ -2,7 +2,7 @@
 
 向大肥鱼道长提出一个问题，查看它归入哪个主题、答复依据哪条社区讨论，并听角色边做动作边回答。应用自带 20 类问题索引和 14 项动画，完整素材库共 115 项。
 
-**[问题与动作触发索引](docs/触发索引.md)　[20 类社区问法与原帖](docs/社区问题索引.md)　[完整数字资产 Release](https://github.com/doyoulikelin-wq/Luis_ios/releases/tag/dpsk-taoist-assets-v1)**
+**[问题与动作触发索引](docs/触发索引.md)　[20 类社区问法与原帖](docs/社区问题索引.md)　[115 项修复版动画 v3](https://github.com/doyoulikelin-wq/Luis_ios/releases/tag/dpsk-taoist-assets-v3)　[动画 benchmark 与优化经验](docs/动画发布与优化.md)**
 
 ## 打开问答
 
@@ -25,20 +25,26 @@ python -m http.server 8000 --bind 127.0.0.1
 
 全库有 **1 段五秒待机呼吸和 114 段可触发动作**，均有透明 WebM、预览 MP4 和逐帧互动图集。仓库内置的 14 项足以运行全部问答。进入页面底部的「115 项动作索引」，可按编号、名称和安装状态检索，查看片长、视频路径与 SHA-256。[动作索引与播放说明](docs/动作索引与播放.md)
 
-完整发布包为 **3,320,961,306 字节**，包括两种成片、1,297 页图集、完整回放、生成工作流、冻结基准和逐项验收。Release 拆成 50 个分卷。使用 Python 3.11 或更新版本下载、校验并安装。命令中所用路径均相对于仓库根目录。
+**观看**　黑底合集按编号收录 115 项完整动画，共 15 分 31.875 秒，章节从各动作第一帧起算。上一轮重点检查的 17「穿针乞巧」从 02:07.458 开始。[黑底全集 MP4](https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v3/dpsk-all-115-black.mp4) · [115 项时间索引 CSV](https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v3/chapters-115.csv)
+
+**安装**　v3 完整 ZIP 包含 1,296 页互动图集、230 个视频和逐帧核验证据，共 1,451,248,142 字节。使用 Python 3.11 或更新版本，在仓库根目录下载、校验并安装。[完整动画 ZIP](https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v3/dpsk-taoist-115-v3.zip) · [115 项验收索引 CSV](https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v3/acceptance-115.csv)
 
 ```sh
 python tools/download_assets.py
-python tools/install_assets.py downloads/dpsk-taoist-115-v1.zip
+python tools/install_assets.py downloads/dpsk-taoist-115-v3.zip
 ```
 
-已有原始交付目录时，直接把目录传给安装器。只要某项，可追加 `--ids 31`；只要互动图集可追加 `--frames-only`。已经下载分卷时，用 `python tools/download_assets.py --offline --parts 分卷目录` 本地拼接。整包 SHA-256 为 `f4abeab3e8c0810277ae9e926c07658516eaeae94158eeea959371890349e9d8`。[分卷清单](assets/release.json) · [媒体索引](assets/catalog.json) · [生产验收指纹](assets/provenance.json)
+若只需要某个动作，可在安装命令后追加 `--ids 31`。只安装互动图集可追加 `--frames-only`。v3 整包 SHA-256 为 `4bbafe9eb016934eaa3fc105f128481414018a830a8ca0ee6fd2e6827a2da0c0`。首版制作档案与历史分卷仍可按原标签取得。[v3 发行指纹](benchmarks/edge_prop/release-v3.json) · [v3 资产目录](assets/catalog.json) · [v1 历史发行](https://github.com/doyoulikelin-wq/Luis_ios/releases/tag/dpsk-taoist-assets-v1)
 
 ## 验证与维护
 
 已有二次复核报告时，可对仍标为疑点的动画逐条填写意见。运行 `python tools/serve_disputed_review.py --report-root 报告目录` 后打开[疑点复核页](http://127.0.0.1:8767/)。页面会播放已截取的片段，也能按原片帧号查看截图、把当前帧引用到意见里。点击「保存并看下一条」将答复写入报告目录内单独的 JSON 文件，刷新后可以继续填写。
 
-本次报告目录已带全部截取素材。其他报告需从发行原片制作时，安装 PyAV 和 Pillow 后运行 `python tools/build_disputed_evidence.py --report-root 报告目录 --assets 发行素材目录`。工具按 `复核结果.json` 中的原标点及复核代表帧截取，并与原片解码像素逐帧比对。
+已有报告可直接打开随附的截图与片段。重建 v1 的审核证据时，安装 PyAV 和 Pillow，在仓库根目录运行以下命令。工具按 `复核结果.json` 的标记时间与代表帧截取，并核对原片解码像素。处理 v3 报告时，使用 v3 的素材目录并省略 `--catalog`。
+
+```sh
+python tools/build_disputed_evidence.py --report-root 报告目录 --assets v1解包目录 --catalog benchmarks/sources/catalog-v1.json
+```
 
 在仓库根目录运行 `python tools/serve_video_review.py`，打开[本机动画审核页](http://127.0.0.1:8765/video-review.html)。服务使用已安装的 MP4，或用 `--assets 解包目录` 指向完整发行素材。第一轮从 01 起逐条播放，选择“没有问题”或“有问题”后进入下一条。第二轮仅回看标记为有问题的视频，可以输入秒数、暂停取点或逐帧定位，同一条可记多个时间点。审核进度保存在当前浏览器，支持在清单中改判，结果可导出为包含素材编号、秒数、零基帧号及视频 SHA-256 的 JSON。
 
