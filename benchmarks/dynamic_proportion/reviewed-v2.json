@@ -1,0 +1,772 @@
+{
+  "02": {
+    "candidate_sha256": "8576349436de3852028177892cce641d56d2fc9a6942bca4a566ed9c96e1ed98",
+    "decision": "visual_checked",
+    "finding": "接入时双臂垂下，F25 屈膝使鞋和衣摆靠近。抬身回接后，头冠与脸的尺度回到邻接待机水平。",
+    "evidence": "目视复核/动作/02.jpg",
+    "supplementary_evidence": "目视复核/index.html#02"
+  },
+  "03": {
+    "candidate_sha256": "39c7f92a2ee4734e87e11e9810ebd2f79680705895974d2dcd1f7134452fd6e8",
+    "decision": "visual_checked",
+    "finding": "F16–25 向一侧转脸，F104 向另一侧侧身。头发和耳鳍随朝向改变，转回正面后的脸宽与待机相称。",
+    "evidence": "目视复核/动作/03.jpg",
+    "supplementary_evidence": "目视复核/index.html#03"
+  },
+  "04": {
+    "candidate_sha256": "8a22dd958a15fc47077d88aa52210c1ae7723ef300289180e79b7c116c26fc56",
+    "decision": "visual_checked",
+    "finding": "手由垂下到举起，额头和衣摆在进退场保持相近大小。原固定 F60 比较里的“窄”在本片实际接点旁不突出。",
+    "evidence": "目视复核/动作/04.jpg",
+    "supplementary_evidence": "目视复核/index.html#04"
+  },
+  "05": {
+    "candidate_sha256": "4b425509ce380506a0e87741ad50f5edbf794dc79cc49f302f0e2efce416d6bc",
+    "decision": "visual_checked",
+    "finding": "起步时鞋和裙摆上下浮动，发冠到下巴距离在进场和回接都稳定。",
+    "evidence": "目视复核/动作/05.jpg",
+    "supplementary_evidence": "目视复核/index.html#05"
+  },
+  "06": {
+    "candidate_sha256": "1289b7b499340fc09ba1768fc61bd1a1e262d0b10b195c7cb2f0b2cab866c808",
+    "decision": "visual_checked",
+    "finding": "进场双手由身侧走向胸前，退场沙漏离开。待机与拢手时的正脸尺度接近。",
+    "evidence": "目视复核/动作/06.jpg",
+    "supplementary_evidence": "目视复核/index.html#06"
+  },
+  "07": {
+    "candidate_sha256": "015d4379140f6799f9ffc5fcde4b66e78a77c905af686359ff160f560251a085",
+    "decision": "visual_checked",
+    "finding": "F25 与 F104 小跑时双脚交替抬起，头部随身体轻摆，停步时没有成圈放大的轮廓。",
+    "evidence": "目视复核/动作/07.jpg",
+    "supplementary_evidence": "目视复核/index.html#07"
+  },
+  "08": {
+    "candidate_sha256": "fce6beda29e0c9670db1c73dd6d6370e24b3be0c08d1b15032a8bc0ca165349f",
+    "decision": "visual_checked",
+    "finding": "F25 侧身时仅见一只眼，横向可见轮廓收窄。其前后正脸与进出待机尺度接近。",
+    "evidence": "目视复核/动作/08.jpg",
+    "supplementary_evidence": "目视复核/index.html#08"
+  },
+  "09": {
+    "candidate_sha256": "f5ada1d0e028ccd925defb928235505da9e192556ea532e7cf237d32d3e7dab7",
+    "decision": "visual_checked",
+    "finding": "进场垂手、闭眼预备伸腰，退场面部重新展开，两个待机接点处发冠和衣领关系稳定。",
+    "evidence": "目视复核/动作/09.jpg",
+    "supplementary_evidence": "目视复核/index.html#09"
+  },
+  "10": {
+    "candidate_sha256": "7d845dda241332967430ee8fdea95fe20ff88fd3ee42a354478c09e29062e284",
+    "decision": "visual_checked",
+    "finding": "F11–25 闭眼低头，F104 后抬头醒来，视线上下变动没有带出持续头脸扩张。",
+    "evidence": "目视复核/动作/10.jpg",
+    "supplementary_evidence": "目视复核/index.html#10"
+  },
+  "11": {
+    "candidate_sha256": "765e18b519c7b470338443d93e81595c8ee87976d0fcab9fc87fa7be7282f227",
+    "decision": "visual_checked",
+    "finding": "F11–25 合手时尾部展开，F104 以后尾部退回。用实际选定的待机对照，两段脸颊与头冠宽度相称。",
+    "evidence": "目视复核/动作/11.jpg",
+    "supplementary_evidence": "目视复核/index.html#11"
+  },
+  "12": {
+    "candidate_sha256": "82f86c7425e5b10453ea33568257d6429d70f10381fe27dfdcd11b3da875f8aa",
+    "decision": "visual_checked",
+    "finding": "摇摆舞入场先闭眼，F104–118 的轻跳与微笑让四肢展开。回到活动待机时头部投影相近。",
+    "evidence": "目视复核/动作/12.jpg",
+    "supplementary_evidence": "目视复核/index.html#12"
+  },
+  "13": {
+    "candidate_sha256": "bae81fdb5d8919f0739954bd63cc1b2f64413217501b1235343783b2edbdec96",
+    "decision": "visual_checked",
+    "finding": "棋盘升到胸前，F25 低头看盘。部分发际显宽随低头发生，抬头退回时未见整个人同时膨胀。",
+    "evidence": "目视复核/动作/13.jpg",
+    "supplementary_evidence": "目视复核/index.html#13"
+  },
+  "14": {
+    "candidate_sha256": "3172670c02a014974c9028524ba0b47492021d6ba8802f4839854718cd0bbf51",
+    "decision": "visual_checked",
+    "finding": "F11 后横笛进入下半脸，正面可见的发冠和眼间距与两端待机接近。吹奏和移开横笛时站位连续。",
+    "evidence": "目视复核/动作/14.jpg",
+    "supplementary_evidence": "目视复核/index.html#14"
+  },
+  "15": {
+    "candidate_sha256": "94c307861f21fcb089e79b54d8b8b8594e92de63fae875312ee82e6dd26fe6cb",
+    "decision": "visual_checked",
+    "finding": "团扇进入和离开面前时遮住一侧头发，未遮住的头顶、下颊与身体比例在两端一致。",
+    "evidence": "目视复核/动作/15.jpg",
+    "supplementary_evidence": "目视复核/index.html#15"
+  },
+  "16": {
+    "candidate_sha256": "7c42f029472d40d0403849d1122d73e72f8592bf409057e734d9dd2095f795cb",
+    "decision": "visual_checked",
+    "finding": "从待机低头看纸，再拿起红色福字。人物脸部有俯仰，回接前头脸与外袍没有一起膨大。",
+    "evidence": "目视复核/动作/16.jpg",
+    "supplementary_evidence": "目视复核/index.html#16"
+  },
+  "17": {
+    "candidate_sha256": "ddad4986cd1ceabefbfc81803f5a3dee4c5d7c7e56d779161c5c74c0c634dea7",
+    "decision": "visual_checked",
+    "finding": "F7–16 抬手穿针时头部仍略增大，F94–112 放手时与旧待机近正脸相称。实帧保留已量出的较小余差。",
+    "evidence": "目视复核/动作/17.jpg",
+    "supplementary_evidence": "目视复核/index.html#17"
+  },
+  "18": {
+    "candidate_sha256": "d65ace5cd70473d085bdc032d6c2a63baacb73048a61f8d56524c90bbcea60f0",
+    "decision": "visual_checked",
+    "finding": "F11–25 将花举至身前，F104 另一侧的花贴近面颊。颊线遮挡随花移动，接点的正脸比例协调。",
+    "evidence": "目视复核/动作/18.jpg",
+    "supplementary_evidence": "目视复核/index.html#18"
+  },
+  "19": {
+    "candidate_sha256": "bdb9f93f781b15cdf13c8cc4a654e6b166c16380346116313c793066ae97732a",
+    "decision": "visual_checked",
+    "finding": "灯笼和暖色光逐渐移到胸前，随后仰看升灯。避开道具看头发与衣领，进退时没有明显整体放缩。",
+    "evidence": "目视复核/动作/19.jpg",
+    "supplementary_evidence": "目视复核/index.html#19"
+  },
+  "20": {
+    "candidate_sha256": "5a051e3e4ba58cf20e129a6f2d62aa8c0689e90a3193561004e91f66d1a7a342",
+    "decision": "visual_checked",
+    "finding": "两手下放河灯时轻微低头，退场再合手。头部和肩部相对位置在邻接待机处连续。",
+    "evidence": "目视复核/动作/20.jpg",
+    "supplementary_evidence": "目视复核/index.html#20"
+  },
+  "21": {
+    "candidate_sha256": "268fcb64fd96842be186cec54f55da593a616dbe1debfc0e5ed16f020eec4776",
+    "decision": "visual_checked",
+    "finding": "风筝展开后占据身体侧面，F104 收线再结束。就头身比例看进退变化小，先前单列的影子问题属另一审核项。",
+    "evidence": "目视复核/动作/21.jpg",
+    "supplementary_evidence": "目视复核/index.html#21"
+  },
+  "22": {
+    "candidate_sha256": "e1446d3e42ed024c01f46dc00019bbaa6a03508aa6fc9feda0f2c4bdb0ffe9f1",
+    "decision": "visual_checked",
+    "finding": "手持毽子后准备动作，退回站姿时鞋底和头冠在待机位置附近，脸没有持续变宽。",
+    "evidence": "目视复核/动作/22.jpg",
+    "supplementary_evidence": "目视复核/index.html#22"
+  },
+  "23": {
+    "candidate_sha256": "08a81e17cc1b7c13332bd754ac3e36e442d8a731afded312fb7dbb3dda272713",
+    "decision": "visual_checked",
+    "finding": "狮头从身前举到头顶会明显改变整体外框。观察狮头下的脸和衣袍，显著高度变化来自道具。",
+    "evidence": "目视复核/动作/23.jpg",
+    "supplementary_evidence": "目视复核/index.html#23"
+  },
+  "24": {
+    "candidate_sha256": "971ebf74ac2891de15ebd212883d0bb62336917dbf4f49c96adbe13e7454e904",
+    "decision": "visual_checked",
+    "finding": "F25 捧月饼转脸，F104 低头闭眼。头发侧面短暂变宽，但回到正面的脸颊跟得上待机，符合此前接受的观感。",
+    "evidence": "目视复核/动作/24.jpg",
+    "supplementary_evidence": "目视复核/index.html#24"
+  },
+  "25": {
+    "candidate_sha256": "707062e2fafe41fc18f5ad22d37708b01027942d6b06c12ade2ea7934087c9b2",
+    "decision": "visual_checked",
+    "finding": "汤圆碗升到身前，拿勺时头低一些。实际所接相位下，脸的可见轮廓在碗离开时基本保持。",
+    "evidence": "目视复核/动作/25.jpg",
+    "supplementary_evidence": "目视复核/index.html#25"
+  },
+  "26": {
+    "candidate_sha256": "958be77f1ec30663652e30d94ee5db9d51c49f9c1492fbebbd93c5c25d136187",
+    "decision": "visual_checked",
+    "finding": "粽叶从胸口向外展开，放下后袖袍回落。颊线对比前后待机没有异常张开。",
+    "evidence": "目视复核/动作/26.jpg",
+    "supplementary_evidence": "目视复核/index.html#26"
+  },
+  "27": {
+    "candidate_sha256": "61e39dadfa6669d62e8807ff9157e83b4f24cb115abab7ecc359208e3e00c606",
+    "decision": "visual_checked",
+    "finding": "玫瑰出现在一侧手中，闭眼笑时脸朝向轻变，回正后头冠和衣领比例与待机接近。",
+    "evidence": "目视复核/动作/27.jpg",
+    "supplementary_evidence": "目视复核/index.html#27"
+  },
+  "28": {
+    "candidate_sha256": "766dbab937e8770a6450fc48055a90448794d98890f380b04ba5c6fc70e5a6c9",
+    "decision": "visual_checked",
+    "finding": "魔术帽进出时挡住人物腹部，F104 花靠近一侧面颊。头顶和未遮挡的脸未见持续整体放大。",
+    "evidence": "目视复核/动作/28.jpg",
+    "supplementary_evidence": "目视复核/index.html#28"
+  },
+  "29": {
+    "candidate_sha256": "402e69ff65fb091fd80a4bb539a5461cd21e0024985aa6707397182641c0d7ae",
+    "decision": "visual_checked",
+    "finding": "蝴蝶与花在头顶上方变化，闭眼时嘴颊有表情变化。看头冠以下的头部，和两个接点相称。",
+    "evidence": "目视复核/动作/29.jpg",
+    "supplementary_evidence": "目视复核/index.html#29"
+  },
+  "30": {
+    "candidate_sha256": "3ce2a98b354ad0838b7d44581c73d368792445de5f5dc7a53498e6296688dee8",
+    "decision": "visual_checked",
+    "finding": "蓝鲸在人物身前升起，手抬起后合拢。与鲸分开看发型和肩宽，接入退出的尺度连续。",
+    "evidence": "目视复核/动作/30.jpg",
+    "supplementary_evidence": "目视复核/index.html#30"
+  },
+  "31": {
+    "candidate_sha256": "875a7b719618709e45107754a80b07d6d9e941608fbde4dbf0156cb81eda056c",
+    "decision": "visual_checked",
+    "finding": "彩球在两手与头顶之间抛接，退场合手时彩球落下。头冠位置和脸宽与所接待机吻合。",
+    "evidence": "目视复核/动作/31.jpg",
+    "supplementary_evidence": "目视复核/index.html#31"
+  },
+  "32": {
+    "candidate_sha256": "8293a7d2f53a6d0cf58b3efee34b47736a0b24285a990f104cfb656a89d141f5",
+    "decision": "visual_checked",
+    "finding": "进入女仆舞时拢手踏步，结束时双臂张开、再垂下，张袖没有带来脸和上身同步涨大。",
+    "evidence": "目视复核/动作/32.jpg",
+    "supplementary_evidence": "目视复核/index.html#32"
+  },
+  "33": {
+    "candidate_sha256": "6bfda33f761d4196c294a963ef2d7fd5d7075ab0d2f08ce64af41e3f2d8f3e49",
+    "decision": "visual_checked",
+    "finding": "入场人物收手后露出窘迫表情，退场钱袋留在身体侧方。脸随眼眉表情轻动，身体尺度稳定。",
+    "evidence": "目视复核/动作/33.jpg",
+    "supplementary_evidence": "目视复核/index.html#33"
+  },
+  "34": {
+    "candidate_sha256": "226e715e05990d88d3c61c5dd25ae9f6074a205a61d6a83f9d770529c215d2b5",
+    "decision": "visual_checked",
+    "finding": "数钱时合手皱眉，动作结束放下手臂，正面发冠、脸颊与邻接待机接近。",
+    "evidence": "目视复核/动作/34.jpg",
+    "supplementary_evidence": "目视复核/index.html#34"
+  },
+  "35": {
+    "candidate_sha256": "479f472d97dd664960fe145094b086b0013316d2a09301d0d77c9bbfc3ef4949",
+    "decision": "visual_checked",
+    "finding": "掏空袋时短暂倾头，F104 后袋边离开身体，两端看头脸尺度没有反向鼓起。",
+    "evidence": "目视复核/动作/35.jpg",
+    "supplementary_evidence": "目视复核/index.html#35"
+  },
+  "36": {
+    "candidate_sha256": "349f2dc451b39f40517331db00be38de43852b2fddd8b42fd300cc550dd3e94f",
+    "decision": "visual_checked",
+    "finding": "人物随钱袋和金币扬起转脸，回正后脸部与待机比例衔接。此项只复核尺寸，以前记录的动作速度单独保留。",
+    "evidence": "目视复核/动作/36.jpg",
+    "supplementary_evidence": "目视复核/index.html#36"
+  },
+  "37": {
+    "candidate_sha256": "255d87a51be43d36c5c0f453b7b560751b3e835bb9f37976e624f542348ead86",
+    "decision": "visual_checked",
+    "finding": "钱袋从侧面进入和离开，F16–25 人物转头抬眼。回到待机时衣袍和头脸尺度相近。",
+    "evidence": "目视复核/动作/37.jpg",
+    "supplementary_evidence": "目视复核/index.html#37"
+  },
+  "38": {
+    "candidate_sha256": "98020c6484e75879adcf3abb8607a6f3eaa6e085b133c0216a4389f82612c1fd",
+    "decision": "visual_checked",
+    "finding": "金币落下盖住部分头顶，退场地面仍有金币。可见面颊与脚底没有一起放大，保留此前接受的判断。",
+    "evidence": "目视复核/动作/38.jpg",
+    "supplementary_evidence": "目视复核/index.html#38"
+  },
+  "39": {
+    "candidate_sha256": "72b13d5db1e14d3706277e7f4042b712d4f77f27512ab1a5cbc4f92cd2ee42da",
+    "decision": "visual_checked",
+    "finding": "F25 与 F144 从正面转向急跑的侧面，头发向身后摆动。重新站直退回后没有持续变瘦或变胖。",
+    "evidence": "目视复核/动作/39.jpg",
+    "supplementary_evidence": "目视复核/index.html#39"
+  },
+  "40": {
+    "candidate_sha256": "afa83f9ed24dab3e11c5a800e403083cedf5e8293b1b3cdf4d0c66f3c7a62428",
+    "decision": "visual_checked",
+    "finding": "F16–25 双手把零食送到嘴边，表情从张眼到笑。吃完放手时人物相对待机没有可见尺度突变。",
+    "evidence": "目视复核/动作/40.jpg",
+    "supplementary_evidence": "目视复核/index.html#40"
+  },
+  "41": {
+    "candidate_sha256": "5e315b7927eda8a731b559b29420bde3089bf4843aade7514b1c79f1cd41eb8c",
+    "decision": "visual_checked",
+    "finding": "电脑从身前出现、遮住胸腹，F104 闭眼敲键。屏幕移开时头脸与衣领的相对大小稳定。",
+    "evidence": "目视复核/动作/41.jpg",
+    "supplementary_evidence": "目视复核/index.html#41"
+  },
+  "42": {
+    "candidate_sha256": "846df37f7e09dce5347fdec3c724c46f9f829be35c8de29832e659d77f23ce2f",
+    "decision": "visual_checked",
+    "finding": "小动物从人物两侧进入，F25 眼睛变圆，F104 后离开。动作前后可见的头和肩宽之间关系稳定。",
+    "evidence": "目视复核/动作/42.jpg",
+    "supplementary_evidence": "目视复核/index.html#42"
+  },
+  "43": {
+    "candidate_sha256": "72f75d9e39fbc8af29193c15a6e3a374c26a3c9bd7b8af09a740a86c37d14443",
+    "decision": "visual_checked",
+    "finding": "魔方在胸前旋转，退场时降下再合手。与待机相接处头脸投影保持接近。",
+    "evidence": "目视复核/动作/43.jpg",
+    "supplementary_evidence": "目视复核/index.html#43"
+  },
+  "44": {
+    "candidate_sha256": "c6ac90cbe81a008a9754d74b03148df9fcaf5f31377e0fab5b88d4e0802fd43a",
+    "decision": "visual_checked",
+    "finding": "准备奔跑时短暂蹲低闭眼，F16 抬起再转身。垂直起伏属于迈步，站直时面部和衣袍依旧相称。",
+    "evidence": "目视复核/动作/44.jpg",
+    "supplementary_evidence": "目视复核/index.html#44"
+  },
+  "45": {
+    "candidate_sha256": "7d5f8eb1fdfa83b75f6cfc3b1d9f53760c6bba486fd76ce85845af2e009e060c",
+    "decision": "visual_checked",
+    "finding": "入口相位12修后，F0–16直立片段发冠、双颊保持接近。头宽三组由修前129→120→131改为123→120→131；后段加宽与F17起睁闭眼、前探敲击同步。原生画布逐帧对照通过。",
+    "evidence": "目视复核/动作/45.jpg",
+    "supplementary_evidence": "目视复核/45-修前修后.jpg#45"
+  },
+  "46": {
+    "candidate_sha256": "92b9cc99b5e4daef4b264c42c2ec86a0cdce1ad7b7f32e2fae7e44c449c5b461",
+    "decision": "visual_checked",
+    "finding": "星星从头顶上方出现，人物屈膝准备起跳。退场鞋与衣摆回位，头冠和脸宽没有跟着道具放大。",
+    "evidence": "目视复核/动作/46.jpg",
+    "supplementary_evidence": "目视复核/index.html#46"
+  },
+  "47": {
+    "candidate_sha256": "642a9669fa5306245d3de78a499a0b39a53e595cbd9cde086cbfbc5b1960180a",
+    "decision": "visual_checked",
+    "finding": "F16–25 坐低玩车时身体高度明显缩短；F104 后起身。脸投影随低头略动，站起回接的比例自然。",
+    "evidence": "目视复核/动作/47.jpg",
+    "supplementary_evidence": "目视复核/index.html#47"
+  },
+  "48": {
+    "candidate_sha256": "757805bd1cafe98a5cdcceab4bdf6e69a43a7a76f71e2ecf2aa0a10dc1c8f80a",
+    "decision": "visual_checked",
+    "finding": "F16 到 F25 的站立预备与回接均接近待机。动作中的压缩属于题意，收回到站姿后没有残留的横向变胖。",
+    "evidence": "目视复核/动作/48.jpg",
+    "supplementary_evidence": "目视复核/index.html#48"
+  },
+  "49": {
+    "candidate_sha256": "493c5d05516dbff99b3878adff9830a04865f60dc23ffebe6a747c3f6816fa4d",
+    "decision": "visual_checked",
+    "finding": "宅舞拢手摇身并眨眼，退场先伸臂再放下。抽帧对照没有看到头肩一齐膨大，保留此前接受的判断。",
+    "evidence": "目视复核/动作/49.jpg",
+    "supplementary_evidence": "目视复核/index.html#49"
+  },
+  "50": {
+    "candidate_sha256": "de2d36f51e9c447d94d520035bd669f62afd6fbb2163783073a841a04bb0e42e",
+    "decision": "visual_checked",
+    "finding": "Token 圆片绕身时扩大画面外框，F25 张眼。退场闭眼表情和手势回落，人物本身与待机尺度相近。",
+    "evidence": "目视复核/动作/50.jpg",
+    "supplementary_evidence": "目视复核/index.html#50"
+  },
+  "51": {
+    "candidate_sha256": "7264acc480462659336518f3aa0c6fb1a7a220880807eef78ac4c9bbbd80f5cb",
+    "decision": "visual_checked",
+    "finding": "冰淇淋在脸侧举起，F16 起张嘴、再闭眼，额头高度和肩宽在进退段基本稳定。",
+    "evidence": "目视复核/动作/51.jpg",
+    "supplementary_evidence": "目视复核/index.html#51"
+  },
+  "52": {
+    "candidate_sha256": "506a091058428238869dba01bac563b217eae3e294bb33291eced745b3aba46e",
+    "decision": "visual_checked",
+    "finding": "F104 端碗直接挡住下半脸，故舍弃该帧脸宽。F16 到 F25 及 F113 露出双颊后，尺寸与实际待机接近。",
+    "evidence": "目视复核/动作/52.jpg",
+    "supplementary_evidence": "目视复核/index.html#52"
+  },
+  "53": {
+    "candidate_sha256": "afaa71c1a6bdc23454fec015ca4cac9773144411a15575cb599a2634b26f580d",
+    "decision": "visual_checked",
+    "finding": "蟹盘在进场低位出现，F25 手举菜盘，退场盘子移向侧方。可见头部轮廓和肩膀没有同步放大。",
+    "evidence": "目视复核/动作/53.jpg",
+    "supplementary_evidence": "目视复核/index.html#53"
+  },
+  "54": {
+    "candidate_sha256": "c6a5db3547efe9796e9737e59299e1bcc00a0b42602ca7186723c0364b668a2c",
+    "decision": "visual_checked",
+    "finding": "年糕盘从身前移向侧方，低头与张嘴之间颊线变化轻微，F118 后回待机时比例接近。",
+    "evidence": "目视复核/动作/54.jpg",
+    "supplementary_evidence": "目视复核/index.html#54"
+  },
+  "55": {
+    "candidate_sha256": "87b2695a5ac3484e2ec51056b2b4f1f0339dc624e66ea0033187a35b778e6ed8",
+    "decision": "visual_checked",
+    "finding": "吃早餐时轻转脸并将食物举起。使用匹配后的待机相位，F16 与 F104 的头宽和冠颏高度相近。",
+    "evidence": "目视复核/动作/55.jpg",
+    "supplementary_evidence": "目视复核/index.html#55"
+  },
+  "56": {
+    "candidate_sha256": "04e77a16e5e4f847f542555e7c6d507b61b3c2a3a5c420f25740f9b79ea1e0ee",
+    "decision": "visual_checked",
+    "finding": "改用旧待机 F60 相位后，F10、F14、F18 的头宽都约136 px，与该活动帧相近。F25 闭眼低头是139 px，F103 抬碗笑时为143 px。画面仍有低头和笑脸的自然展开，未再经过初稿127 px的窄接点。",
+    "evidence": "目视复核/动作/56.jpg",
+    "supplementary_evidence": "目视复核/index.html#56"
+  },
+  "57": {
+    "candidate_sha256": "aaf5f10b9bb3218fd1fc60ec72177055c7c7f2384cca6ed94a88b603b3d12f41",
+    "decision": "visual_checked",
+    "finding": "F16–25 抬碗吃饭，F104 放下、F113 笑着回正。睡眼和手腕运动未带出头颊连同衣袍放大。",
+    "evidence": "目视复核/动作/57.jpg",
+    "supplementary_evidence": "目视复核/index.html#57"
+  },
+  "58": {
+    "candidate_sha256": "d9670d389bd3ac34e78b1be20788d9ccd056613f5159b0b0685264d7ece0cfcb",
+    "decision": "visual_checked",
+    "finding": "F14 举起糖葫芦，随后转头看向糖球。正脸、发冠和脚位在抬手及收手时没有同步放大或缩小。",
+    "evidence": "目视复核/动作/58.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/58-61.jpg#58"
+  },
+  "59": {
+    "candidate_sha256": "aee53d0bfdf2f4f4c1ccba06e0dfff594134ed048f9b3a05eb279ebf3379a617",
+    "decision": "visual_checked",
+    "finding": "碗从胸前抬至口鼻，暂时遮住下巴。看碗抬起前及放下后两侧头发与腰带，大小连续。",
+    "evidence": "目视复核/动作/59.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/58-61.jpg#59"
+  },
+  "60": {
+    "candidate_sha256": "6f405780bbb794b4f82b92d944c2a5840b667e9aaac0ae55419f1108bf6224e7",
+    "decision": "visual_checked",
+    "finding": "旧01 F58进入。拿瓜时双手抬到身前、眼睛变黄；F0/14/19头宽137/139/144，未先收窄。吃完瓜后放下托盘，F110/116/129头宽145/142/136近似单向收身。",
+    "evidence": "目视复核/动作/60.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/60-入场连续.jpg#60"
+  },
+  "61": {
+    "candidate_sha256": "13fdd5e2d00a5f8fac4ebd97242c4228c8963d4bde2041dc870231cbe27faf30",
+    "decision": "visual_checked",
+    "finding": "糕点和手从宽袖间抬到嘴边，退场先收手再回待机。人物两侧发量和肩腰未跟着糕点展开。",
+    "evidence": "目视复核/动作/61.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/58-61.jpg#61"
+  },
+  "62": {
+    "candidate_sha256": "28059877b92eae52285ef5ef010451c3037a7588806259fda797185db5a925c9",
+    "decision": "visual_checked",
+    "finding": "面碗遮住胸口或下颊时，发顶与两侧鳍耳仍可看见。碗放下后角色外形与待机大小接近。",
+    "evidence": "目视复核/动作/62.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/62-65.jpg#62"
+  },
+  "63": {
+    "candidate_sha256": "9a5ded2505d4ae691c16b58545680d50a248e8005868b6cf4c25719e795c1877",
+    "decision": "visual_checked",
+    "finding": "绿色青团从胸前移到嘴边，一度遮住脸中下部。根据进场举起前、退出放手后的头与腰带，未见持续尺寸差。",
+    "evidence": "目视复核/动作/63.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/62-65.jpg#63"
+  },
+  "64": {
+    "candidate_sha256": "79cedb6b0eee3724b9cac0fd07c18ba92007fa025f15c178d31bda963314b204",
+    "decision": "visual_checked",
+    "finding": "旧01 F59进入，吃饭前F0/14/19头宽136/134/133。F12–18脸已张嘴，冠顶、鬓边和袍摆平稳，上一版同窗头宽118的缩窄、再弹回已经消除。",
+    "evidence": "目视复核/动作/64.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/64-入场连续.jpg#64"
+  },
+  "65": {
+    "candidate_sha256": "5cb206ec0440b52f12fa52b575186f4be051c5469b43866638624f812d06bbef",
+    "decision": "visual_checked",
+    "finding": "双手在胸前拿饭团，进场正脸与退出闭眼帧的额发和袍底均可比较，未见同向变宽。",
+    "evidence": "目视复核/动作/65.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/62-65.jpg#65"
+  },
+  "66": {
+    "candidate_sha256": "022dc82864efec9c36961ec19305c01144029dc1c48ef068229b723afaa47145",
+    "decision": "visual_checked",
+    "finding": "F104–114为保留的吃饺子本体。闭眼端碗、放下碗时头宽133到121；随后F114–129头宽121–123，碗退出、人物回到近正面，没有附加收缩后再膨大。",
+    "evidence": "目视复核/动作/66.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/66-退场连续.jpg#66",
+    "trajectory_finding": "退场逆向 F128、F119、F102，头宽 123、122、134 px，颊宽 58、57、59 px。按正序看，角色取食时下沉、转肩，随后收碗回正。直立收碗阶段没有第二次扩张。"
+  },
+  "67": {
+    "candidate_sha256": "6cd59f908873895ce32b6b86e5b4d0bb2b87b2ef9cb24dbcc157629c66393649",
+    "decision": "visual_checked",
+    "finding": "吹气球时遮住嘴，退场先扬头举起气球再放手。变宽的是气球所在一侧，人物头顶与袍摆未持续扩张。",
+    "evidence": "目视复核/动作/67.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/66-69.jpg#67"
+  },
+  "68": {
+    "candidate_sha256": "d820b852c12ac82700126e5dcab471948cff9d224bacf942aec7862496a327e6",
+    "decision": "visual_checked",
+    "finding": "打哈欠由张口转为闭眼、抬袖，入场和回接的双肩与头发位置一致，未见整人收放。",
+    "evidence": "目视复核/动作/68.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/66-69.jpg#68"
+  },
+  "69": {
+    "candidate_sha256": "8d6967856392dbac21232df9c254e829187037a0680082fe0c81ed20627ad002",
+    "decision": "visual_checked",
+    "finding": "伸出两袖托起雪球后活动范围变宽，收回双手时发冠额发和袍底尺寸仍衔接得上。",
+    "evidence": "目视复核/动作/69.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/66-69.jpg#69"
+  },
+  "70": {
+    "candidate_sha256": "385c3c766aab8a08fd3f283d49d2b6d9cddf0da8a3b4e2681834b9144268f0ee",
+    "decision": "visual_checked",
+    "finding": "零食堆遮腰腿。F104–109原动作腾空闭眼、发梢外扬，落地后恢复窄脸；F115–129新退场段头宽121–123，旧01同相位119–121，未给用户接受的动作额外增加收缩。",
+    "evidence": "目视复核/动作/70.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/70-退场连续.jpg#70",
+    "trajectory_finding": "退场逆向 F127、F117、F108，头宽 123、122、134 px，颊宽 58、56、68 px。F108 角色闭眼张嘴、张臂腾空，落地收势后头宽稳定在 121–123 px。"
+  },
+  "71": {
+    "candidate_sha256": "caf1a756f878be86298ffb742b7e9c4cb41b017f8c5cb928daf675d5e784326e",
+    "decision": "visual_checked",
+    "finding": "双臂抬起琴和弓，低头拉琴时乐器挡住躯干。收琴后一致的发冠、脸和肩线可接回待机。",
+    "evidence": "目视复核/动作/71.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/70-73.jpg#71"
+  },
+  "72": {
+    "candidate_sha256": "7487ac0ef677b7aee91128a0e373a059bf751e242d4ccd3c731f43963aaaf529",
+    "decision": "visual_checked",
+    "finding": "先吃惊睁眼，退场低头、闭眼并擦汗。冠与肩随低头一起倾斜，复位时未见人物比例被压小。",
+    "evidence": "目视复核/动作/72.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/70-73.jpg#72"
+  },
+  "73": {
+    "candidate_sha256": "b7245ae928c984aebc18e227145634825388ac012f1ad646126be2a55f5e2f38",
+    "decision": "visual_checked",
+    "finding": "F20 及退场前头稍低，宽袖前伸点按。手臂和表情变化期间的头发、肩胯比例连续。",
+    "evidence": "目视复核/动作/73.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/70-73.jpg#73"
+  },
+  "74": {
+    "candidate_sha256": "31684dd27d201ca22cfc54992111c300c3db349f29807726949a6e8f75097099",
+    "decision": "visual_checked",
+    "finding": "旧01 F59进入，举手托腮时头朝左侧。F0/16/30头宽136/145/148、颊宽64/59/59；正脸到思考造型仍有发冠轮廓差异。F110/116/129头宽147/141/136，回正时平稳收身，未出现退场先缩小再放大的反向变化。",
+    "evidence": "目视复核/动作/74.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/74-退场连续.jpg#74"
+  },
+  "75": {
+    "candidate_sha256": "ac2517392bb8a46700a57d43c6e6d7168d0c009351d0d37f1ad56569a60d53a2",
+    "decision": "visual_checked",
+    "finding": "胸前出现归档道具，抬手后松开。角色头冠、额发和站立高度在两个接点相符。",
+    "evidence": "目视复核/动作/75.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/74-77.jpg#75"
+  },
+  "76": {
+    "candidate_sha256": "076630be13406d7c7224221d8be0daddfcc0b203ae5b8d285cc27d6f7f5294d7",
+    "decision": "visual_checked",
+    "finding": "睁大眼、张口并抬袖，再回到近正面。五官表情变动可见，脸的外宽和肩腰没有随之扩张。",
+    "evidence": "目视复核/动作/76.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/74-77.jpg#76"
+  },
+  "77": {
+    "candidate_sha256": "b17ce8d03fa688f408c3328de732e4191062d9e4e6e5d4810ce733fddf428dfd",
+    "decision": "visual_checked",
+    "finding": "闭眼微笑、侧头哼歌，音符移过发侧。音符离开后头和衣服的可见大小与待机衔接。",
+    "evidence": "目视复核/动作/77.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/74-77.jpg#77"
+  },
+  "78": {
+    "candidate_sha256": "7715cece9983c4c3c0d72d301f89c3aa90c8a0414d43d980d2243e5a42289628",
+    "decision": "visual_checked",
+    "finding": "扑克牌在胸口展开再合起，手臂改变外缘。头顶、发饰和腰袍未随牌面持续放大。",
+    "evidence": "目视复核/动作/78.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/78-81.jpg#78"
+  },
+  "79": {
+    "candidate_sha256": "b4263349d601f5e60e1b14ad8df3de3ac8514da387c5ab2b68f93a383a35d9a2",
+    "decision": "visual_checked",
+    "finding": "先半闭眼到闭眼低头，退出时再抬眼。眼睛开合明显，发冠和肩袍投影没有突然改变。",
+    "evidence": "目视复核/动作/79.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/78-81.jpg#79"
+  },
+  "80": {
+    "candidate_sha256": "7539ea251ade2b9617225ab67be765979d4f4d401cbf17b0f144b8c6747849a6",
+    "decision": "visual_checked",
+    "finding": "末段蹲看陀螺后起身。F107/112/116/129头宽134/134/135/136，F110–117颊宽62–63；已消除旧候选F113缩至124再回136的窄谷，地面鞭和陀螺接续收去。",
+    "evidence": "目视复核/动作/80.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/80-退场连续.jpg#80"
+  },
+  "81": {
+    "candidate_sha256": "a8dee9798872f687097413e158a46544ecba4dca2fff7f15e68aa81d964c070e",
+    "decision": "visual_checked",
+    "finding": "礼盒挡住前胸与部分下颊，放下时下半张脸重新可见。发冠轮廓、腰袍及足的位置未随盒子缩放。",
+    "evidence": "目视复核/动作/81.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/78-81.jpg#81"
+  },
+  "82": {
+    "candidate_sha256": "902d58e5bcb751690ecbf599be06f928f450d8041193f81864d145d30ad7e7b9",
+    "decision": "visual_checked",
+    "finding": "F20 抱猫并睁大眼，F109 收手闭眼。猫遮住的区域之外，头发、肩和腰袍没有持续变宽。",
+    "evidence": "目视复核/动作/82.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/82-85.jpg#82"
+  },
+  "83": {
+    "candidate_sha256": "d227351a839d561a5c4a36c6444bb4a39421527e9b53744e5ddc849799e21483",
+    "decision": "visual_checked",
+    "finding": "递红包时稍朝一侧低头，退出闭眼并把双手收在胸前。比较正面可见段，头部和衣袍未同向膨胀。",
+    "evidence": "目视复核/动作/83.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/82-85.jpg#83"
+  },
+  "84": {
+    "candidate_sha256": "351a0b9358b6edd628295aef9bdce3b19798ec1bccf8e77e465a9e13665abe41",
+    "decision": "visual_checked",
+    "finding": "拿烟花转头，侧发与持物侧的袖子展开。火花消散恢复站姿后，头顶和身形仍能接上待机。",
+    "evidence": "目视复核/动作/84.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/82-85.jpg#84"
+  },
+  "85": {
+    "candidate_sha256": "37f5eca3c4ffc2acb1a273123a37e252ab697b99db2974348f1bf6199a6d822f",
+    "decision": "visual_checked",
+    "finding": "换装时眨眼、脚边出现亮色，待机转换段仍能看到头冠、肩腰和双脚。两端未见持续的全身尺寸差。",
+    "evidence": "目视复核/动作/85.jpg",
+    "supplementary_evidence": "目视复核/58–85接缝/82-85.jpg#85"
+  },
+  "86": {
+    "candidate_sha256": "85dae3ca20703547d19eadb3fa831237c06d415f2eef92ea89f77904707dc834",
+    "decision": "visual_checked",
+    "finding": "F11–25 对话气泡出现在头侧，F104 转头；以双肩、脸和鞋为参照，角色保持在同一尺度。",
+    "evidence": "目视复核/动作/86.jpg"
+  },
+  "87": {
+    "candidate_sha256": "fef798b08b9263d7a92684770c29405a452ac8b3ead2bd773fb4c184ce0af263",
+    "decision": "visual_checked",
+    "finding": "F16 抬起牙刷，F25 与 F104 闭眼刷牙；衣领、头饰及脚底在两处接点连贯。",
+    "evidence": "目视复核/动作/87.jpg"
+  },
+  "88": {
+    "candidate_sha256": "b023adfadedede79185c36618e64a041c16339f0f25e9f1029908c39ba06f36e",
+    "decision": "visual_checked",
+    "finding": "F11–25 双手在胸前等待，F104–118 收手；原先用宽待机触发的窄体读数，换成同姿态待机后没有可见缩放。",
+    "evidence": "目视复核/动作/88.jpg"
+  },
+  "89": {
+    "candidate_sha256": "b60b3ad695ffbb5b9faad7eee9cdaf3dae1f85cba3055fe19605c2d4b9b0218d",
+    "decision": "visual_checked",
+    "finding": "锅和火出现在脚前，遮住下摆。排除锅的轮廓后，头冠、肩和脸在进出场相称。",
+    "evidence": "目视复核/动作/89.jpg"
+  },
+  "90": {
+    "candidate_sha256": "b94818c5e6678de214e4ee7647a8d03d9e970d77231f0e81660e8a1ae567a2b2",
+    "decision": "visual_checked",
+    "finding": "入场眨眼、F25 手托下巴，退场伴对话泡。眼睛开合时两侧发根和袍身没有同期胀缩。",
+    "evidence": "目视复核/动作/90.jpg"
+  },
+  "91": {
+    "candidate_sha256": "aa4df309fb9600895418560191f80a7ec01660a2af2a49656ed87ac9a12154db",
+    "decision": "visual_checked",
+    "finding": "F25 侧身生气，脸颊在侧转时收窄；F113 回正后头脸与恢复相位一致。",
+    "evidence": "目视复核/动作/91.jpg"
+  },
+  "92": {
+    "candidate_sha256": "8422dd2f488f6049c53027d0282f8c786048c1ac4cc4f3ab0eb23b6c334ead59",
+    "decision": "visual_checked",
+    "finding": "F25 双手举到脸颊、表情张大，衣领和头饰没有一起变宽，退场回到同尺度。",
+    "evidence": "目视复核/动作/92.jpg"
+  },
+  "93": {
+    "candidate_sha256": "fc5c9f3856590bf4a8ee42fd5bbcada8eb06ae4370e77cdac3ad414b8e4f3a0d",
+    "decision": "visual_checked",
+    "finding": "F25 开口跃动，F104–118 回正；固定画布上未见接缝体型持续改变。历史下颌缺陷仍单列。",
+    "evidence": "目视复核/动作/93.jpg"
+  },
+  "94": {
+    "candidate_sha256": "8d77125226cc23b322c1a2819f55a8f45d9c0e4642ce7799827b38064d5a22c7",
+    "decision": "visual_checked",
+    "finding": "F16–25 笑时眼睛和嘴张开，肩线、衣襟与前后待机相近。",
+    "evidence": "目视复核/动作/94.jpg"
+  },
+  "95": {
+    "candidate_sha256": "cf0f844fdc80954dc10c2180d5ec853a4bd48bcbad4bfe87fcf391e838c8892c",
+    "decision": "visual_checked",
+    "finding": "F11 举镜、F104 镜面挡住脸下部，比较可见的两颊与肩后未见换体型。",
+    "evidence": "目视复核/动作/95.jpg"
+  },
+  "96": {
+    "candidate_sha256": "e1c939dd58cb98bea6b608617022bf7f732fcf1f04d37a307e67fd0a31a6d1b9",
+    "decision": "visual_checked",
+    "finding": "F16–25 抬水枪并稍俯身；道具移去后衣领和头脸正常接回。",
+    "evidence": "目视复核/动作/96.jpg"
+  },
+  "97": {
+    "candidate_sha256": "9422571ed599148624a39e3d0035c7fe0a39bcfd0a9dbebe32565519e361bbbc",
+    "decision": "visual_checked",
+    "finding": "对照 F0、15、31 和 F100、106、113，抱掌机和低头带来局部变化，开放脸颊宽大致稳定；退出时手离开脸侧。",
+    "evidence": "目视复核/动作/97.jpg"
+  },
+  "98": {
+    "candidate_sha256": "3edb4331bfbe96f64bd16465d5434b88c51898b6f243f29d6a95c6127c5e1fd3",
+    "decision": "visual_checked",
+    "finding": "打哈欠、扬袖时肩袖张开，脚位和发冠支持姿态变化；F200–222 回接时保持同尺度。",
+    "evidence": "目视复核/动作/98.jpg"
+  },
+  "99": {
+    "candidate_sha256": "90ef7d946219d5add2c4dd7b5f930fda32b5702ea8596821443b7ee4ba6119f0",
+    "decision": "visual_checked",
+    "finding": "F25 入睡前扬手哈欠，F265 以后收势。正面发冠和两颊在长动作末段没有同步胀开。",
+    "evidence": "目视复核/动作/99.jpg"
+  },
+  "100": {
+    "candidate_sha256": "79aae0d91fbf9a4a0820e8fc1f51e3c35fa8a61d53750f8c9cae8f6c9dd5294f",
+    "decision": "visual_checked",
+    "finding": "F16–25 起身哈欠，衣袖上抬；F159–181 放下手并回到原身形。",
+    "evidence": "目视复核/动作/100.jpg"
+  },
+  "101": {
+    "candidate_sha256": "06347efaf0a91a3a14babf24867aa9a8ac9d7ee86b99ce5883edb561a681a115",
+    "decision": "visual_checked",
+    "finding": "闭眼发呆和侧头微笑改变表情，F113 回正与待机的肩宽、裙摆相称。",
+    "evidence": "目视复核/动作/101.jpg"
+  },
+  "102": {
+    "candidate_sha256": "8dd1070f04a7b3c83211fcf214469f60ac21b261caea9268d25f5bd999bc766c",
+    "decision": "visual_checked",
+    "finding": "F11–25 正面碎念，从发冠到衣领和双脚均平稳，返回时仍为同一身材。",
+    "evidence": "目视复核/动作/102.jpg"
+  },
+  "103": {
+    "candidate_sha256": "31812589a5943d99c24831f7b68728ca185fd530f287939406a7d34327c4224c",
+    "decision": "visual_checked",
+    "finding": "F25 俯身擦桌使头部高度降低，F104 微笑，F113–126 重新正视时比例连续。",
+    "evidence": "目视复核/动作/103.jpg"
+  },
+  "104": {
+    "candidate_sha256": "331066f4748328318a7f7bdd4e3ffa2d4095b916529af2ec3ec026cb82582124",
+    "decision": "visual_checked",
+    "finding": "F15–31 头顶星星遮盖发冠，不能用星星估头高。排除星星后，脸颊、双肩和脚与晕眩的左右摆头相符。",
+    "evidence": "目视复核/动作/104.jpg"
+  },
+  "105": {
+    "candidate_sha256": "4d255f5c3b5c17f24e64706b95bd19f6a59b81dff2b5023914ba56aeaab04e6d",
+    "decision": "visual_checked",
+    "finding": "F25 秋千绳和座板出现，改变整体包围框；人物坐稳和站回的头脸尺度接近。",
+    "evidence": "目视复核/动作/105.jpg"
+  },
+  "106": {
+    "candidate_sha256": "27c1989eb060dd4898bbf3a06c98dddea7ab0af745d80ac4e633b166a7710dfb",
+    "decision": "visual_checked",
+    "finding": "F16–25 白色小幽灵越过胸前，F104 侧脸。排除白色道具后没有整个人物变宽的趋势。",
+    "evidence": "目视复核/动作/106.jpg"
+  },
+  "107": {
+    "candidate_sha256": "7c132dcd18be407e851434217c7414251bb2d470662effde2c1d4cf61f42fefd",
+    "decision": "visual_checked",
+    "finding": "F25 横向侧身走，投影变窄。比较 F11、F16 和退场回正的 F113–126，肩和脸与待机相称。",
+    "evidence": "目视复核/动作/107.jpg"
+  },
+  "108": {
+    "candidate_sha256": "43b34c3aa52b24cdfa166b808bac556e2ffcc4a78479f1e5615a8a53529442d4",
+    "decision": "visual_checked",
+    "finding": "受惊时 F25 的呆毛竖起，整体包围框增高；眼眶、肩和裙摆没有跟着整体放大。",
+    "evidence": "目视复核/动作/108.jpg"
+  },
+  "109": {
+    "candidate_sha256": "a850873c30eb9415e8a822138949b00fd8b010dd12df83abfe76a671d8769c01",
+    "decision": "visual_checked",
+    "finding": "F11–25 与 F104 周围叶片扩散或堆在脚边。头肩没有随落叶边界变大。",
+    "evidence": "目视复核/动作/109.jpg"
+  },
+  "110": {
+    "candidate_sha256": "87da25f00bfa7d11f72e60d651a0ac11b9d8550f160ae0f097f0f2c520c57044",
+    "decision": "visual_checked",
+    "finding": "悬空前重做接入。F0/15/21 头宽137/138/139 px，原试版的137/127/139凹陷消失；退场F103/113/129为138/136/136，保留腾空和衣袍张开。",
+    "evidence": "目视复核/动作/110.jpg"
+  },
+  "111": {
+    "candidate_sha256": "b97d2ef9cc22ea88951a83157ba63d02db957a4d3bbebda915fcaa31afe25527",
+    "decision": "visual_checked",
+    "finding": "F16 圣诞树从人物旁出现，F25 侧身装点，F113 树离开。固定人物坐标未见双端胀缩。",
+    "evidence": "目视复核/动作/111.jpg"
+  },
+  "112": {
+    "candidate_sha256": "617c08fbe6fe062f5c209f8c0cbba0117065a27e406ff2122c0bff068a790f7d",
+    "decision": "visual_checked",
+    "finding": "F16–25 南瓜灯挡住胸前，F104 再举起；发冠和肩宽匹配，退场轮廓稳定。",
+    "evidence": "目视复核/动作/112.jpg"
+  },
+  "113": {
+    "candidate_sha256": "e2aa84679b1bc6b7c7df1e25640075df390b4dc6ce408bc08059584e8b134fdf",
+    "decision": "visual_checked",
+    "finding": "记录本遮住部分衣领，F25 低头书写、退场时合本。抬头后的头脸与待机接近。",
+    "evidence": "目视复核/动作/113.jpg"
+  },
+  "114": {
+    "candidate_sha256": "21efe9111d61c4bc3903bb43001967864f5961edb52c86774fbd925de75d7183",
+    "decision": "visual_checked",
+    "finding": "改用转正相位接原片无木马的F16。F0/15/21头宽131/129/135 px，先前137/125/135的回弹减轻；F17之后保留原有木马显现。",
+    "evidence": "目视复核/动作/114.jpg"
+  },
+  "115": {
+    "candidate_sha256": "cb282c7d9bd36ba44bec451468b7602e479846ae7d026d2e651462fadb2545a3",
+    "decision": "visual_checked",
+    "finding": "改用较宽活动相位直接接到吹泡之前。F0/15/21头宽136/136/140 px，原试版为125/126/140。泡泡出现后遮挡近侧脸颊，退场近正脸仍与待机相称。",
+    "evidence": "目视复核/动作/115.jpg"
+  }
+}

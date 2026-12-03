@@ -46,6 +46,8 @@ python tools/install_assets.py downloads/dpsk-taoist-115-v1.zip
 
 动作 17「穿针乞巧」另有已实测的体型渐变。专项基准用同相位待机作参照，在进入动作和回到待机的两段分别量头宽、头高与下颊宽，并用 10 个实审可接受动作做回归对照。[动作 17 溯源与体型筛查方法](benchmarks/character_shape/README.md)
 
+活动待机版使用会左右转头的旧 01，对 114 个动作分别选择进入与恢复相位。复筛、参数固化、短桥重建、逐项复核和双格式导出可在本地复跑。[活动待机比例基准与发行工作流](benchmarks/dynamic_proportion/README.md)
+
 - `npm test` 使用 Node.js 22 或更新版本，无需安装 npm 依赖。覆盖标准问句、改写、繁体、同词歧义、手动改类、无关问题以及用户更换话题的情形。
 - `python tools/build_index.py --check` 核对这里引用的社区目录和运行时数据是否同步。增补主题、问答和论坛出处的步骤见[触发索引](docs/触发索引.md#增补和复测)。
 - 在本地服务打开 [播放器专项测试](http://127.0.0.1:8000/tests/player.html)。安装全库后可用 `?scope=installed` 复测 114 个动作、两种底色和台词首帧。发布包的原制作验收另记录了 228 个进出接点、1,840 个浏览器边界帧及整库实速播放。

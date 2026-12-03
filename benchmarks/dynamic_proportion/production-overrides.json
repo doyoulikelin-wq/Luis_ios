@@ -1,0 +1,11 @@
+{
+  "45": {"entry": 12, "return": 12, "entry_cut": 14, "return_cut": 15},
+  "56": {"entry": 60, "return": 60, "entry_cut": 18, "return_cut": 20},
+  "60": {"entry": 58, "return": 60, "entry_cut": 16, "return_cut": 19, "entry_lower_cut": 9, "return_lower_cut": 14, "split_y": 209},
+  "64": {"entry": 59, "return": 12, "entry_cut": 19, "return_cut": 15},
+  "74": {"entry": 59, "return": 60, "entry_cut": 16, "return_cut": 18},
+  "80": {"entry": 12, "return": 61, "entry_cut": 14, "return_cut": 21, "return_lower_cut": 15, "split_y": 228},
+  "110": {"entry": 58, "return": 60, "entry_cut": 20, "return_cut": 23},
+  "114": {"entry": 33, "return": 34, "entry_cut": 16, "return_cut": 22},
+  "115": {"entry": 60, "return": 102, "entry_cut": 21, "return_cut": 14}
+}

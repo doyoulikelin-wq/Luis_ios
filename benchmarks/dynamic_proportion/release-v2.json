@@ -1,0 +1,16 @@
+{
+  "edition": "dpsk-moving-idle-v2",
+  "asset_count": 115,
+  "action_count_without_idle": 114,
+  "rendered_frames": 15305,
+  "atlas_pages": 1296,
+  "media_files": 230,
+  "file_sha256": {
+    "候选资产/catalog.json": "3845fc2db9e35cabc799345fbe3e90da06ce40007c7d378da325b25ee6096fd4",
+    "成片/media-index.json": "50024c0c932919f9fb69d3aed50d4bf2ff7e774a4208ec4d61d31d1903872cf4",
+    "接缝趋势复筛/trajectory.json": "a140b9b05fc37b56cfd03209f032f56df901217d393b3a68a79317d1e875eb78",
+    "benchmark-report.json": "34d3b1311d85b2d8ad0260180d8a93ccab7523e4cfd18a8c4093ee1be0a3712d",
+    "复跑输入/approved-handoffs.zip": "8966c7aa69d2fdb50bb067a320d85a5a4d5b740ea6702a63fdfc0d9b6f898379",
+    "本地发行/ebf1bf12a0a45f98/大肥鱼道长-活动待机115项-v2.zip": "ebf1bf12a0a45f98a8d8c46b5908c7572393899488a5a284f45727bfe587c55f"
+  }
+}

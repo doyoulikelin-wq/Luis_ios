@@ -75,10 +75,11 @@ def byte_range(header, size):
 
 
 class ReviewHandler(BaseHTTPRequestHandler):
-    def __init__(self, *args, repo, previews, availability, **kwargs):
+    def __init__(self, *args, repo, previews, availability, home="video-review.html", **kwargs):
         self.repo = repo
         self.previews = previews
         self.availability = availability
+        self.home = home
         super().__init__(*args, **kwargs)
 
     def do_HEAD(self):
@@ -107,7 +108,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
                     return
                 self.send_file(video.path, "video/mp4", with_body, video)
                 return
-            parts = route.removeprefix("/").split("/") if route != "/" else ["video-review.html"]
+            parts = route.removeprefix("/").split("/") if route != "/" else [self.home]
             public = (len(parts) == 1 and parts[0].endswith(".html")) or parts[0] in {"app", "assets", "data", "docs"}
             if not public or any(not p or p.startswith(".") or "\\" in p or ":" in p for p in parts):
                 self.send_error(404)
@@ -168,12 +169,12 @@ class ReviewHandler(BaseHTTPRequestHandler):
                     remaining -= len(block)
 
 
-def make_server(repo, catalog, previews, port):
+def make_server(repo, catalog, previews, port, home="video-review.html"):
     availability = json.dumps(
         {"version": 1, "archiveSha256": catalog["archive"]["sha256"],
          "total": len(catalog["actions"]), "available": list(previews)}
     ).encode("utf-8")
-    handler = partial(ReviewHandler, repo=repo.resolve(), availability=availability, previews=previews)
+    handler = partial(ReviewHandler, repo=repo.resolve(), availability=availability, previews=previews, home=home)
     return ThreadingHTTPServer(("127.0.0.1", port), handler)
 
 
@@ -181,14 +182,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--assets", type=Path, help="Full unpacked archive or installed assets directory")
+    parser.add_argument("--site-root", type=Path, help="启动独立发行版中的问答、动作索引与审核页面")
     args = parser.parse_args()
     try:
-        catalog = json.loads((REPO / "assets/catalog.json").read_bytes())
-        previews = verified_previews(catalog, preview_roots(REPO, args.assets))
-        server = make_server(REPO, catalog, previews, args.port)
+        repo = args.site_root.resolve() if args.site_root else REPO
+        catalog = json.loads((repo / "assets/catalog.json").read_bytes())
+        previews = verified_previews(catalog, preview_roots(repo, args.assets))
+        home = "index.html" if args.site_root else "video-review.html"
+        server = make_server(repo, catalog, previews, args.port, home)
     except (OSError, ValueError, OverflowError) as error:
         parser.exit(2, f"{error}\n")
-    print(f"审核页 http://127.0.0.1:{server.server_port}/video-review.html "
+    print(f"http://127.0.0.1:{server.server_port}/{home} "
           f"· 已验证视频 {len(previews)}/{len(catalog['actions'])}", flush=True)
     with server:
         try:

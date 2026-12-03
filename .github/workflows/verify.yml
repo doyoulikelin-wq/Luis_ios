@@ -16,7 +16,6 @@ jobs:
           node-version: '22'
       - run: npm test
       - run: python3 tools/build_index.py --check
-      - run: python3 -m unittest discover -s tests -p 'test_serve*review.py'
   character-video:
     runs-on: ubuntu-latest
     steps:
@@ -32,6 +31,10 @@ jobs:
       - run: python benchmarks/character_video/verify_freeze.py
       - run: python -m unittest discover -s benchmarks/character_video
       - run: python -m unittest discover -s benchmarks/character_shape
+      - run: python -m unittest discover -s benchmarks/dynamic_proportion
+      - run: python benchmarks/dynamic_proportion/screening/test_trajectory.py
+      - run: python -m unittest discover -s tests -p 'test_serve*review.py'
+      - run: python -m unittest discover -s tests -p test_package_dynamic_release.py
   ios:
     runs-on: macos-15
     timeout-minutes: 25

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>动作与待机比例复核</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/screen.css">
+</head>
+<body>
+<main>
+  <header><h1>动作与待机比例复核</h1><span id="count"></span></header>
+  <nav aria-label="选择审核动作">
+    <label>范围<select id="scope"><option value="all">所有动作</option><option value="review" disabled>待人工复核</option></select></label>
+    <label class="action">动作<select id="pick" aria-label="动作编号和名称"></select></label>
+    <div class="step"><button id="prev">上一条</button><button id="next">下一条</button></div>
+  </nav>
+  <section class="toolbar">
+    <h2 id="title">读取目录中…</h2>
+    <div id="mode" class="modes" role="group" aria-label="播放视图">
+      <button data-mode="both" aria-pressed="true">同步对比</button>
+      <button data-mode="candidate" aria-pressed="false">仅修订版</button>
+      <button data-mode="original" aria-pressed="false">仅原动作</button>
+    </div>
+  </section>
+  <p id="status" role="status"></p>
+  <div id="screens" class="screens">
+    <figure id="original-panel">
+      <figcaption><strong>旧待机接原动作</strong><span id="original-phase"></span></figcaption>
+      <canvas id="original" width="640" height="360" aria-label="固定 F60 待机接原动作"></canvas>
+      <p id="original-frame"></p>
+    </figure>
+    <figure id="candidate-panel">
+      <figcaption><strong>修订版衔接</strong><span id="candidate-phase"></span></figcaption>
+      <canvas id="candidate" width="640" height="360" aria-label="候选资产实际画面"></canvas>
+      <p id="candidate-frame"></p>
+    </figure>
+  </div>
+  <div id="playback" aria-label="共用播放控制">
+    <div class="transport">
+      <button id="play" class="primary" disabled>播放</button>
+      <button id="back" aria-label="上一帧" disabled>−1 帧</button><button id="forth" aria-label="下一帧" disabled>+1 帧</button>
+      <span id="clock"></span>
+    </div>
+    <input id="seek" type="range" min="0" max="1" value="0" step="1" aria-label="同步时间轴" disabled>
+    <div class="jumps"><button id="entry" disabled>看进场</button><button id="resume" disabled>看回待机</button><label><input type="checkbox" id="loop">循环</label></div>
+  </div>
+  <p class="note">左侧把原动作直接接到旧待机 F60，用于比较换相位时的尺寸落差。两侧均保留原画布和原帧率。</p>
+</main>
+<script type="module" src="/player.js"></script>
+</body>
+</html>

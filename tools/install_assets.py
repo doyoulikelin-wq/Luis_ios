@@ -87,7 +87,7 @@ def publish_available(target, library, added, installed_media):
         temporary.unlink(missing_ok=True)
 
 
-def install(source, library, target, ids, frames_only):
+def install(source, library, target, ids, frames_only, catalog_path=None):
     actions = {action["id"]: action for action in library["actions"]}
     missing = set(ids) - set(actions)
     if missing:
@@ -111,6 +111,9 @@ def install(source, library, target, ids, frames_only):
                 for media in action["media"].values():
                     copy_verified(open_member, media["path"], target / media["local"], media["sha256"])
         publish_available(target, library, ids, [] if frames_only else ids)
+        if catalog_path and catalog_path.resolve() != (target / "catalog.json").resolve():
+            copy_verified(lambda _: catalog_path.open("rb"), str(catalog_path),
+                          target / "catalog.json", checksum(catalog_path))
 
 
 def main():
@@ -118,13 +121,15 @@ def main():
     parser.add_argument("source", type=Path, help="完整 ZIP，或含“成片”和“连续播放”的目录")
     parser.add_argument("--ids", nargs="+", help="只安装指定编号，如 --ids 31 72 113；默认安装 115 项")
     parser.add_argument("--frames-only", action="store_true", help="只安装互动图集，省略透明 WebM 和预览 MP4")
-    parser.add_argument("--assets-dir", type=Path, default=ASSETS, help="应用 assets 目录")
+    parser.add_argument("--catalog", type=Path, help="独立发行包随附的 catalog.json")
+    parser.add_argument("--assets-dir", type=Path, help="安装目标；独立发行包默认放在目录文件旁 installed-assets")
     args = parser.parse_args()
-    library = json.loads((ASSETS / "catalog.json").read_text(encoding="utf-8"))
+    library = json.loads((args.catalog or (ASSETS / "catalog.json")).read_text(encoding="utf-8-sig"))
+    target = args.assets_dir or (args.catalog.parent / "installed-assets" if args.catalog else ASSETS)
     ids = ([str(int(i)).zfill(2) for i in args.ids] if args.ids else [a["id"] for a in library["actions"]])
-    ids = list(dict.fromkeys(ids))
-    install(args.source.resolve(), library, args.assets_dir.resolve(), ids, args.frames_only)
-    print(f"已校验并安装 {len(ids)} 个动作到 {args.assets_dir}")
+    ids = list(dict.fromkeys(([library["idleId"]] if args.catalog else []) + ids))
+    install(args.source.resolve(), library, target.resolve(), ids, args.frames_only, args.catalog)
+    print(f"已校验并安装 {len(ids)} 个动作到 {target}")
 
 
 if __name__ == "__main__":
