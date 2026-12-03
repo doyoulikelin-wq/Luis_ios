@@ -1,0 +1,13 @@
+{
+  "version": "dpsk-native-edge-1",
+  "canvas": [640, 360],
+  "fps": 24,
+  "opaque": 235,
+  "visible": 20,
+  "shadow": {"alpha":[18,205], "chroma":30, "luma":158, "min_distance":3.2, "min_white_loss":15, "search_area":12, "min_radius":1.4, "threshold":14},
+  "rim": {"luma":92, "chroma":34, "alpha":85, "bright_luma":145, "bright_alpha":170, "outer_band":7, "search_area":12, "min_radius":1.8, "threshold":500},
+  "grid": {"periods":[4,8], "threshold":28},
+  "min_frames":3,
+  "single_frame_multiplier":2.0,
+  "spatial_tracking_margin":13
+}

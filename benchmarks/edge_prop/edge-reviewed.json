@@ -1,0 +1,111 @@
+[
+  {
+    "id": "01",
+    "kind": "rim",
+    "status": "accepted_control",
+    "frames": [
+      60
+    ],
+    "note": "原待机衣摆本有细深描线。",
+    "atlas_sha256": "a69bbbc0a1fbeb722ba61d8700931686ccad638a522f1ab0f086f104c1f6563e",
+    "evidence": [
+      "证据/01-natural_ink-reference-F60.png"
+    ]
+  },
+  {
+    "id": "21",
+    "kind": "shadow",
+    "status": "user_reported_unlocalized",
+    "frames": [
+      45,
+      46,
+      47,
+      48,
+      49,
+      78,
+      79,
+      80,
+      81,
+      82
+    ],
+    "note": "用户指出身后黑影。低透明灰影测量未能唯一圈出，保留待定位。",
+    "atlas_sha256": "268fcb64fd96842be186cec54f55da593a616dbe1debfc0e5ed16f020eec4776",
+    "evidence": [
+      "证据/21-user-shadow-F45-49.png",
+      "证据/21-user-shadow-F78-82.png"
+    ]
+  },
+  {
+    "id": "29",
+    "kind": "rim",
+    "status": "confirmed_native",
+    "frames": [
+      46,
+      47
+    ],
+    "note": "花与柔光粒子形成厚黑圈。已有同动作原驱动对照。",
+    "atlas_sha256": "402e69ff65fb091fd80a4bb539a5461cd21e0024985aa6707397182641c0d7ae",
+    "evidence": [
+      "证据/29-rim-reference-F47.png"
+    ]
+  },
+  {
+    "id": "53",
+    "kind": "grid",
+    "status": "reviewed_local_normal",
+    "frames": [
+      88,
+      89,
+      90
+    ],
+    "note": "发梢移动时暗线短暂落入格点。",
+    "atlas_sha256": "afaa71c1a6bdc23454fec015ca4cac9773144411a15575cb599a2634b26f580d",
+    "evidence": [
+      "证据/53-grid-reference-F89.png"
+    ]
+  },
+  {
+    "id": "97",
+    "kind": "shadow",
+    "status": "reviewed_designed_fade",
+    "frames": [
+      109,
+      110,
+      111
+    ],
+    "note": "游戏机整物淡出。",
+    "atlas_sha256": "9422571ed599148624a39e3d0035c7fe0a39bcfd0a9dbebe32565519e361bbbc",
+    "evidence": [
+      "证据/97-designed_fade-reference-F110.png"
+    ]
+  },
+  {
+    "id": "98",
+    "kind": "grid",
+    "status": "reviewed_local_normal",
+    "frames": [
+      21,
+      22,
+      23
+    ],
+    "note": "蓝发末端自然描边，邻帧没有成片格块。",
+    "atlas_sha256": "3edb4331bfbe96f64bd16465d5434b88c51898b6f243f29d6a95c6127c5e1fd3",
+    "evidence": [
+      "证据/98-grid-reference-F22.png"
+    ]
+  },
+  {
+    "id": "111",
+    "kind": "alpha_corner",
+    "status": "confirmed_native",
+    "frames": [
+      63,
+      64
+    ],
+    "note": "树下地面半透明区域出现坐标(305,335)直角。",
+    "atlas_sha256": "b97d2ef9cc22ea88951a83157ba63d02db957a4d3bbebda915fcaa31afe25527",
+    "evidence": [
+      "证据/111-alpha_corner-reference-F63.png"
+    ]
+  }
+]

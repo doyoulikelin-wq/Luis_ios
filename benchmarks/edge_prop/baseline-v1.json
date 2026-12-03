@@ -1,0 +1,138 @@
+{
+  "edition_catalog_sha256": "3845fc2db9e35cabc799345fbe3e90da06ce40007c7d378da325b25ee6096fd4",
+  "frames": 15305,
+  "assets": 115,
+  "decoded_movies": 230,
+  "native_edge_recalls": {
+    "shadow": 22,
+    "rim": 30,
+    "grid": 0
+  },
+  "brief_fragment_events": 753,
+  "brief_fragment_actions": 41,
+  "paper16_source_alerts": {
+    "opaque_paper_failure": [
+      [
+        43,
+        84
+      ]
+    ],
+    "phase_color_failure": [
+      [
+        61,
+        84
+      ]
+    ],
+    "brush_gap_windows": [
+      [
+        52,
+        65
+      ]
+    ],
+    "any_transparency_in_certified_inset": [
+      [
+        43,
+        84
+      ],
+      [
+        96,
+        97
+      ],
+      [
+        99,
+        100
+      ],
+      [
+        106,
+        106
+      ]
+    ],
+    "possible_ink_texture_impulses": [
+      [
+        45,
+        45
+      ],
+      [
+        52,
+        52
+      ],
+      [
+        66,
+        66
+      ],
+      [
+        69,
+        69
+      ],
+      [
+        71,
+        72
+      ],
+      [
+        81,
+        83
+      ],
+      [
+        97,
+        97
+      ]
+    ],
+    "possible_missing_stroke_regions": []
+  },
+  "paper16_trial_alerts": {
+    "opaque_paper_failure": [],
+    "phase_color_failure": [],
+    "brush_gap_windows": [
+      [
+        52,
+        65
+      ]
+    ],
+    "any_transparency_in_certified_inset": [],
+    "possible_ink_texture_impulses": [
+      [
+        45,
+        45
+      ],
+      [
+        52,
+        52
+      ],
+      [
+        66,
+        69
+      ],
+      [
+        71,
+        72
+      ],
+      [
+        81,
+        83
+      ],
+      [
+        97,
+        97
+      ]
+    ],
+    "possible_missing_stroke_regions": []
+  },
+  "retained_local_trials": {
+    "16": {
+      "original_atlas_sha256": "7c42f029472d40d0403849d1122d73e72f8592bf409057e734d9dd2095f795cb",
+      "trial_rgba_sha256": "5372c0118d6bc64b692d5f1a91a09a5c42310745be5b98af61667533b1c37bbf"
+    },
+    "29": {
+      "original_atlas_sha256": "402e69ff65fb091fd80a4bb539a5461cd21e0024985aa6707397182641c0d7ae",
+      "trial_rgba_sha256": "5f874ecd67c03d1dee8c71b34d9f0a49bd103d47633c237b7d5c6d9db399d9a4"
+    },
+    "39": {
+      "original_atlas_sha256": "72b13d5db1e14d3706277e7f4042b712d4f77f27512ab1a5cbc4f92cd2ee42da",
+      "trial_rgba_sha256": "b5aa6c6e7d59720d34cdae85258e1655bcabc337b64339d80754e340e2ea6c77"
+    },
+    "111": {
+      "original_atlas_sha256": "b97d2ef9cc22ea88951a83157ba63d02db957a4d3bbebda915fcaa31afe25527",
+      "trial_rgba_sha256": "a6a264d0d5c2e16d8fa17556aeae12731c8756d87ad105236ffe57b8e52610f6"
+    }
+  }
+}

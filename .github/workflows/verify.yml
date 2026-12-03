@@ -27,12 +27,14 @@ jobs:
           cache-dependency-path: |
             benchmarks/character_video/requirements.txt
             benchmarks/character_shape/requirements.txt
-      - run: python -m pip install -r benchmarks/character_shape/requirements.txt
+            benchmarks/edge_prop/requirements.txt
+      - run: python -m pip install -r benchmarks/edge_prop/requirements.txt
       - run: python benchmarks/character_video/verify_freeze.py
       - run: python -m unittest discover -s benchmarks/character_video
       - run: python -m unittest discover -s benchmarks/character_shape
       - run: python -m unittest discover -s benchmarks/dynamic_proportion
       - run: python benchmarks/dynamic_proportion/screening/test_trajectory.py
+      - run: python -m unittest discover -s benchmarks/edge_prop
       - run: python -m unittest discover -s tests -p 'test_serve*review.py'
       - run: python -m unittest discover -s tests -p test_package_dynamic_release.py
   ios:

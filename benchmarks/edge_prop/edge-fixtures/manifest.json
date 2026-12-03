@@ -1,0 +1,32 @@
+{
+  "catalog_sha256": "3845fc2db9e35cabc799345fbe3e90da06ce40007c7d378da325b25ee6096fd4",
+  "frames": [
+    {
+      "id": "01",
+      "frame": 60,
+      "role": "native approved look-around idle, original outline control",
+      "file": "01-F060.png",
+      "png_sha256": "f2e66f5b4b954176824ec60cd9b06dcb514f7781b2519f12f70d245c4e988ee5",
+      "native_rgba_sha256": "99c00c0efbc028bb28243c6226870678c7afef6e6df37dd48d6b236bf5b5af30",
+      "atlas_sha256": "a69bbbc0a1fbeb722ba61d8700931686ccad638a522f1ab0f086f104c1f6563e"
+    },
+    {
+      "id": "29",
+      "frame": 46,
+      "role": "native flower and bloom: thick dark rim",
+      "file": "29-F046.png",
+      "png_sha256": "3a915356b1ac642f6a937c3fb23a1c7440b60781c456c36cb129b1731a23e9e5",
+      "native_rgba_sha256": "64f354941341e9376b26cf80f335b94a89c5b9c322c578d3804ad2d06f1d563f",
+      "atlas_sha256": "402e69ff65fb091fd80a4bb539a5461cd21e0024985aa6707397182641c0d7ae"
+    },
+    {
+      "id": "111",
+      "frame": 63,
+      "role": "native ground shadow: alpha cut at (305,335)",
+      "file": "111-F063.png",
+      "png_sha256": "37cb66e23bf375febae6bddc4ee41ab452b9489a771ff9ca1e8b3a1889dc6f9c",
+      "native_rgba_sha256": "78277d06d4ee4ea7c79cbbfb831ecc0f088283a5a25741ec3b8b4c969cf671b6",
+      "atlas_sha256": "b97d2ef9cc22ea88951a83157ba63d02db957a4d3bbebda915fcaa31afe25527"
+    }
+  ]
+}
