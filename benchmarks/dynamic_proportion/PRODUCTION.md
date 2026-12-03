@@ -63,3 +63,11 @@ python benchmarks/dynamic_proportion/verify_reproduction.py `
 ```
 
 `verify_reproduction.py` 对照两个目录的完整索引、每张图集的物理文件、逐动作整段 RGBA 摘要、原画保护区和进入与恢复的相位。它另从原版与选定版解码 60、80 的下部道具区域，统计整帧保护区以外仍逐像素一致的帧数。
+
+单独量化新 GPU 推理与选定版的数值差异时，先将 `build_candidates.py` 输出到另一空目录，然后运行以下命令。它逐帧核对每段守卫和原画，并分别记录不同的插值帧数、人物可见区域平均色差及最坏单通道色差。
+
+```powershell
+python benchmarks/dynamic_proportion/measure_inference_variation.py `
+  --selected D:/资产/活动待机版/catalog.json --trial D:/资产/重新推理版/catalog.json `
+  --out D:/资产/CUDA裸推理复跑差异.json
+```
