@@ -1,0 +1,42 @@
+{
+  "edition": "dpsk-edge-prop-v3",
+  "parent_catalog_sha256": "3845fc2db9e35cabc799345fbe3e90da06ce40007c7d378da325b25ee6096fd4",
+  "catalog_sha256": "69537a6151c942fb88e7eeaebcec994964f5919df11165618590e97a411e715b",
+  "zip_sha256": "4bbafe9eb016934eaa3fc105f128481414018a830a8ca0ee6fd2e6827a2da0c0",
+  "zip_bytes": 1451248142,
+  "frames": 15305,
+  "assets": 115,
+  "atlas_pages": 1296,
+  "movies": 230,
+  "exact_idle_guard_frames": 682,
+  "repairs": {
+    "16": {
+      "frames": 61,
+      "rgba_sha256": "291060005c544a40a6563b82d4cce75452d2518915d44eaa302cf354b361ea2f"
+    },
+    "21": {
+      "frames": 115,
+      "rgba_sha256": "70ab428417fbbc61c72a6ac4443ba7a2e365af2287612625cd1b915096214222"
+    },
+    "29": {
+      "frames": 66,
+      "rgba_sha256": "5f874ecd67c03d1dee8c71b34d9f0a49bd103d47633c237b7d5c6d9db399d9a4"
+    },
+    "39": {
+      "frames": 1,
+      "rgba_sha256": "b5aa6c6e7d59720d34cdae85258e1655bcabc337b64339d80754e340e2ea6c77"
+    },
+    "111": {
+      "frames": 46,
+      "rgba_sha256": "7eb8a0d31bd69747387a25bc21d737411c082b6c501c5b080ced4136674788df"
+    }
+  },
+  "file_sha256": {
+    "边缘道具验收.json": "62245f3e259ec15475726f5567871a52aea64d72c50f9040e48a182316be729c",
+    "115项修后验收索引.csv": "805bf4d81a47f122429d5ff00f5ac8083b1582a5c3a56b493fb71ad744e5690f",
+    "成片/media-index.json": "e6a8ea95aadbab7a148ee81e387d391f72c0d3bd0856b4c1dc51b3fb0b4658d5",
+    "成片原生核验.json": "eeec71eed95f25c93cd5cc4c6254491d6dda4ccec3acf18b682c2e93c321700d",
+    "接缝趋势复核/trajectory.json": "37c192d841675d93f36a3122cbf8a011bcb8958a4f4a3f88ff0b65153b5501ca",
+    "benchmark-report.json": "fd6547bdd578b5de884a000c69cd3bf38c26782162786499574b23faa9c497d6"
+  }
+}

@@ -11,7 +11,7 @@ from PIL import Image
 
 TOOLS = Path(__file__).resolve().parents[1]/"tools"
 sys.path.insert(0,str(TOOLS))
-from package_dynamic_release import ARCHIVE, atlas_digest, package, structured
+from package_dynamic_release import ARCHIVE, EDGE_ARCHIVE, atlas_digest, checksum, package, structured
 
 
 class DynamicReleaseTest(unittest.TestCase):
@@ -88,6 +88,25 @@ class DynamicReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"另一版"):
             self.build()
         self.assertFalse((self.publish/"当前版本.json").exists())
+
+    def test_edge_release_binds_and_ships_review_evidence(self):
+        catalog_path = self.candidate / "catalog.json"
+        catalog = json.loads(catalog_path.read_bytes())
+        catalog.update(edition="dpsk-edge-prop-v3", repairs=["17"])
+        catalog_path.write_bytes(structured(catalog))
+        evidence = self.root / "edits.json"
+        evidence.write_text("reviewed pixels")
+        review = self.root / "边缘道具验收.json"
+        review.write_bytes(structured(dict(catalog_sha256=checksum(catalog_path),
+                             motion_report_sha256=checksum(self.report), verified=True,
+                             repairs=["17"], attachments={evidence.name:checksum(evidence)})))
+        final = self.build()
+        with zipfile.ZipFile(final / EDGE_ARCHIVE) as archive:
+            self.assertEqual(archive.read("核验/edits.json"), evidence.read_bytes())
+        self.assertTrue((final / "本地应用/assets" / EDGE_ARCHIVE).is_file())
+        evidence.write_text("changed after review")
+        with self.assertRaisesRegex(ValueError, "冻结指纹"):
+            self.build()
 
     def test_refuses_unaccepted_or_partial_reports(self):
         review = json.loads(self.report.read_bytes())

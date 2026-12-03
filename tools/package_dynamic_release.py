@@ -18,6 +18,7 @@ sys.path.insert(0, str(REPO / "benchmarks/character_video"))
 from atlas import atlas_digest
 
 ARCHIVE = "大肥鱼道长-活动待机115项-v2.zip"
+EDGE_ARCHIVE = "大肥鱼道长-边缘道具修复115项-v3.zip"
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,17 @@ def collect(candidate, media, report, baseline):
     if pending:
         raise ValueError("动作尚未通过验收: " + ", ".join(sorted(pending)))
     files = {"核验/benchmark-report.json":Member(report,catalog["benchmarkSha256"],report.stat().st_size)}
+    if catalog["edition"] == "dpsk-edge-prop-v3":
+        acceptance = report.parent / "边缘道具验收.json"
+        proof = json.loads(acceptance.read_bytes())
+        if (proof["catalog_sha256"] != checksum(candidate / "catalog.json") or
+                proof["motion_report_sha256"] != catalog["benchmarkSha256"] or
+                proof["repairs"] != build["repairs"] or not proof["verified"]):
+            raise ValueError("边缘道具验收与当前发行图集不匹配")
+        files["核验/边缘道具验收.json"] = Member(acceptance,checksum(acceptance),acceptance.stat().st_size)
+        for rel, digest in proof["attachments"].items():
+            path = safe(report.parent, rel)
+            files["核验/" + rel] = Member(path, digest, path.stat().st_size)
     for clip in build["actions"]:
         ident = clip["id"]
         digest = atlas_digest(clip)
@@ -147,14 +159,15 @@ def build_site(stage, catalog, repo):
         shutil.copytree(repo/folder, site/folder)
     ids = [c["id"] for c in catalog["actions"]]
     version = catalog["archive"]
+    archive_name = version["file"]
     (stage/"catalog.json").write_bytes(structured(catalog))
     link_or_copy(stage/"catalog.json", assets/"catalog.json")
-    link_or_copy(stage/ARCHIVE, assets/ARCHIVE)
+    link_or_copy(stage/archive_name, assets/archive_name)
     (assets/"frames/available.json").write_bytes(structured(
         {"archiveSha256":version["sha256"], "ids":ids, "mediaIds":ids}))
     (assets/"release.json").write_bytes(structured({
-        "version":catalog["edition"],"release_url":"./assets/"+ARCHIVE,
-        "archive":{"name":ARCHIVE, "size":version["bytes"], "sha256":version["sha256"]}}))
+        "version":catalog["edition"],"release_url":"./assets/"+archive_name,
+        "archive":{"name":archive_name, "size":version["bytes"], "sha256":version["sha256"]}}))
     # The poster is a true frame of the same historical idle used for playback.
     from PIL import Image
     idle = next(c for c in catalog["actions"] if c["id"] == catalog["idleId"])
@@ -175,7 +188,7 @@ def build_site(stage, catalog, repo):
     (stage/"使用说明.txt").write_text(
         '双击 start.cmd，打开 http://127.0.0.1:8769/ 进入问答，/actions.html 打开动作索引。\n'
         '也可运行 python start.py --port 8770 选择其他端口。需要 Python 3.11 或更新版本。\n'
-        f'独立安装全部数字资产可运行 python install_assets.py "{ARCHIVE}" --catalog catalog.json\n'
+        f'独立安装全部数字资产可运行 python install_assets.py "{archive_name}" --catalog catalog.json\n'
         '可添加 --ids 17 做选择安装。服务和安装器均使用本地发行文件。\n'
         f'ZIP SHA-256 {version["sha256"]}\n字节数 {version["bytes"]}\n',
         encoding="utf-8-sig")
@@ -184,6 +197,7 @@ def build_site(stage, catalog, repo):
 def package(candidate, media, report, directory, repo=REPO):
     baseline = json.loads((repo/"assets/catalog.json").read_bytes())
     catalog, files = collect(candidate.resolve(),media.resolve(),report.resolve(),baseline)
+    archive_name = EDGE_ARCHIVE if catalog["edition"] == "dpsk-edge-prop-v3" else ARCHIVE
     directory.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=directory, prefix=".build-") as temporary:
         stage = Path(temporary)/"release"
@@ -191,13 +205,13 @@ def package(candidate, media, report, directory, repo=REPO):
         files = stage_media(files,stage/"本地应用/assets")
         metadata = {"核验/content-catalog.json":structured(catalog),
                     "ASSET-LICENSE.md":(repo/"ASSET-LICENSE.md").read_bytes()}
-        archive = stage/ARCHIVE
+        archive = stage/archive_name
         write_archive(archive,files,metadata)
         fingerprint = checksum(archive)
-        catalog["archive"] = {"file":ARCHIVE,"bytes":archive.stat().st_size,"sha256":fingerprint}
+        catalog["archive"] = {"file":archive_name,"bytes":archive.stat().st_size,"sha256":fingerprint}
         final = directory/fingerprint[:16]
         if final.exists():
-            if checksum(final/ARCHIVE) != fingerprint or json.loads((final/"catalog.json").read_bytes()) != catalog:
+            if checksum(final/archive_name) != fingerprint or json.loads((final/"catalog.json").read_bytes()) != catalog:
                 raise ValueError("同名发行目录内容不同，已保留原文件")
         else:
             build_site(stage,catalog,repo)
@@ -205,7 +219,7 @@ def package(candidate, media, report, directory, repo=REPO):
     pointer = directory/"当前版本.json"
     with tempfile.NamedTemporaryFile(dir=directory, delete=False) as tmp:
         tmp.write(structured(dict(folder=final.name, catalog=final.name+"/catalog.json",
-                                  archive=final.name+"/"+ARCHIVE, **catalog["archive"])))
+                                  archive=final.name+"/"+archive_name, **catalog["archive"])))
     os.replace(tmp.name,pointer)
     return final
 
