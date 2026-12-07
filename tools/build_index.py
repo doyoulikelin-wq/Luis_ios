@@ -14,7 +14,7 @@ def render():
     topics = read("data/topics.json")["items"]
     sources = read("data/sources.json")["items"]
     by_id = {s["id"]: s for s in sources}
-    actions = {a["id"]: a["name"] for a in read("assets/catalog.json")["actions"]}
+    actions = {a["id"]: a["name"] for a in read("assets/animations.json")["actions"]}
     lines = ["# 社区问题索引", "", "每个主题有稳定的英文 ID，每条答复有独立卡号。表中的编号、问答及出处与程序共用一套数据。用本地网页打开链接可定位到对应问题。", "",
              "| 类别 | 一位爱好者可能怎样问 | 进入主题的线索 | 默认互动 |", "|---|---|---|---|"]
     for topic in topics:

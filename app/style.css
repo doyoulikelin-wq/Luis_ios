@@ -212,7 +212,7 @@ nav a:hover,.quiet:hover,.close-detail:hover {
   background: radial-gradient(circle,rgba(254,244,200,.65) 5%,rgba(251,246,217,.48) 68%,rgba(255,255,255,0) 69%);
 }
 
-.stage img,.stage canvas {
+.stage img,.stage .clip-screen {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -224,7 +224,7 @@ nav a:hover,.quiet:hover,.close-detail:hover {
   z-index: 0;
 }
 
-.stage canvas {
+.stage .clip-screen {
   z-index: 1;
 }
 

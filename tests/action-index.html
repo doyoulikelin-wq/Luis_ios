@@ -20,26 +20,20 @@ try {
   await until(() => get('play') && !get('play').disabled, '内置动作未就绪');
   check(get('chosen-id').textContent === '113', '编号深链');
   const rows = [...frame.contentDocument.querySelectorAll('.action-row')];
-  check(rows.length === 115 && /113-轻快记录/.test(get('media').textContent), '成片与原包路径');
-  check((get('media').textContent.match(/[a-f0-9]{64}/g) || []).length === 2, '完整双视频指纹');
+  check(rows.length === 114 && /轻快记录\.webp/.test(get('media').textContent), '成片与原包路径');
+  check((get('media').textContent.match(/[a-f0-9]{40}/g) || []).length === 1, 'WebP 指纹');
   get('play').click();
   await until(() => get('stage').dataset.clip === '113', '选择动作后未开播');
   await until(() => get('stage').dataset.clip === '01', '完整动作没有回到待机');
   search('三球');
-  check(get('matches').textContent.includes('1 / 115'), '按动作名查找');
+  check(get('matches').textContent.includes('1 / 114'), '按动作名查找');
   search('');
-  const missing = rows.find(row => row.querySelector('.row-state').textContent === '待安装');
-  if (missing) {
-    missing.click();
-    check(get('play').disabled && !get('install').hidden &&
-        get('command').textContent.endsWith('--ids ' + missing.dataset.id), '缺项导入命令');
-  }
   const ready = rows.filter(row => row.querySelector('.row-state').textContent === '已安装').length;
   get('installed-only').click();
-  check(get('matches').textContent.includes(ready + ' / 115'), '本机安装过滤');
+  check(get('matches').textContent.includes(ready + ' / 114'), '本机安装过滤');
   get('installed-only').click();
   search('02');
-  check(get('matches').textContent.includes('1 / 115'), '按编号精确查找');
+  check(get('matches').textContent.includes('1 / 114'), '按编号精确查找');
   search('没有这个名字');
   check(!get('empty').hidden, '无匹配提示');
   document.body.dataset.status = 'pass';

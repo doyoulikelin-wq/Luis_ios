@@ -124,7 +124,7 @@ private final class LocalRequest {
             code = "206 Partial Content"
             extra = "Content-Range: bytes \(range.lowerBound)-\(range.upperBound - 1)/\(count)\r\n"
         }
-        let csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        let csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         let head = [
             "HTTP/1.1 \(code)",
             "Content-Type: \(type)",

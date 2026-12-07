@@ -15,26 +15,19 @@ const node = (tag, text, className) => {
 };
 
 async function run() {
-  const [catalog, install, release] = await Promise.all([
-    read('catalog.json'), read('frames/available.json').catch(() => null), read('release.json').catch(() => null)
-  ]);
+  const catalog = await read('animations.json');
   const clips = new Map(catalog.actions.map(clip => [clip.id, clip]));
+  const available = new Set(catalog.bundled);
   if (['http:', 'https:'].includes(location.protocol)) {
     fetch('./review-media/available.json')
       .then(response => response.ok ? response.json() : null)
-      .then(info => {
-        if (info?.archiveSha256 === catalog.archive.sha256 && info.available?.length) get('review-link').hidden = false;
-      })
+      .then(info => { if (info?.available?.length) get('review-link').hidden = false; })
       .catch(() => {});
   }
-  const confirmed = install?.archiveSha256 === catalog.archive.sha256 ? install : null;
-  const available = new Set([...catalog.bundled, ...(confirmed?.ids ?? [])].filter(id => clips.has(id)));
-  const videos = new Set(confirmed?.mediaIds ?? []);
   let player, state = {activeId: catalog.idleId, pendingId: null, loading: true};
   let selected = catalog.idleId;
   const cards = new Map();
 
-  if (release?.release_url) get('release').href = release.release_url;
   get('summary').textContent = `${clips.size} 项素材 · ${available.size} 项已安装`;
 
   function showState() {
@@ -53,25 +46,15 @@ async function run() {
     const isIdle = clip.id === catalog.idleId;
     get('chosen-id').textContent = clip.id;
     get('chosen-name').textContent = clip.name;
-    get('meta').textContent = `${installed ? '图集已安装' : '图集待安装'} · ${clip.length} 帧 · ${catalog.fps} 帧/秒 · ${(clip.length / catalog.fps).toFixed(2)} 秒`;
+    get('meta').textContent = `${installed ? '动画已安装' : '动画待安装'} · ${clip.length} 帧 · ${catalog.fps} 帧/秒 · ${(clip.length / catalog.fps).toFixed(2)} 秒`;
     get('play').disabled = !player || !installed;
     get('play').textContent = isIdle ? '保持待机' : '播放动作';
-    get('install').hidden = installed;
-    get('command').textContent = 'python tools/install_assets.py "downloads/' + (release?.archive?.name ?? catalog.archive.file) + '" --ids ' + clip.id;
-    get('media').replaceChildren();
-    for (const [key, variant] of Object.entries(clip.media)) {
-      const heading = node('dt', key === 'transparent' ? '透明 WebM' : '预览 MP4');
-      if (videos.has(clip.id)) {
-        const link = node('a', '打开已安装视频');
-        link.href = new URL('assets/' + variant.local, document.baseURI).href;
-        heading.append(' · ', link);
-      }
-      const path = node('dd');
-      path.append(node('code', variant.path));
-      const digest = node('dd');
-      digest.append(node('code', 'SHA-256 ' + variant.sha256));
-      get('media').append(heading, path, digest);
-    }
+    const link = node('a', clip.file);
+    link.href = new URL('assets/' + clip.file, document.baseURI).href;
+    const source = node('dd');
+    source.append(link);
+    get('media').replaceChildren(node('dt', '动画 WebP'), source, node('dt', 'Git blob'), node('dd', clip.gitBlob));
+
   }
 
   function choose(id, navigate = false) {
@@ -130,20 +113,20 @@ async function run() {
       player.cancelPending();
       get('notice').textContent = state.activeId === catalog.idleId ? '道长正在呼吸。' : '当前动作播完后继续待机呼吸。';
     } else if (player.queue(selected, selected)) {
-      get('notice').textContent = '已选中' + clips.get(selected).name + '，会在呼吸接点开始。';
+      get('notice').textContent = '已选中' + clips.get(selected).name + '，会在当前动作结束后播放。';
     }
   });
   try {
     player = await mountPlayer(get('stage'), {
       onState(next) { state = next; get('poster').hidden = true; showState(); },
       onStart(id) { if (selected === id) get('notice').textContent = '正在播放' + clips.get(id).name + '。'; },
-      onError(error, id) { get('notice').textContent = '图集读取失败，请核对动作 ' + id + ' 的安装文件。'; }
+      onError(error, id) { get('notice').textContent = '动画读取失败，请核对动作 ' + id + ' 的安装文件。'; }
     });
     updateDetail();
     window.addEventListener('pagehide', event => { if (!event.persisted) player.dispose(); }, {once:true});
   } catch {
     get('animation-state').textContent = '动画未就绪';
-    get('notice').textContent = '待机图集未能载入，可继续查阅全部素材。';
+    get('notice').textContent = '待机动画未能载入，可继续查阅全部素材。';
   }
 }
 

@@ -1,176 +1,121 @@
-// Frame geometry, timing and phase conventions come from the accepted offline player.
+// Keep the displayed clip on screen while the next WebP is fetched and decoded.
 const assetURL = path => new URL('assets/' + path, document.baseURI).href;
 const normalizeId = id => String(id).padStart(2, '0');
 
-async function readJSON(path) {
-  const response = await fetch(assetURL(path));
-  if (!response.ok && response.status !== 0) throw new Error(`无法读取 ${path}（${response.status}）`);
-  return response.json();
+async function read(path, type, signal) {
+  const response = await fetch(assetURL(path), {signal});
+  if (!response.ok) throw new Error('无法读取 ' + path + '（' + response.status + '）');
+  return response[type]();
 }
 
-async function decodePage(page) {
-  const img = new Image();
-  img.decoding = 'async';
-  img.src = assetURL(page.file);
-  await img.decode();
-  if (typeof createImageBitmap === 'function') {
-    try { return await createImageBitmap(img); } catch { /* Some WebKit versions only expose the decoded Image. */ }
-  }
-  return img;
-}
-
-export async function mountPlayer(canvas, {onState, onStart, onError} = {}) {
-  const [library, installed] = await Promise.all([
-    readJSON('catalog.json'), readJSON('frames/available.json').catch(() => null)
-  ]);
+export async function mountPlayer(stage, {onState, onStart, onError} = {}) {
+  const library = await read('animations.json', 'json');
   const clips = new Map(library.actions.map(clip => [clip.id, clip]));
   const idle = clips.get(library.idleId);
-  const available = new Set(library.bundled);
-  if (installed?.archiveSha256 === library.archive.sha256 && Array.isArray(installed.ids)) {
-    for (const id of installed.ids) if (clips.has(id)) available.add(id);
-  }
-  const period = 1000 / library.fps;
-  canvas.width = library.width;
-  canvas.height = library.height;
-  const ctx = canvas.getContext('2d', {alpha: true});
-  if (!ctx) throw new Error('无法建立动画画布');
-  ctx.imageSmoothingEnabled = false;
+  const idleBlob = await read(idle.file, 'blob');
+  let pending = null, active = null, displayedURL = null;
+  let stopped = false, timer = 0, showingIdle = false;
 
-  let active = null;
-  let pending = null;
-  let idleFrames = null;
-  let idleNext = 0;
-  let due = null;
-  let request = 0;
-  let stopped = false;
-
-  function signalState() {
-    onState?.({activeId: active?.clip.id ?? idle.id, pendingId: pending?.clip.id ?? null,
-      loading: Boolean(pending && !pending.images)});
+  function state() {
+    onState?.({activeId: active?.id ?? idle.id, pendingId: pending?.clip.id ?? null,
+      loading: Boolean(pending && !pending.blob)});
   }
 
-  function release(images) {
-    if (!images || images === idleFrames || images === active?.images || images === pending?.images) return;
-    for (const image of images) image.close?.();
-  }
-
-  async function decodeClip(clip, current) {
-    const images = [];
+  async function display(blob, clip, valid) {
+    // A new object URL starts the animation from frame zero, even for two identical taps.
+    const url = URL.createObjectURL(blob);
+    const image = new Image();
+    image.alt = '';
+    image.src = url;
     try {
-      for (let i = 0; i < clip.pages.length && current(); i += 2) {
-        const batch = await Promise.allSettled(clip.pages.slice(i, i + 2).map(decodePage));
-        for (const outcome of batch) if (outcome.status === 'fulfilled') images.push(outcome.value);
-        const failure = batch.find(outcome => outcome.status === 'rejected');
-        if (failure) throw failure.reason;
-      }
-      if (current()) return images;
-      release(images);
-      return null;
-    } catch (error) {
-      release(images);
-      throw error;
-    }
-  }
-
-  function draw(clip, images, index) {
-    const pageIndex = Math.floor(index / library.pageSize);
-    const page = clip.pages[pageIndex];
-    const cell = index % library.pageSize;
-    const sx = cell % library.cols * page.w;
-    const sy = Math.floor(cell / library.cols) * page.h;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(images[pageIndex], sx, sy, page.w, page.h, page.x, page.y, page.w, page.h);
-    canvas.dataset.clip = clip.id;
-    canvas.dataset.frame = String(index);
-  }
-
-  function advance() {
-    let justReturned = false;
-    if (active && active.next === active.clip.length) {
-      const previous = active;
-      active = null;
-      idleNext = previous.clip.resume;
-      justReturned = true;
-      release(previous.images);
-      signalState();
-    }
-    if (!active && !justReturned && pending?.images && idleNext === pending.clip.entry) {
-      active = {...pending, next: 0};
-      pending = null;
-      signalState();
-    }
-    if (active) {
-      const first = active.next === 0;
-      draw(active.clip, active.images, active.next++);
-      if (first) onStart?.(active.clip.id, active.token);
-    } else {
-      draw(idle, idleFrames, idleNext);
-      idleNext = (idleNext + 1) % idle.length;
-    }
-  }
-
-  function tick(time) {
-    if (stopped) return;
-    if (!document.hidden && (due === null || time >= due)) {
-      advance();
-      // Resume with one displayed frame per clock tick, even after a stalled or hidden tab.
-      due = due === null || time - due >= period ? time + period : due + period;
-    }
-    if (!stopped) request = requestAnimationFrame(tick);
-  }
-
-  function queue(actionId, token) {
-    const id = normalizeId(actionId);
-    if (stopped || id === idle.id || !available.has(id)) return false;
-    if (pending?.clip.id === id) {
-      pending.token = token;
+      await image.decode();
+      if (stopped || !valid()) return false;
+      stage.replaceChildren(image);
+      if (displayedURL) URL.revokeObjectURL(displayedURL);
+      displayedURL = url;
+      stage.dataset.clip = clip.id;
       return true;
+    } finally {
+      if (displayedURL !== url) URL.revokeObjectURL(url);
     }
-    const previous = pending;
-    const selected = {clip: clips.get(id), token, images: active?.clip.id === id ? active.images : null};
-    pending = selected;
-    release(previous?.images);
-    signalState();
-    if (!selected.images) {
-      decodeClip(selected.clip, () => !stopped && pending === selected).then(images => {
-        if (pending === selected && images) { selected.images = images; signalState(); }
-        else release(images);
-      }).catch(error => {
-        if (pending === selected && !stopped) {
-          pending = null;
-          signalState();
-          onError?.(error, id, selected.token);
-        }
-      });
+  }
+
+  async function showIdle() {
+    showingIdle = true;
+    try {
+      if (await display(idleBlob, idle, () => true)) {
+        active = null;
+        state();
+      }
+    } finally {
+      showingIdle = false;
+      if (!stopped) startPending();
     }
-    return true;
+  }
+
+  async function startPending() {
+    const selected = pending;
+    if (stopped || active || showingIdle || !selected?.blob || selected.starting) return;
+    selected.starting = true;
+    try {
+      if (!await display(selected.blob, selected.clip, () => pending === selected)) return;
+      pending = null;
+      active = selected.clip;
+      state();
+      timer = setTimeout(() => {
+        showIdle().catch(error => onError?.(error, idle.id, null));
+      }, active.durationMs);
+      onStart?.(active.id, selected.token);
+    } catch (error) {
+      if (pending === selected && !stopped) {
+        pending = null;
+        state();
+        onError?.(error, selected.clip.id, selected.token);
+      }
+    }
   }
 
   function cancelPending() {
-    const previous = pending;
+    pending?.controller.abort();
     pending = null;
-    release(previous?.images);
-    signalState();
+    state();
   }
 
-  function resetClock() { due = null; }
+  function queue(actionId, token) {
+    const clip = clips.get(normalizeId(actionId));
+    if (stopped || !clip || clip === idle) return false;
+    if (pending?.clip === clip) {
+      pending.token = token;
+      return true;
+    }
+    pending?.controller.abort();
+    const selected = {clip, token, controller: new AbortController()};
+    pending = selected;
+    state();
+    read(clip.file, 'blob', selected.controller.signal).then(blob => {
+      if (pending !== selected || stopped) return;
+      selected.blob = blob;
+      state();
+      startPending();
+    }).catch(error => {
+      if (pending !== selected || stopped) return;
+      pending = null;
+      state();
+      onError?.(error, clip.id, selected.token);
+    });
+    return true;
+  }
+
   function dispose() {
-    if (stopped) return;
     stopped = true;
-    cancelAnimationFrame(request);
-    document.removeEventListener('visibilitychange', resetClock);
-    const allImages = new Set([idleFrames, pending?.images, active?.images]);
-    idleFrames = pending = active = null;
-    for (const images of allImages) release(images);
+    clearTimeout(timer);
+    pending?.controller.abort();
+    pending = null;
+    stage.replaceChildren();
+    if (displayedURL) URL.revokeObjectURL(displayedURL);
+    displayedURL = null;
   }
 
-  try { idleFrames = await decodeClip(idle, () => true); }
-  catch (error) { onError?.(error, idle.id, null); throw error; }
-  draw(idle, idleFrames, 0);
-  idleNext = 1;
-  due = performance.now() + period;
-  document.addEventListener('visibilitychange', resetClock);
-  signalState();
-  request = requestAnimationFrame(tick);
-  return {queue, cancelPending, dispose, ids: [...clips.keys()], availableIds: [...available]};
+  await showIdle();
+  return {queue, cancelPending, dispose, ids: [...clips.keys()], availableIds: [...clips.keys()]};
 }

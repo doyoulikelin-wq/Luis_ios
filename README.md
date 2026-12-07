@@ -1,8 +1,8 @@
 # Luis_ios · 问道
 
-向大肥鱼道长提出一个问题，查看它归入哪个主题、答复依据哪条社区讨论，并听角色边做动作边回答。应用自带 20 类问题索引和 14 项动画，完整素材库共 115 项。
+向大肥鱼道长提出一个问题，查看它归入哪个主题、答复依据哪条社区讨论，并听角色边做动作边回答。应用自带 20 类问题索引和全套 114 项动画。
 
-**[问题与动作触发索引](docs/触发索引.md)　[20 类社区问法与原帖](docs/社区问题索引.md)　[115 项修复版动画 v3](https://github.com/doyoulikelin-wq/Luis_ios/releases/tag/dpsk-taoist-assets-v3)　[动画 benchmark 与优化经验](docs/动画发布与优化.md)**
+**[问题与动作触发索引](docs/触发索引.md)　[20 类社区问法与原帖](docs/社区问题索引.md)　[114 项动态 WebP](assets/webp/蓝发锦袍清晰版-全量114)　[动画 benchmark 与优化经验](docs/动画发布与优化.md)**
 
 ## 打开问答
 
@@ -23,18 +23,7 @@ python -m http.server 8000 --bind 127.0.0.1
 
 ## 数字资产
 
-全库有 **1 段五秒待机呼吸和 114 段可触发动作**，均有透明 WebM、预览 MP4 和逐帧互动图集。仓库内置的 14 项足以运行全部问答。进入页面底部的「115 项动作索引」，可按编号、名称和安装状态检索，查看片长、视频路径与 SHA-256。[动作索引与播放说明](docs/动作索引与播放.md)
-
-**观看**　黑底合集按编号收录 115 项完整动画，共 15 分 31.875 秒，章节从各动作第一帧起算。上一轮重点检查的 17「穿针乞巧」从 02:07.458 开始。[黑底全集 MP4](https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v3/dpsk-all-115-black.mp4) · [115 项时间索引 CSV](https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v3/chapters-115.csv)
-
-**安装**　v3 完整 ZIP 包含 1,296 页互动图集、230 个视频和逐帧核验证据，共 1,451,248,142 字节。使用 Python 3.11 或更新版本，在仓库根目录下载、校验并安装。[完整动画 ZIP](https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v3/dpsk-taoist-115-v3.zip) · [115 项验收索引 CSV](https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v3/acceptance-115.csv)
-
-```sh
-python tools/download_assets.py
-python tools/install_assets.py downloads/dpsk-taoist-115-v3.zip
-```
-
-若只需要某个动作，可在安装命令后追加 `--ids 31`。只安装互动图集可追加 `--frames-only`。v3 整包 SHA-256 为 `4bbafe9eb016934eaa3fc105f128481414018a830a8ca0ee6fd2e6827a2da0c0`。首版制作档案与历史分卷仍可按原标签取得。[v3 发行指纹](benchmarks/edge_prop/release-v3.json) · [v3 资产目录](assets/catalog.json) · [v1 历史发行](https://github.com/doyoulikelin-wq/Luis_ios/releases/tag/dpsk-taoist-assets-v1)
+问答、动作索引和 iOS 离线应用均使用 PR #2 中的 114 项蓝发锦袍动态 WebP。动作编号沿用历次索引，104 未收录。可在「114 项动作索引」中选择任一项，或直接打开原文件。[动作清单](assets/animations.json) · [播放说明](docs/动作索引与播放.md) · [动画文件](assets/webp/蓝发锦袍清晰版-全量114)
 
 ## 验证与维护
 
@@ -58,6 +47,6 @@ python tools/build_disputed_evidence.py --report-root 报告目录 --assets v1�
 
 - `npm test` 使用 Node.js 22 或更新版本，无需安装 npm 依赖。覆盖标准问句、改写、繁体、同词歧义、手动改类、无关问题以及用户更换话题的情形。
 - `python tools/build_index.py --check` 核对这里引用的社区目录和运行时数据是否同步。增补主题、问答和论坛出处的步骤见[触发索引](docs/触发索引.md#增补和复测)。
-- 在本地服务打开 [播放器专项测试](http://127.0.0.1:8000/tests/player.html)。安装全库后可用 `?scope=installed` 复测 114 个动作、两种底色和台词首帧。发布包的原制作验收另记录了 228 个进出接点、1,840 个浏览器边界帧及整库实速播放。
+- 在本地服务打开 [播放器专项测试](http://127.0.0.1:8000/tests/player.html)，复测连续输入时的动作与台词，以及播完回到待机。
 
 问法来自 PTT、Dcard、命理网、Reddit 的公开讨论，目录列出原帖链接与中文意译。答复是本地编辑的文化问答，未收录或有歧义的输入可以手动选类或继续澄清。角色和服装改编的作者、来源及非商业同方式共享条款见[数字资产署名](ASSET-LICENSE.md)。

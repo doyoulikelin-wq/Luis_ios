@@ -1,13 +1,8 @@
 {
-  "version": 3,
+  "version": 4,
   "repository": "doyoulikelin-wq/Luis_ios",
-  "tag": "dpsk-taoist-assets-v3",
-  "release_url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/tag/dpsk-taoist-assets-v3",
-  "layout": "single-archive",
-  "archive": {
-    "name": "dpsk-taoist-115-v3.zip",
-    "size": 1451248142,
-    "sha256": "4bbafe9eb016934eaa3fc105f128481414018a830a8ca0ee6fd2e6827a2da0c0",
-    "url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/download/dpsk-taoist-assets-v3/dpsk-taoist-115-v3.zip"
-  }
+  "tag": "dpsk-taoist-webp-v4",
+  "release_url": "https://github.com/doyoulikelin-wq/Luis_ios/releases/tag/dpsk-taoist-webp-v4",
+  "layout": "repository",
+  "catalog": "assets/animations.json"
 }

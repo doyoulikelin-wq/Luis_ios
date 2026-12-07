@@ -95,4 +95,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=Path("downloads"))
     parser.add_argument("--offline", action="store_true", help="只校验已有完整文件或拼接已有分卷")
     args = parser.parse_args()
-    print(assemble(json.loads(args.manifest.read_text(encoding="utf8")), args.parts, args.output, args.offline))
+    manifest = json.loads(args.manifest.read_text(encoding="utf8"))
+    if manifest.get("layout") == "repository":
+        print(f"当前动画已经随仓库提供，见 {manifest['catalog']}")
+    else:
+        print(assemble(manifest, args.parts, args.output, args.offline))

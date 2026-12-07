@@ -6,9 +6,7 @@
 
 ## 内置素材
 
-Xcode 的 **Bundle offline site** 阶段调用 [build_ios_site.py](../tools/build_ios_site.py)。它复用网页的问答、分类、语音事件和播放器代码，复制问题数据，并按清单核对动画图集的 SHA-256。默认检出含 14 个可播放动作（含待机）。要带入更多动作，先在仓库目录按[主说明](../README.md)安装对应素材，然后重新构建，图集会随应用一起安装。
-
-动作索引始终显示 115 项。未随应用安装的动作保留名称、编号、帧数、原文件路径和校验值。在 Xcode 的用户自定义构建设置中添加 `LUIS_EMBED_VIDEO_FILES = YES`，会额外复制安装清单中已有的视频文件，供动作索引中的两个格式链接打开。
+Xcode 的 **Bundle offline site** 阶段读取[动态 WebP 清单](../assets/animations.json)，按 Git blob 校验并打包全部 114 个原文件。动作索引、问答与待机均可离线播放。
 
 可在任意系统生成与 Xcode 相同的网页资源目录。在仓库根目录运行：
 
@@ -17,7 +15,7 @@ python3 tools/build_ios_site.py /tmp/luis-site
 python3 -m http.server 8093 --bind 127.0.0.1 --directory /tmp/luis-site
 ```
 
-浏览器访问 `http://127.0.0.1:8093/index.html`。这可复测问答、索引与实际图集，不涉及原生音频会话。
+浏览器访问 `http://127.0.0.1:8093/index.html`。这可复测问答、索引与实际动画，不涉及原生音频会话。
 
 ## 原生接口
 
@@ -35,6 +33,6 @@ xcodebuild -project ios/Luis.xcodeproj -scheme Luis -configuration Debug \
 bash ios/smoke.sh /tmp/luis-derived/Build/Products/Debug-iphonesimulator/Luis.app /tmp/luis-smoke
 ```
 
-模拟器脚本运行 Debug 安装包，等待真实 WKWebView 显示 20 个主题、启用提问按钮、在画布绘出待机和建立原生语音桥，并保存本次运行的 `page.json`、`launch.png`。可用 `LUIS_SIMULATOR_UDID` 选择指定设备。
+模拟器脚本运行 Debug 安装包，等待真实 WKWebView 显示 20 个主题、启用提问按钮、显示新版待机动画和建立原生语音桥，并保存本次运行的 `page.json`、`launch.png`。可用 `LUIS_SIMULATOR_UDID` 选择指定设备。
 
-在模拟器或真机中依次点「开启语音」、提交两道不同主题的问题、进入「115 项动作索引」、播放 04，再点社区出处。这样可核对当前回答的朗读、切页停音、完整动作接回呼吸及系统外链。
+在模拟器或真机中依次点「开启语音」、提交两道不同主题的问题、进入「114 项动作索引」、播放 04，再点社区出处。这样可核对当前回答的朗读、切页停音、完整动作接回呼吸及系统外链。

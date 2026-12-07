@@ -1,0 +1,1037 @@
+{
+  "version": 4,
+  "width": 672,
+  "height": 384,
+  "fps": 24,
+  "idleId": "01",
+  "bundled": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08",
+    "09",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21",
+    "22",
+    "23",
+    "24",
+    "25",
+    "26",
+    "27",
+    "28",
+    "29",
+    "30",
+    "31",
+    "32",
+    "33",
+    "34",
+    "35",
+    "36",
+    "37",
+    "38",
+    "39",
+    "40",
+    "41",
+    "42",
+    "43",
+    "44",
+    "45",
+    "46",
+    "47",
+    "48",
+    "49",
+    "50",
+    "51",
+    "52",
+    "53",
+    "54",
+    "55",
+    "56",
+    "57",
+    "58",
+    "59",
+    "60",
+    "61",
+    "62",
+    "63",
+    "64",
+    "65",
+    "66",
+    "67",
+    "68",
+    "69",
+    "70",
+    "71",
+    "72",
+    "73",
+    "74",
+    "75",
+    "76",
+    "77",
+    "78",
+    "79",
+    "80",
+    "81",
+    "82",
+    "83",
+    "84",
+    "85",
+    "86",
+    "87",
+    "88",
+    "89",
+    "90",
+    "91",
+    "92",
+    "93",
+    "94",
+    "95",
+    "96",
+    "97",
+    "98",
+    "99",
+    "100",
+    "101",
+    "102",
+    "103",
+    "105",
+    "106",
+    "107",
+    "108",
+    "109",
+    "110",
+    "111",
+    "112",
+    "113",
+    "114",
+    "115"
+  ],
+  "actions": [
+    {
+      "id": "01",
+      "name": "待机呼吸休闲",
+      "file": "webp/蓝发锦袍清晰版-全量114/待机呼吸休闲.webp",
+      "gitBlob": "3d8b37edecc811353826986513b0c36fe5592635",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "02",
+      "name": "女仆屈膝礼仪",
+      "file": "webp/蓝发锦袍清晰版-全量114/女仆屈膝礼仪.webp",
+      "gitBlob": "f524a0ec32e74748a77304331b7082bbd4badf94",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "03",
+      "name": "东张西望",
+      "file": "webp/蓝发锦袍清晰版-全量114/东张西望.webp",
+      "gitBlob": "01263262d51bb6c39904e3a60f9cae09f51b9b4d",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "04",
+      "name": "点击回应-元气挥手",
+      "file": "webp/蓝发锦袍清晰版-全量114/点击回应-元气挥手.webp",
+      "gitBlob": "5e5651dd848b7815c32cd48e11f517593927e1c7",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "05",
+      "name": "原地漂浮踏步",
+      "file": "webp/蓝发锦袍清晰版-全量114/原地漂浮踏步.webp",
+      "gitBlob": "509d94319879ce7f8fe1b4490427b5b400c3fbf6",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "06",
+      "name": "工作状态-原地踱步张望",
+      "file": "webp/蓝发锦袍清晰版-全量114/工作状态-原地踱步张望.webp",
+      "gitBlob": "c843be1be14be4861200537be77b637ab84597cb",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "07",
+      "name": "开心小跑",
+      "file": "webp/蓝发锦袍清晰版-全量114/开心小跑.webp",
+      "gitBlob": "20fb57d91941abf93b7d8958e6553dda8a304a74",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "08",
+      "name": "小幅度原地360度旋转展示",
+      "file": "webp/蓝发锦袍清晰版-全量114/小幅度原地360度旋转展示.webp",
+      "gitBlob": "da54b995b8cb5c200b52b971ddfc6a410aa2e9e8",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "09",
+      "name": "超大伸懒腰",
+      "file": "webp/蓝发锦袍清晰版-全量114/超大伸懒腰.webp",
+      "gitBlob": "727d8de36c7820086f974157adfeb0664bdfe0b5",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "10",
+      "name": "原地小憩沉眠",
+      "file": "webp/蓝发锦袍清晰版-全量114/原地小憩沉眠.webp",
+      "gitBlob": "3084ca888a1cc136ef15e45c52707ee168cf75c9",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "11",
+      "name": "用鲸鱼尾巴拍打地面",
+      "file": "webp/蓝发锦袍清晰版-全量114/用鲸鱼尾巴拍打地面.webp",
+      "gitBlob": "9dbe73d1f553b777cf7703d73888d0e075b9b483",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "12",
+      "name": "轻快摇摆舞",
+      "file": "webp/蓝发锦袍清晰版-全量114/轻快摇摆舞.webp",
+      "gitBlob": "06ab031da5dd8e99677abec5d8b87974f120fffa",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "13",
+      "name": "下五子棋",
+      "file": "webp/蓝发锦袍清晰版-全量114/下五子棋.webp",
+      "gitBlob": "ab4b64f3c8134f053488616d3a5d153899ef5238",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "14",
+      "name": "吹笛子",
+      "file": "webp/蓝发锦袍清晰版-全量114/吹笛子.webp",
+      "gitBlob": "a65c12fffc37393944955979bd829a41710ea83a",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "15",
+      "name": "摇扇纳凉",
+      "file": "webp/蓝发锦袍清晰版-全量114/摇扇纳凉.webp",
+      "gitBlob": "56fbc63e7e3d69f7cc016d54b949a8b928f2865f",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "16",
+      "name": "写福字",
+      "file": "webp/蓝发锦袍清晰版-全量114/写福字.webp",
+      "gitBlob": "9e440c29b13a25394cd2f33cdaa5e7ee3ea85b33",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "17",
+      "name": "穿针乞巧",
+      "file": "webp/蓝发锦袍清晰版-全量114/穿针乞巧.webp",
+      "gitBlob": "6741000bdde8938a6092c684aca62c74265aa71f",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "18",
+      "name": "插茱萸赏菊",
+      "file": "webp/蓝发锦袍清晰版-全量114/插茱萸赏菊.webp",
+      "gitBlob": "3e313fe0996a2738f9da35c97ffb6c00c317348d",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "19",
+      "name": "放孔明灯",
+      "file": "webp/蓝发锦袍清晰版-全量114/放孔明灯.webp",
+      "gitBlob": "30792a9f5559c6e71110a699bef84a978df0b3c3",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "20",
+      "name": "放河灯",
+      "file": "webp/蓝发锦袍清晰版-全量114/放河灯.webp",
+      "gitBlob": "2f2cc3fa1af89b95d8615730be647ef4b548f89a",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "21",
+      "name": "放风筝",
+      "file": "webp/蓝发锦袍清晰版-全量114/放风筝.webp",
+      "gitBlob": "b3eb59e9e75f1f94dbc732efbc5c30f0180e71a1",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "22",
+      "name": "踢毽子",
+      "file": "webp/蓝发锦袍清晰版-全量114/踢毽子.webp",
+      "gitBlob": "0831f92730af62923a1d3d9410174cbd6477714d",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "23",
+      "name": "舞狮头",
+      "file": "webp/蓝发锦袍清晰版-全量114/舞狮头.webp",
+      "gitBlob": "eaaa86812bece279e5ba3e082f745d8e4d2119a7",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "24",
+      "name": "中秋赏月吃月饼",
+      "file": "webp/蓝发锦袍清晰版-全量114/中秋赏月吃月饼.webp",
+      "gitBlob": "9034b586f11d83eb974b0e193b0e7b56941e6b6e",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "25",
+      "name": "吃汤圆",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃汤圆.webp",
+      "gitBlob": "6ad544263133e823dc387c718f64a64c430d5dc2",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "26",
+      "name": "吃粽子",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃粽子.webp",
+      "gitBlob": "0d2550d0c57849105c9b77de4e14859fe9e4d8b4",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "27",
+      "name": "凭空生花",
+      "file": "webp/蓝发锦袍清晰版-全量114/凭空生花.webp",
+      "gitBlob": "ea0169f72fd9c08a17e39c8580390aff973b9eb5",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "28",
+      "name": "变鸽子",
+      "file": "webp/蓝发锦袍清晰版-全量114/变鸽子.webp",
+      "gitBlob": "ce511c04599a0d4e5ca443191b98cce7ea70bb80",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "29",
+      "name": "蝴蝶蜜蜂环绕头顶开花",
+      "file": "webp/蓝发锦袍清晰版-全量114/蝴蝶蜜蜂环绕头顶开花.webp",
+      "gitBlob": "e7118f737f1c02ce238a15efd3516b9b8193739b",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "30",
+      "name": "蓝鲸现世",
+      "file": "webp/蓝发锦袍清晰版-全量114/蓝鲸现世.webp",
+      "gitBlob": "5d2ffa1258793fe7197a0ee524a63c8ad176a06b",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "31",
+      "name": "三球抛接",
+      "file": "webp/蓝发锦袍清晰版-全量114/三球抛接.webp",
+      "gitBlob": "b8b980da682237dc8a31508763ab5f4d380e3843",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "32",
+      "name": "优雅女仆舞",
+      "file": "webp/蓝发锦袍清晰版-全量114/优雅女仆舞.webp",
+      "gitBlob": "cee95f5bc9736a2f4475e47312e5dff1db69baec",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "33",
+      "name": "余额-分文不剩",
+      "file": "webp/蓝发锦袍清晰版-全量114/余额-分文不剩.webp",
+      "gitBlob": "eeaa80c39bb866953ec65db47d5ce7befb517565",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "34",
+      "name": "余额-数金皱眉",
+      "file": "webp/蓝发锦袍清晰版-全量114/余额-数金皱眉.webp",
+      "gitBlob": "f9ad71afd0b6234caaa5b75f5ef9221b94d11145",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "35",
+      "name": "余额-袋空如洗",
+      "file": "webp/蓝发锦袍清晰版-全量114/余额-袋空如洗.webp",
+      "gitBlob": "b69affce400ba0673ab1db24afe8fb0c70285a97",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "36",
+      "name": "余额-金袋叮当",
+      "file": "webp/蓝发锦袍清晰版-全量114/余额-金袋叮当.webp",
+      "gitBlob": "b84c0925e60aca0ec2b981d726c5a65f22be8f3f",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "37",
+      "name": "余额-钱袋如常",
+      "file": "webp/蓝发锦袍清晰版-全量114/余额-钱袋如常.webp",
+      "gitBlob": "21da626590b8c52629dd61e07023bd99c740383b",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "38",
+      "name": "余额-钱袋满溢",
+      "file": "webp/蓝发锦袍清晰版-全量114/余额-钱袋满溢.webp",
+      "gitBlob": "89831605e32f78bff9f85c5963ae574cd3703822",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "39",
+      "name": "侧身急躁跑",
+      "file": "webp/蓝发锦袍清晰版-全量114/侧身急躁跑.webp",
+      "gitBlob": "09ee3db74269ad98f7b48402a225b4001e56fd2b",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "40",
+      "name": "偷吃零食被抓住",
+      "file": "webp/蓝发锦袍清晰版-全量114/偷吃零食被抓住.webp",
+      "gitBlob": "505d1eea0568b479112ecdf0ee244f335ab65879",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "41",
+      "name": "写代码",
+      "file": "webp/蓝发锦袍清晰版-全量114/写代码.webp",
+      "gitBlob": "4a44c1b7b223f458427700c108d2d0fb2f77abe8",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "42",
+      "name": "动物环绕",
+      "file": "webp/蓝发锦袍清晰版-全量114/动物环绕.webp",
+      "gitBlob": "09f7ef105160eae168367a3e4ace06e23113c6b2",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "43",
+      "name": "原地专心玩魔方",
+      "file": "webp/蓝发锦袍清晰版-全量114/原地专心玩魔方.webp",
+      "gitBlob": "9b51e224711eb9739fc671a3fa4750157d0563bd",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "44",
+      "name": "原地左转奔跑",
+      "file": "webp/蓝发锦袍清晰版-全量114/原地左转奔跑.webp",
+      "gitBlob": "da6ea99a84260270e4ea4f7d39072dfcf24799a5",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "45",
+      "name": "原地敲击桌面互动",
+      "file": "webp/蓝发锦袍清晰版-全量114/原地敲击桌面互动.webp",
+      "gitBlob": "2d2b5dc38ea5fe0835814ab59993ecc3842d7618",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "46",
+      "name": "原地跳跃抓碎头顶物品",
+      "file": "webp/蓝发锦袍清晰版-全量114/原地跳跃抓碎头顶物品.webp",
+      "gitBlob": "d98f138d4e8c10bd4f3a30935074e606b19c3223",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "47",
+      "name": "原地蹲下玩玩具汽车",
+      "file": "webp/蓝发锦袍清晰版-全量114/原地蹲下玩玩具汽车.webp",
+      "gitBlob": "d229f8d3ed54daacd7db5ffce722dccbea690a54",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "48",
+      "name": "原地重力下蹲压缩",
+      "file": "webp/蓝发锦袍清晰版-全量114/原地重力下蹲压缩.webp",
+      "gitBlob": "62c437ee389edaac82a9e55a77d96bb3de89965f",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "49",
+      "name": "可爱宅舞",
+      "file": "webp/蓝发锦袍清晰版-全量114/可爱宅舞.webp",
+      "gitBlob": "ec594f2686b3e0af758a85c1960adbe361d3fa54",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "50",
+      "name": "吃Token",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃Token.webp",
+      "gitBlob": "b7f8d0e373ff4fd2d8c7c10f7461819d2efb6344",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "51",
+      "name": "吃冰淇淋融化",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃冰淇淋融化.webp",
+      "gitBlob": "d343355936eafea2a43768cd291309c3febe80b0",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "52",
+      "name": "吃午餐",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃午餐.webp",
+      "gitBlob": "8714b787e6b988bcf593a7a74838c52d1d23fc08",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "53",
+      "name": "吃大闸蟹",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃大闸蟹.webp",
+      "gitBlob": "fc361bc2a21ee9bffb301ec456596e9f921849c2",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "54",
+      "name": "吃年糕",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃年糕.webp",
+      "gitBlob": "296bb943a3c9eb96aae57c2296d67b8d0dd0e6b6",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "55",
+      "name": "吃早餐",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃早餐.webp",
+      "gitBlob": "3547abb14625b99c31544267fefab206e6aa4ddc",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "56",
+      "name": "吃晚餐",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃晚餐.webp",
+      "gitBlob": "c57245245c77a43d27c1bc4617b050db2bf12471",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "57",
+      "name": "吃白饭",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃白饭.webp",
+      "gitBlob": "4747a69c77f59184332f0f69c89f0b19e24bf832",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "58",
+      "name": "吃糖葫芦",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃糖葫芦.webp",
+      "gitBlob": "c1625459f83562cbf8f849e91b18a2af331abdcf",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "59",
+      "name": "吃腊八粥",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃腊八粥.webp",
+      "gitBlob": "b65c545433a059aed978fbecee78d92853c9b0b7",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "60",
+      "name": "吃西瓜",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃西瓜.webp",
+      "gitBlob": "8eeceecc2032041a8a4a6962de812664c98e0af4",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "61",
+      "name": "吃重阳糕",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃重阳糕.webp",
+      "gitBlob": "b13058dfe24e040b72330c275024368556ff8c86",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "62",
+      "name": "吃长寿面",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃长寿面.webp",
+      "gitBlob": "341e22a0b839dba1b5927f4762e702c72fa79edb",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "63",
+      "name": "吃青团",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃青团.webp",
+      "gitBlob": "dbec192a5358b02872f3d5471897b8d60d3810fa",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "64",
+      "name": "吃饭·碗饭",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃饭·碗饭.webp",
+      "gitBlob": "c955e660a928b53f59a8f51eea14de3626420108",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "65",
+      "name": "吃饭团",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃饭团.webp",
+      "gitBlob": "f622200e22ae679f4b7fa27b30a408466a3ff1dc",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "66",
+      "name": "吃饺子",
+      "file": "webp/蓝发锦袍清晰版-全量114/吃饺子.webp",
+      "gitBlob": "e6473bd4a38dfc8f79b09c24ac0b326b8bcace56",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "67",
+      "name": "吹气球",
+      "file": "webp/蓝发锦袍清晰版-全量114/吹气球.webp",
+      "gitBlob": "1c5e8c2affcd534a3bae5cb13a37fe439561551e",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "68",
+      "name": "哈欠连天",
+      "file": "webp/蓝发锦袍清晰版-全量114/哈欠连天.webp",
+      "gitBlob": "1d2270af45c84a9569028f33def15e9dccc2221e",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "69",
+      "name": "堆雪人",
+      "file": "webp/蓝发锦袍清晰版-全量114/堆雪人.webp",
+      "gitBlob": "47d12908ebb688caaada0b9f24e772fb9693fda7",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "70",
+      "name": "大口吃零食",
+      "file": "webp/蓝发锦袍清晰版-全量114/大口吃零食.webp",
+      "gitBlob": "e3773c38bf70941704290590d1358bc287792660",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "71",
+      "name": "小提琴演奏",
+      "file": "webp/蓝发锦袍清晰版-全量114/小提琴演奏.webp",
+      "gitBlob": "5d831285239523d9f71cc77caa6fee479cd4bedc",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "72",
+      "name": "工作状态-垂头叹气冒汗",
+      "file": "webp/蓝发锦袍清晰版-全量114/工作状态-垂头叹气冒汗.webp",
+      "gitBlob": "b0973900895ec8c85d9c8fe3a3b0e2fd031a212a",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "73",
+      "name": "工作状态-忙碌点按",
+      "file": "webp/蓝发锦袍清晰版-全量114/工作状态-忙碌点按.webp",
+      "gitBlob": "25cfc377a4fa6a9f9e8e888afdea52bae09f3b39",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "74",
+      "name": "工作状态-思考冒泡",
+      "file": "webp/蓝发锦袍清晰版-全量114/工作状态-思考冒泡.webp",
+      "gitBlob": "dc516a13f387e07f27679ef249328444396eb3be",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "75",
+      "name": "工作状态-清点归档",
+      "file": "webp/蓝发锦袍清晰版-全量114/工作状态-清点归档.webp",
+      "gitBlob": "376e8dbabc959215f48b0fda03be4dd49cadae2d",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "76",
+      "name": "工作状态-雀跃庆祝",
+      "file": "webp/蓝发锦袍清晰版-全量114/工作状态-雀跃庆祝.webp",
+      "gitBlob": "e2c164bd7ce0ea3c0c23864197c71b0b27ab79a9",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "77",
+      "name": "悠闲哼歌",
+      "file": "webp/蓝发锦袍清晰版-全量114/悠闲哼歌.webp",
+      "gitBlob": "f2443f7c3d936a6407234c51894e151eb6684c62",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "78",
+      "name": "扑克魔术",
+      "file": "webp/蓝发锦袍清晰版-全量114/扑克魔术.webp",
+      "gitBlob": "7ef0646ddb4dbca243d5763a2b506227c1417a7d",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "79",
+      "name": "打瞌睡被惊醒",
+      "file": "webp/蓝发锦袍清晰版-全量114/打瞌睡被惊醒.webp",
+      "gitBlob": "551710a8b40feb87f330ea1ce1a534fcf6a1002e",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "80",
+      "name": "抽陀螺",
+      "file": "webp/蓝发锦袍清晰版-全量114/抽陀螺.webp",
+      "gitBlob": "91d05a7fc550938a2f5b8299c75981e552e8e054",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "81",
+      "name": "拆礼物",
+      "file": "webp/蓝发锦袍清晰版-全量114/拆礼物.webp",
+      "gitBlob": "1a868fe47b003d0fab4ba6c99bee1e48936ea993",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "82",
+      "name": "撸猫",
+      "file": "webp/蓝发锦袍清晰版-全量114/撸猫.webp",
+      "gitBlob": "8f2934e6b8affd4a2bf18f7a0b0285de5a274bfc",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "83",
+      "name": "收红包",
+      "file": "webp/蓝发锦袍清晰版-全量114/收红包.webp",
+      "gitBlob": "368dba94d5e27532cde1a979e6f3c25103f5d7ff",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "84",
+      "name": "放烟花",
+      "file": "webp/蓝发锦袍清晰版-全量114/放烟花.webp",
+      "gitBlob": "08518b87a868903850568cb2bfafaef3029e4fa5",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "85",
+      "name": "整体换装试色",
+      "file": "webp/蓝发锦袍清晰版-全量114/整体换装试色.webp",
+      "gitBlob": "12be0dd2f281e052aa98cad77d575f9d9b7e075c",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "86",
+      "name": "是啊，吃什么",
+      "file": "webp/蓝发锦袍清晰版-全量114/是啊，吃什么.webp",
+      "gitBlob": "ef86a1a1f0d6f4ea25fcb8b27875a60910f349b9",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "87",
+      "name": "晨间刷牙",
+      "file": "webp/蓝发锦袍清晰版-全量114/晨间刷牙.webp",
+      "gitBlob": "68cc5f40344f478ab60712d92064a2b8b2729553",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "88",
+      "name": "期待开饭",
+      "file": "webp/蓝发锦袍清晰版-全量114/期待开饭.webp",
+      "gitBlob": "b209c123aaa702d430e4a8e70bdda9b9eb8f8243",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "89",
+      "name": "涮火锅",
+      "file": "webp/蓝发锦袍清晰版-全量114/涮火锅.webp",
+      "gitBlob": "bea029bd2a4a3871d13b734bd8beae976369a466",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "90",
+      "name": "深度思考碎碎念",
+      "file": "webp/蓝发锦袍清晰版-全量114/深度思考碎碎念.webp",
+      "gitBlob": "8f8d2702d919af47718fd637f5eb36747e36b8b7",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "91",
+      "name": "点击回应-傲娇生气",
+      "file": "webp/蓝发锦袍清晰版-全量114/点击回应-傲娇生气.webp",
+      "gitBlob": "4548ab7aaeb66698bef96283a537454d1cd149af",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "92",
+      "name": "点击回应-害羞惊讶",
+      "file": "webp/蓝发锦袍清晰版-全量114/点击回应-害羞惊讶.webp",
+      "gitBlob": "cd6df2939be878a9cb7b9220c30aab347521ddb6",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "93",
+      "name": "点击回应-开心跃动",
+      "file": "webp/蓝发锦袍清晰版-全量114/点击回应-开心跃动.webp",
+      "gitBlob": "3991f11c6052b85b33a56d47694a6a255c68d84d",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "94",
+      "name": "点击回应-挠痒咯咯笑",
+      "file": "webp/蓝发锦袍清晰版-全量114/点击回应-挠痒咯咯笑.webp",
+      "gitBlob": "866699450fcfaf0fcec63936b6abb3b9769e095e",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "95",
+      "name": "照镜子",
+      "file": "webp/蓝发锦袍清晰版-全量114/照镜子.webp",
+      "gitBlob": "0b8eda638367814c99f206a9aad9f27a5c02123a",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "96",
+      "name": "玩水枪",
+      "file": "webp/蓝发锦袍清晰版-全量114/玩水枪.webp",
+      "gitBlob": "f03e2d30212dcc842a34a26c5ebce6cb0071bac1",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "97",
+      "name": "玩游戏气急败坏",
+      "file": "webp/蓝发锦袍清晰版-全量114/玩游戏气急败坏.webp",
+      "gitBlob": "288c8c3393fd107089da087727ac610673f2b658",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "98",
+      "name": "睡觉-开始",
+      "file": "webp/蓝发锦袍清晰版-全量114/睡觉-开始.webp",
+      "gitBlob": "2064a6b30649a2048afd75649732419b41294e9f",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "99",
+      "name": "睡觉-循环",
+      "file": "webp/蓝发锦袍清晰版-全量114/睡觉-循环.webp",
+      "gitBlob": "893b47d2cf725315dc4f46e9a0ba860202e26ceb",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "100",
+      "name": "睡觉-起来",
+      "file": "webp/蓝发锦袍清晰版-全量114/睡觉-起来.webp",
+      "gitBlob": "36115492b6b78fdc13e08bb3acc27ff6e695fb95",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "101",
+      "name": "碎碎念-发呆碎碎念",
+      "file": "webp/蓝发锦袍清晰版-全量114/碎碎念-发呆碎碎念.webp",
+      "gitBlob": "892e716c3f9f6746e5a7785c45b285df1ad915ac",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "102",
+      "name": "碎碎念-对屏碎碎念",
+      "file": "webp/蓝发锦袍清晰版-全量114/碎碎念-对屏碎碎念.webp",
+      "gitBlob": "81c6ebe8a1cb714fd6bb8e9fdbd37ea0e0bd2b94",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "103",
+      "name": "碎碎念-擦桌碎碎念",
+      "file": "webp/蓝发锦袍清晰版-全量114/碎碎念-擦桌碎碎念.webp",
+      "gitBlob": "75e36762aa7a16984aeda4dd826b8498ea8eec82",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "105",
+      "name": "荡秋千",
+      "file": "webp/蓝发锦袍清晰版-全量114/荡秋千.webp",
+      "gitBlob": "09bb663394544bd9d1ecb6f40bba2ff965ba8c76",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "106",
+      "name": "萌化小幽灵",
+      "file": "webp/蓝发锦袍清晰版-全量114/萌化小幽灵.webp",
+      "gitBlob": "2e75f34123a263bf93ea647cafb901af4d3ebad9",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "107",
+      "name": "螃蟹走路",
+      "file": "webp/蓝发锦袍清晰版-全量114/螃蟹走路.webp",
+      "gitBlob": "de6fd4d7f58b14172534bb51c488dd14704d9de0",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "108",
+      "name": "被吓一跳",
+      "file": "webp/蓝发锦袍清晰版-全量114/被吓一跳.webp",
+      "gitBlob": "de9ddaa46f061806d72cbdc66daf0bc0bd6c2f63",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "109",
+      "name": "被落叶淹没",
+      "file": "webp/蓝发锦袍清晰版-全量114/被落叶淹没.webp",
+      "gitBlob": "c69d5e6d4e7e9210ba0ac61b958a7e1b55da3275",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "110",
+      "name": "被鼠标拖拽悬空反馈",
+      "file": "webp/蓝发锦袍清晰版-全量114/被鼠标拖拽悬空反馈.webp",
+      "gitBlob": "6ee3f621655a9ea3e2a88edeea5ef3b1f7e20c1f",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "111",
+      "name": "装点圣诞树",
+      "file": "webp/蓝发锦袍清晰版-全量114/装点圣诞树.webp",
+      "gitBlob": "dc4aaac3d51811d8e35274ca5d6f62cd3cf11cf6",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "112",
+      "name": "讨糖南瓜灯",
+      "file": "webp/蓝发锦袍清晰版-全量114/讨糖南瓜灯.webp",
+      "gitBlob": "8903837d0c23d31ef970b2cf650190757a9e25ec",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "113",
+      "name": "轻快记录",
+      "file": "webp/蓝发锦袍清晰版-全量114/轻快记录.webp",
+      "gitBlob": "970b18a0280b75834c759a00bd46417ac3b6c02b",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "114",
+      "name": "骑木马",
+      "file": "webp/蓝发锦袍清晰版-全量114/骑木马.webp",
+      "gitBlob": "e00cbd31d9e657c34d5262f64c9f3fdc48c63858",
+      "length": 241,
+      "durationMs": 10042
+    },
+    {
+      "id": "115",
+      "name": "鲸鱼吐泡泡特效",
+      "file": "webp/蓝发锦袍清晰版-全量114/鲸鱼吐泡泡特效.webp",
+      "gitBlob": "eb6831e7a949a5641cbf0e17c180fc7510a0e99c",
+      "length": 241,
+      "durationMs": 10042
+    }
+  ]
+}

@@ -6,13 +6,13 @@ import {Router} from '../app/router.js';
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url),'utf8'));
 const topics = read('../data/topics.json');
 const sources = new Map(read('../data/sources.json').items.map(s=>[s.id,s]));
-const media = read('../assets/catalog.json');
+const media = read('../assets/animations.json');
 const router = new Router(topics);
 
 test('每类、每张答复卡都能定位到社区出处和随库可播放的动作', () => {
   assert.equal(topics.items.length,20);
   assert.equal(new Set(topics.items.map(t=>t.id)).size,20);
-  assert.equal(new Set(media.actions.map(a=>a.id)).size,115);
+  assert.equal(new Set(media.actions.map(a=>a.id)).size,114);
   const cards = new Set();
   for (const t of topics.items) {
     assert.ok(media.bundled.includes(t.actionId),t.id);
