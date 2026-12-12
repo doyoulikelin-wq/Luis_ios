@@ -383,6 +383,21 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(app.buttons["shape.apply"])
     }
 
+    private var shapeClock: DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd  HH:mm:ss"
+        return formatter
+    }
+
+    private func waitUI(_ description: String, timeout: TimeInterval = 30,
+                        file: StaticString = #filePath, line: UInt = #line, _ condition: @escaping () -> Bool) {
+        let observed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [observed], timeout: timeout), .completed, description, file: file, line: line)
+    }
+
     private func waitForExpandedSky() {
         let inspector = app.scrollViews["shape.inspector"]
         let reset = skyControl("shape.natal.reset", ["复位视角", "重置视角"])
@@ -556,12 +571,7 @@ final class GuiguiFlowUITests: XCTestCase {
             return Double(changed) / Double(a.count / 4)
         }
         let birth = try XCTUnwrap(ISO8601DateFormatter().date(from: "2000-12-22T01:36:00Z"))
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = .current
-        formatter.dateFormat = "yyyy-MM-dd  HH:mm:ss"
-        let birthTime = formatter.string(from: birth)
+        let birthTime = shapeClock.string(from: birth)
         func waitForReading(_ dateMatches: @escaping (String) -> Bool) {
             let sought = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 dateMatches(clock.label) && self.app.buttons["shape.ask"].isEnabled
@@ -722,18 +732,10 @@ final class GuiguiFlowUITests: XCTestCase {
                       "定位时间首屏应能直接点出生和此刻")
         snapshot("07-定位日期")
         selectBirthTime()
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .current
-        formatter.dateFormat = "yyyy-MM-dd  HH:mm:ss"
         let birth = ISO8601DateFormatter().date(from: "2000-12-22T01:36:00Z")!
-        func waitUI(_ description: String, timeout: TimeInterval = 30, _ condition: @escaping () -> Bool) {
-            let observed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
-            XCTAssertEqual(XCTWaiter.wait(for: [observed], timeout: timeout), .completed, description)
-        }
+        let birthTime = shapeClock.string(from: birth)
         waitUI("出生时间应与账号保存的上海时钟换算一致") {
-            clock.label == formatter.string(from: birth) && reading.label.contains("庚辰") && present.isEnabled
+            clock.label == birthTime && reading.label.contains("庚辰") && present.isEnabled
         }
         assertTimeRowsStable()
         let birthYearTitle = reading.label
@@ -1400,13 +1402,128 @@ extension GuiguiFlowUITests {
         XCTAssertTrue(app.staticTexts["shape.reading.detail"].waitForExistence(timeout: 10))
     }
 
-    private func greenParticleFraction(_ element: XCUIElement) throws -> Double {
-        let screenshot = try XCTUnwrap(element.screenshot().image.cgImage)
-        // The element name remains at the bottom even for zero-weight elements.
-        // Measure the orbital view only so the green character cannot masquerade as a green orbit.
-        let visibleOrbit = CGRect(x: 0, y: 0, width: screenshot.width, height: Int(Double(screenshot.height) * 0.82))
-        let image = try XCTUnwrap(screenshot.cropping(to: visibleOrbit))
-        let width = 300, height = image.height * width / image.width
+    func testBirthShapeBirthColorAndActions() throws {
+        launchStreamFixture(birthMode: "known")
+        let day = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "birth.dayMaster", "日柱天干")).firstMatch
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        input.tap(); input.typeText("preserve text")
+        let cell = birthCell("月柱地支")
+        func checkPillar(_ name: String, normal: Bool) throws {
+            XCTAssertTrue(cell.waitForExistence(timeout: 20))
+            XCTAssertEqual(cell.value as? String, "子水")
+            XCTAssertEqual(day.exists, normal)
+            // This is the same table in both windows. Only the standalone chart has blue water glyphs.
+            let image = try XCTUnwrap(cell.screenshot().image.cgImage)
+            let rgba = try pixelBytes(image, width: image.width)
+            var blue = 0, ink = 0
+            for i in stride(from: 0, to: rgba.count, by: 4) {
+                let r = Int(rgba[i]), g = Int(rgba[i + 1]), b = Int(rgba[i + 2])
+                if b - r > 45 && b > 140 { blue += 1 }
+                if min(r, g, b) > 140 && max(r, g, b) - min(r, g, b) < 10 { ink += 1 }
+            }
+            if normal {
+                XCTAssertGreaterThan(blue, 10, name)
+            } else {
+                XCTAssertEqual(blue, 0, name)
+                XCTAssertGreaterThan(ink, 10, name)
+            }
+            snapshot(name)
+        }
+        tap(app.buttons["home.birth"])
+        tap(app.buttons["birth.pillars"])
+        try checkPillar("跳转前-普通命盘", normal: true)
+        showBirthItem(app.buttons["birth.chat"])
+        tap(app.buttons["birth.chat"])
+        XCTAssertEqual(input.value as? String, "preserve text")
+        tap(app.buttons["home.shape"])
+        XCTAssertTrue(skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"]).waitForExistence(timeout: 60))
+        try checkPillar("跳转中-展开", normal: false)
+        tap(app.buttons["shape.sky.toggle"])
+        waitForReadingArea()
+        try checkPillar("跳转中-收起", normal: false)
+        tap(app.buttons["shape.back"])
+        XCTAssertEqual(input.value as? String, "preserve text")
+        tap(app.buttons["home.birth"])
+        tap(app.buttons["birth.pillars"])
+        try checkPillar("跳转后-普通命盘", normal: true)
+        tap(day)
+        let title = app.staticTexts["birth.dayMaster.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        XCTAssertEqual(title.label, "日主 · 甲木")
+        XCTAssertTrue(app.buttons["birth.dayMaster.ask"].isHittable)
+    }
+
+    func testConsecutiveLayerSelectionAndPendingAttachment() {
+        startStaticSky()
+        tap(app.buttons["shape.sky.toggle"])
+        waitForReadingArea()
+        let layers = [("dayun", "大运"), ("year", "流年"), ("natal", "本命"),
+                      ("month", "流月"), ("day", "流日"), ("hour", "流时")]
+        let tabs = layers.map { skyControl("shape.sky." + $0.0, [$0.1]) }
+        let frames = tabs.map(\.frame)
+        // Do not wait for intermediate readings to finish.
+        for tab in tabs { tab.tap() }
+        let title = app.staticTexts["shape.reading.title"], link = nativeChannel("地支")
+        let ask = app.buttons["shape.ask"]
+        waitUI("末次选择应落在流时") { title.exists && title.label.hasPrefix("流时") && link.isHittable && ask.isEnabled }
+        assertSkyFrames(tabs, frames)
+        tap(link)
+        waitUI("地支应更新") { link.isSelected && ask.isEnabled }
+        let clock = app.staticTexts["shape.time"].label.replacingOccurrences(of: "  ", with: " ")
+        let tag = [String(clock.prefix(16)), title.label.replacingOccurrences(of: " · ", with: ""),
+                   link.label.replacingOccurrences(of: " · ", with: "")].joined(separator: " · ")
+        snapshot("连切六盘-流时地支")
+        askForSelectedShape()
+        XCTAssertEqual(app.staticTexts["chat.shape.attachment"].firstMatch.label, tag)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.shape.open.")).count, 0)
+        XCTAssertTrue(app.buttons["chat.send"].isEnabled)
+        snapshot("连切六盘-仅预填")
+        tap(app.buttons["移除星图引用"])
+        XCTAssertFalse(app.staticTexts["chat.shape.attachment"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["chat.send"].isEnabled)
+    }
+
+    func testCancelTimeThenApplyPreLuckAndReturn() {
+        startStaticSky()
+        tap(skyControl("shape.sky.dayun", ["大运"]))
+        let branch = nativeChannel("地支"), stem = nativeChannel("天干")
+        let locate = app.buttons["shape.locate"], present = app.buttons["shape.present"]
+        let compare = skyControl("compare", ["放大中央对照"])
+        let overview = skyControl("shape.natal.overview", ["返回总览"])
+        let clock = app.staticTexts["shape.time"], title = app.staticTexts["shape.reading.title"]
+        tap(branch, 45)
+        tap(compare)
+        waitUI("进入大运地支对照") {
+            title.label.hasPrefix("本命与大运") && overview.isHittable && branch.isSelected
+        }
+        let previousTime = clock.label, previousTitle = title.label
+        tap(locate)
+        tap(app.buttons["shape.birthTime"])
+        tap(app.navigationBars["定位时间"].buttons["取消"])
+        waitUI("取消后恢复原盘") {
+            locate.isHittable && overview.isHittable && branch.isSelected && title.label == previousTitle && clock.label == previousTime
+        }
+        tap(locate)
+        selectBirthTime()
+        let caption = app.staticTexts["shape.reading.caption"]
+        let formatter = shapeClock
+        let birth = ISO8601DateFormatter().date(from: "2000-12-22T01:36:00Z")!
+        waitUI("出生时尚未起运") {
+            clock.label == formatter.string(from: birth) && caption.exists && caption.label.contains("尚未起运")
+        }
+        XCTAssertTrue(skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"]).isHittable)
+        XCTAssertFalse(branch.exists || stem.exists || compare.exists || overview.exists)
+        snapshot("定位出生-未起运")
+        let beforeTap = Date().addingTimeInterval(-1) // The displayed clock omits fractional seconds.
+        tap(present)
+        waitUI("返回此刻恢复对照") {
+            guard let observed = formatter.date(from: clock.label) else { return false }
+            return observed >= beforeTap && observed <= Date() && branch.exists && branch.isSelected && stem.isHittable && compare.isHittable
+        }
+    }
+
+    private func pixelBytes(_ image: CGImage, width: Int) throws -> [UInt8] {
+        let height = image.height * width / image.width
         var buffer = [UInt8](repeating: 0, count: width * height * 4)
         try buffer.withUnsafeMutableBytes { bytes in
             let ctx = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: width, height: height,
@@ -1414,12 +1531,24 @@ extension GuiguiFlowUITests {
                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
             ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
-        var green = 0
+        return buffer
+    }
+
+    private func orbitPixels(_ element: XCUIElement) throws -> (green: Double, positions: Set<Int>, warm: Double) {
+        let screenshot = try XCTUnwrap(element.screenshot().image.cgImage)
+        // The element name remains at the bottom even for zero-weight elements.
+        // Measure the orbital view only so the green character cannot masquerade as a green orbit.
+        let visibleOrbit = CGRect(x: 0, y: 0, width: screenshot.width, height: Int(Double(screenshot.height) * 0.82))
+        let image = try XCTUnwrap(screenshot.cropping(to: visibleOrbit))
+        let buffer = try pixelBytes(image, width: 300)
+        var positions = Set<Int>(), warm = 0
         for i in stride(from: 0, to: buffer.count, by: 4) {
             let r = Int(buffer[i]), g = Int(buffer[i+1]), b = Int(buffer[i+2])
-            if g > 48 && g - r > 10 && g - b > 5 { green += 1 }
+            if g > 48 && g - r > 10 && g - b > 5 { positions.insert(i) }
+            if r >= g && g >= b && r - b > 8 && b > 80 { warm += 1 }
         }
-        return Double(green) / Double(width * height)
+        let area = Double(buffer.count / 4)
+        return (Double(positions.count) / area, positions, Double(warm) / area)
     }
 
     func testHiddenWoodContributesVisibleParticlesAndMergedOrbit() throws {
@@ -1428,18 +1557,21 @@ extension GuiguiFlowUITests {
         XCTAssertTrue(caption.contains("年支辰藏乙木") && caption.contains("时支亥藏甲木"), caption)
         XCTAssertFalse(caption.contains("%"))
         let plot = app.webViews.images.firstMatch
-        let wood = try greenParticleFraction(plot)
-        XCTAssertGreaterThan(wood, 0.001, "应渲染实际的绿色分轨，颜色覆盖率 \(wood)")
+        let wood = try orbitPixels(plot)
+        XCTAssertGreaterThan(wood.green, 0.001, "应渲染实际的绿色分轨")
         snapshot("16-藏木分轨及来源")
 
-        let base = try SkyRaster(plot)
+        // A hidden stem has only sparse green grains. Track these directly, excluding
+        // both the moving landscape and the fixed element label.
         let finger = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.45))
         finger.press(forDuration: 0.1, thenDragTo: finger.withOffset(CGVector(dx: 75, dy: -30)))
-        let turned = try SkyRaster(plot)
-        XCTAssertGreaterThan(turned.difference(from: base), 0.004, "拖动应改变木粒子投影")
+        let turned = try orbitPixels(plot)
+        XCTAssertGreaterThan(turned.green, 0.001)
+        XCTAssertLessThan(turned.positions.intersection(wood.positions).count, wood.positions.count / 2, "拖动应改变木粒子投影")
         plot.pinch(withScale: 1.4, velocity: 1.4)
-        let enlarged = try SkyRaster(plot)
-        XCTAssertGreaterThan(enlarged.difference(from: turned), 0.004, "双指放大应改变木粒子投影")
+        let enlarged = try orbitPixels(plot)
+        XCTAssertGreaterThan(enlarged.green, 0.001)
+        XCTAssertLessThan(enlarged.positions.intersection(turned.positions).count, turned.positions.count / 2, "双指放大应改变木粒子投影")
         checkSkyHeight("藏干木轨缩放后")
         tap(skyControl("shape.natal.overview", ["返回总览"]))
         XCTAssertTrue(skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"]).waitForExistence(timeout: 8))
@@ -1456,21 +1588,22 @@ extension GuiguiFlowUITests {
             prior = next
         }
         XCTAssertEqual(stableFrames, 2)
-        let merged = try greenParticleFraction(plot)
-        XCTAssertLessThan(merged, 0.0001, "合核应收束成统一的银白轨迹")
+        let merged = try orbitPixels(plot)
+        XCTAssertGreaterThan(merged.warm, 0.001, "合核后仍应看见明亮的暖白轨迹")
+        XCTAssertLessThan(merged.green, 0.0001, "合核应收束成统一的银白轨迹")
         snapshot("16-五行合核")
         tap(skyControl("split", ["分开五行"]))
         XCTAssertTrue(app.staticTexts["shape.reading.title"].label.contains("分轨"))
         tap(skyControl("split", ["合为一核"]))
         XCTAssertTrue(app.staticTexts["shape.reading.title"].label.contains("合核"))
-        print("WoodOrbit hidden=\(wood) merged=\(merged)")
+        print("WoodOrbit hidden=\(wood.green) rotated=\(turned.green) zoom=\(enlarged.green) merged=\(merged.green) warm=\(merged.warm)")
     }
 
     func testVisibleWoodReportsItsPillar() throws {
         openWoodProfile("known")
         let caption = app.staticTexts["shape.reading.detail"].label
         XCTAssertTrue(caption.contains("日干甲木"), caption)
-        XCTAssertGreaterThan(try greenParticleFraction(app.webViews.images.firstMatch), 0.001)
+        XCTAssertGreaterThan(try orbitPixels(app.webViews.images.firstMatch).green, 0.001)
         snapshot("16-显木分轨及来源")
     }
 
@@ -1479,7 +1612,7 @@ extension GuiguiFlowUITests {
         let plot = app.webViews.images.firstMatch
         let caption = app.staticTexts["shape.reading.detail"]
         XCTAssertTrue(caption.label.contains("本命四柱及藏干均未见木"), caption.label)
-        XCTAssertLessThan(try greenParticleFraction(plot), 0.0001, "本命缺木时不能产生绿色木轨")
+        XCTAssertLessThan(try orbitPixels(plot).green, 0.0001, "本命缺木时不能产生绿色木轨")
         snapshot("16-本命木为空")
         tap(skyControl("shape.sky.year", ["流年"]))
         XCTAssertTrue(nativeChannel("天干").waitForExistence(timeout: 40))
@@ -1506,7 +1639,7 @@ extension GuiguiFlowUITests {
         snapshot("16-真缺木与木流年")
         tap(skyControl("shape.sky.natal", ["本命","只看本命"]))
         XCTAssertTrue(caption.label.contains("本命四柱及藏干均未见木"), caption.label)
-        XCTAssertLessThan(try greenParticleFraction(plot), 0.0001)
+        XCTAssertLessThan(try orbitPixels(plot).green, 0.0001)
     }
 
     private func startStaticSky(_ mode: String = "known") {

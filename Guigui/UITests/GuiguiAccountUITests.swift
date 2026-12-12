@@ -389,7 +389,9 @@ final class GuiguiAccountUITests: XCTestCase {
         openSettings()
         XCTAssertFalse(get("admin.inbox").exists)
         XCTAssertFalse(get("settings.admin").exists)
+        reveal(get("settings.logout"))
         tap(get("settings.logout"))
+        XCTAssertTrue(get("login.phone").waitForExistence(timeout: 15))
     }
 }
 #endif
