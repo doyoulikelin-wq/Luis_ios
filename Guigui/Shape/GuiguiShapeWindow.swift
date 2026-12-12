@@ -152,6 +152,8 @@ struct GuiguiShapeWindow: View {
 
     private func rememberVisit(asking: Bool) {
         guard let scope, scope == store.shapeScope else { return }
+        // Browsing another layer and going back must not silently replace a pending attachment.
+        guard asking || store.shapeCandidate?.mode != "explicit" else { return }
         if let reference { store.rememberShape(reference, scope: scope, explicit: asking) }
         else { store.removeShape() }
         recorded = true

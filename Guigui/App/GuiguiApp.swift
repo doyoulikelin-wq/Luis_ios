@@ -506,6 +506,7 @@ private struct GuiguiHome: View {
             NavigationStack {
                 GuiguiShapeWindow(onChat: { showingShape = false }, onEdit: { editingBirth = true },
                                   restoring: shapeRestoration, onAsk: {
+                    companionExpanded = false
                     focusAfterShape = true
                     showingShape = false
                 })

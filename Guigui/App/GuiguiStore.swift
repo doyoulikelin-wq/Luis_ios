@@ -69,7 +69,10 @@ final class GuiguiStore: ObservableObject {
     private var activeTurn: UUID?
     private var sendTask: Task<Void, Never>?
     private var conversationCreation: (selection: UUID, task: Task<GuiguiConversation, Error>)?
-    @Published var draft = ""
+    @Published var draft = "" {
+        didSet { if draft != oldValue { isShapePrefill = false } }
+    }
+    private var isShapePrefill = false
     @Published var error: String?
     @Published var islandEnabled = false
     @Published private(set) var hapticsEnabled = true
@@ -107,9 +110,16 @@ final class GuiguiStore: ObservableObject {
         reference.mode = explicit ? "explicit" : "implicit"
         shapeCandidate = reference
         shapeRemoved = false
+        if explicit && draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            draft = "为我解答这个信息。"
+            isShapePrefill = true
+        }
     }
 
-    func removeShape() { shapeCandidate = nil; shapeRemoved = true }
+    func removeShape() {
+        if isShapePrefill { draft = "" }
+        shapeCandidate = nil; shapeRemoved = true
+    }
 
     private func leaveShapeThread() {
         if let thread { rememberedShapes[thread.id] = (shapeCandidate, shapeRemoved, messages.last?.id) }
@@ -118,6 +128,7 @@ final class GuiguiStore: ObservableObject {
 
     private func resetShapes() {
         rememberedShapes.removeAll()
+        if isShapePrefill { draft = "" }
         shapeCandidate = nil; shapeRemoved = false
     }
 

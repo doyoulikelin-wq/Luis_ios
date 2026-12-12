@@ -180,7 +180,8 @@ class ChatFixture(BaseHTTPRequestHandler):
         content, key = body["content"], body["client_id"]
         if "text/event-stream" not in self.headers.get("Accept", ""):
             return self.json_reply({}, 406)
-        if self.server.turn_ids.setdefault(content, key) != key:
+        # Identical prompts can ask about different charts in consecutive turns.
+        if "shape_context" not in body and self.server.turn_ids.setdefault(content, key) != key:
             return self.json_reply({"error": {"code": "wrong_id", "message": "重试更换了消息 ID"}}, 409)
         if content in ("interrupt", "next") and "analysis_input" in body:
             return self.json_reply({"error": {"code": "stale", "message": "携带了不适用的排盘"}}, 409)
@@ -189,10 +190,12 @@ class ChatFixture(BaseHTTPRequestHandler):
         count = self.server.counts.get(content, 0) + 1
         self.server.counts[content] = count
         user = dict(id="u-" + key, role="user", content=content, citations=[], created_at="")
+        if "shape_context" in body:
+            user["shape_context"] = body["shape_context"]
         assistant = dict(id="a-" + key, role="assistant", content="收到完整回答：" + content,
                          citations=[dict(book="测试典籍", chapter="测试章节")], created_at="")
         reply = dict(user_message=user, message=assistant)
-        if count > 1 or content in ("next", "chart visit"):
+        if (count > 1 and "shape_context" not in body) or content in ("next", "chart visit"):
             return self.json_reply(reply)  # Legacy content negotiation + same-ID replay.
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -210,6 +213,10 @@ class ChatFixture(BaseHTTPRequestHandler):
         try:
             self.wfile.write(b": heartbeat\r\n\r\n")
             event("start", {"client_id": key})
+            if "shape_context" in body:
+                event("delta", {"text": assistant["content"]})
+                event("done", reply)
+                return
             if content in FOLLOWUPS:
                 ordinal = FOLLOWUPS.index(content)
                 self.trace_followup("request", ordinal)

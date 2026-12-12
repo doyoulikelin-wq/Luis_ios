@@ -217,6 +217,136 @@ final class GuiguiFlowUITests: XCTestCase {
                                          "shape.sky.link", name)).firstMatch
     }
 
+    private func askForSelectedShape() {
+        let ask = app.buttons["shape.ask"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in ask.exists && ask.isEnabled }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 45), .completed)
+        ask.tap()
+        XCTAssertTrue(app.buttons["移除星图引用"].waitForExistence(timeout: 8))
+    }
+
+    func testShapeAskPrefillsAndSendsTheSelectedChart() {
+        launchStreamFixture(birthMode: "known")
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        let send = app.buttons["chat.send"]
+        let prompt = "为我解答这个信息。"
+        let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.shape.open."))
+        let layers = [("day", "流日", "天干"), ("natal", "本命", ""),
+                      ("dayun", "大运", "地支"), ("year", "流年", "天干"),
+                      ("month", "流月", "地支"), ("hour", "流时", "天干")]
+        for (index, layer) in layers.enumerated() {
+            tap(app.buttons["home.shape"])
+            var tag = "生辰核"
+            let (id, name, channel) = layer
+            if id != "natal" {
+                tap(skyControl("shape.sky." + id, [name]), 60)
+                let link = nativeChannel(channel)
+                tap(link, 40)
+                XCTAssertTrue(link.isSelected)
+                let clock = app.staticTexts["shape.time"].label.replacingOccurrences(of: "  ", with: " ")
+                let day = clock.prefix(id == "hour" ? 16 : 10)
+                let title = app.staticTexts["shape.reading.title"].label.replacingOccurrences(of: " · ", with: "")
+                XCTAssertTrue(title.hasPrefix(name))
+                tag = [String(day), title, link.label.replacingOccurrences(of: " · ", with: "")].joined(separator: " · ")
+            }
+            askForSelectedShape()
+            XCTAssertEqual(input.value as? String, prompt)
+            XCTAssertTrue(send.isEnabled)
+            XCTAssertEqual(cards.count, index, "点问癸癸后须等待用户确认发送")
+            XCTAssertEqual(app.staticTexts["chat.shape.attachment"].firstMatch.label, tag)
+            if index == 0 { snapshot("问癸癸预填-" + name) }
+            tap(send)
+            let echoed = cards.matching(NSPredicate(format: "label == %@", tag)).firstMatch
+            XCTAssertTrue(echoed.waitForExistence(timeout: 15), "回显应与发送前的标签一致")
+            XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", prompt)).count, index + 1)
+            XCTAssertFalse(app.buttons["移除星图引用"].exists)
+            XCTAssertFalse(send.isEnabled)
+        }
+    }
+
+    func testShapeAskReopensSelectedDayAndElementInsteadOfToday() {
+        launchStreamFixture(birthMode: "known")
+        tap(app.buttons["home.shape"])
+        tap(skyControl("shape.sky.day", ["流日"]), 60)
+        tap(nativeChannel("地支"), 40)
+        let clock = app.staticTexts["shape.time"]
+        let today = String(clock.label.prefix(10))
+        revealYearSlider()
+        app.sliders["shape.year"].adjust(toNormalizedSliderPosition: 0.12)
+        let sought = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            !clock.label.hasPrefix(today) && self.app.buttons["shape.ask"].isEnabled
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [sought], timeout: 25), .completed)
+        let selected = clock.label
+        expandSkyIfNeeded()
+        tap(skyControl("shape.natal.wood", ["木，查看三维分轨"]))
+        XCTAssertTrue(skyControl("shape.natal.overview", ["返回总览"]).waitForExistence(timeout: 8))
+        askForSelectedShape()
+        let tag = app.staticTexts["chat.shape.attachment"].firstMatch.label
+        XCTAssertTrue(tag.hasPrefix(selected.prefix(10)) && tag.contains("地支"), tag)
+        tap(app.buttons["chat.send"])
+        tap(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "chat.shape.open.", tag)).firstMatch)
+        XCTAssertTrue(nativeChannel("地支").waitForExistence(timeout: 40))
+        XCTAssertTrue(nativeChannel("地支").isSelected)
+        XCTAssertEqual(clock.label, selected)
+        XCTAssertTrue(app.staticTexts["shape.reading.title"].label.contains("木"))
+    }
+
+    func testShapeAskClearsStalePrefillWhenProfileChanges() {
+        launchStreamFixture(birthMode: "known")
+        tap(app.buttons["home.shape"])
+        askForSelectedShape()
+        snapshot("问癸癸预填-本命")
+        XCUIDevice.shared.press(.home)
+        signalFixture("birth/empty")
+        app.activate()
+        let removed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            !self.app.buttons["移除星图引用"].exists && !self.app.buttons["chat.send"].isEnabled
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [removed], timeout: 8), .completed)
+    }
+
+    func testShapeAskProtectsEditedDraftAndClearsOnlyItsOwnPrefill() {
+        launchStreamFixture(birthMode: "known")
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        let send = app.buttons["chat.send"]
+        let entry = app.buttons["home.shape"]
+        let remove = app.buttons["移除星图引用"]
+        tap(entry)
+        tap(app.buttons["shape.back"])
+        XCTAssertFalse(remove.exists || send.isEnabled)
+        tap(entry)
+        askForSelectedShape()
+        tap(remove)
+        XCTAssertFalse(send.isEnabled)
+        tap(entry)
+        askForSelectedShape()
+        input.typeText(" More")
+        let edited = input.value as? String
+        XCTAssertTrue(edited?.contains("More") == true)
+        tap(remove)
+        XCTAssertEqual(input.value as? String, edited)
+        tap(entry)
+        askForSelectedShape()
+        XCTAssertEqual(input.value as? String, edited)
+        tap(entry)
+        tap(skyControl("shape.sky.month", ["流月"]), 60)
+        tap(app.buttons["shape.back"])
+        XCTAssertEqual(app.staticTexts["chat.shape.attachment"].firstMatch.label, "生辰核")
+        XCTAssertEqual(input.value as? String, edited)
+        tap(remove)
+        tap(send)
+        XCTAssertTrue(app.staticTexts["收到完整回答：" + (edited ?? "")].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.shape.open.")).firstMatch.exists)
+        tap(app.buttons["home.companion.expand"])
+        tap(entry)
+        askForSelectedShape()
+        XCTAssertTrue(input.isHittable)
+        tap(app.buttons["home.history"])
+        tap(app.buttons["history.new"])
+        XCTAssertFalse(remove.exists || send.isEnabled)
+    }
+
     private func revealYearSlider(file: StaticString = #filePath, line: UInt = #line) {
         let inspector = app.scrollViews["shape.inspector"]
         let slider = app.sliders["shape.year"]
