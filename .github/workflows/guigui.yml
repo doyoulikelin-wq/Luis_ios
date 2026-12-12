@@ -1,0 +1,21 @@
+name: Guigui calendar and shape
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  guigui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            Guigui/Tests
+            Guigui/CalendarResources
+            Guigui/Shape/Resources
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test Guigui/Tests/*.cjs
