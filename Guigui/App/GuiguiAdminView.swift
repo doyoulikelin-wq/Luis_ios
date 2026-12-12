@@ -207,14 +207,14 @@ private struct AdminUserView: View {
                     DisclosureGroup("生辰与四柱", isExpanded: $birth) {
                         if let p = d.profile {
                             let cal = p.calendar == "lunar" ? (p.leap_month ? "农历闰月" : "农历") : "公历"
-                            LabeledContent("出生日期", value: "\(cal) \(p.year) 年 \(p.month) 月 \(p.day) 日")
+                            LabeledContent("出生日期", value: p.date_known == false ? "未填" : "\(cal) \(p.year) 年 \(p.month) 月 \(p.day) 日")
                             LabeledContent("出生时间", value: p.hour_known ? String(format:"%02d:%02d", p.hour ?? 0, p.minute ?? 0) : "时辰未知")
-                            LabeledContent("出生地", value: p.birthplace)
-                            if let tz = p.birth_timezone { LabeledContent("出生时区", value: tz) }
+                            LabeledContent("出生地", value: p.birthplace.isEmpty ? "未填" : p.birthplace)
+                            if let tz = p.birth_timezone, !tz.isEmpty { LabeledContent("出生时区", value: tz) }
                             if let lon = p.birth_longitude { LabeledContent("出生地经度", value: String(format:"%.3f°", lon)) }
                             LabeledContent("性别", value: ["male":"男","female":"女"][p.gender] ?? p.gender)
                             ForEach(Array(zip(["year","month","day","hour"], ["年柱","月柱","日柱","时柱"])), id: \.0) { key, label in
-                                LabeledContent(label, value: p.pillars?[key] ?? (key == "hour" && !p.hour_known ? "时辰未知" : "未保存"))
+                                LabeledContent(label, value: p.isComplete ? (p.pillars?[key] ?? "未保存") : "资料未全")
                             }
                         } else { Text("尚未填写生辰资料").foregroundStyle(.secondary) }
                     }.accessibilityIdentifier("admin.birth")

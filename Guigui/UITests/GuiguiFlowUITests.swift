@@ -80,6 +80,7 @@ final class GuiguiFlowUITests: XCTestCase {
                 if later.exists { later.tap() }
             }
             if consent.exists { consent.tap() }
+            if app.buttons["guide.close"].exists { app.buttons["guide.close"].tap() }
             if home.exists, home.isHittable { break }
             Thread.sleep(forTimeInterval: 0.35)
         }
@@ -764,17 +765,11 @@ final class GuiguiFlowUITests: XCTestCase {
         for mode in ["empty", "unknown"] {
             app.terminate()
             launchStreamFixture(birthMode: mode)
-            tap(entry)
-            let edit = app.buttons["shape.edit"]
-            XCTAssertTrue(edit.waitForExistence(timeout: 12))
+            XCTAssertTrue(app.buttons["home.chartAction"].waitForExistence(timeout: 10))
+            XCTAssertFalse(entry.isEnabled)
             XCTAssertFalse(natal.exists)
             XCTAssertFalse(annual.exists)
-            tap(edit)
-            XCTAssertTrue(app.buttons["profile.save"].waitForExistence(timeout: 10))
-            tap(app.navigationBars.buttons.element(boundBy: 0))
-            XCTAssertTrue(edit.waitForExistence(timeout: 8))
-            tap(app.buttons["shape.back"])
-            XCTAssertTrue(input.waitForExistence(timeout: 8))
+            XCTAssertTrue(input.isEnabled)
         }
     }
 
@@ -782,8 +777,12 @@ final class GuiguiFlowUITests: XCTestCase {
         launchStreamFixture(birthMode: "known")
         let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
         input.tap(); input.typeText("chart visit")
-        tap(app.buttons["chat.send"])
-        let reply = app.staticTexts.containing(NSPredicate(format: "label == %@", "收到完整回答：chart visit")).firstMatch
+        let send = app.buttons["chat.send"]
+        if app.keyboards.firstMatch.exists {
+            XCTAssertLessThanOrEqual(send.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
+        }
+        tap(send)
+        let reply = app.staticTexts.matching(NSPredicate(format: "label == %@", "收到完整回答：chart visit")).firstMatch
         XCTAssertTrue(reply.waitForExistence(timeout: 12))
         input.tap(); input.typeText("keep my draft")
         tap(app.buttons["home.birth"])
@@ -818,8 +817,12 @@ final class GuiguiFlowUITests: XCTestCase {
         launchStreamFixture(birthMode: "editable")
         let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
         input.tap(); input.typeText("chart visit")
-        tap(app.buttons["chat.send"])
-        let reply = app.staticTexts.containing(NSPredicate(format: "label == %@", "收到完整回答：chart visit")).firstMatch
+        let send = app.buttons["chat.send"]
+        if app.keyboards.firstMatch.exists {
+            XCTAssertLessThanOrEqual(send.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
+        }
+        tap(send)
+        let reply = app.staticTexts.matching(NSPredicate(format: "label == %@", "收到完整回答：chart visit")).firstMatch
         XCTAssertTrue(reply.waitForExistence(timeout: 10))
         tap(app.buttons["home.birth"])
         let date = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "公历", "09:36")).firstMatch
@@ -839,29 +842,34 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(app.buttons["birth.edit"])
         setSwitch("profile.hourKnown", enabled: false)
         tap(app.buttons["profile.save"])
-        XCTAssertTrue(app.staticTexts["birth.unknownHour"].waitForExistence(timeout: 15))
-        tap(app.buttons["birth.pillars"])
-        let hour = birthCell("时柱天干")
-        XCTAssertTrue(hour.waitForExistence(timeout: 6))
-        XCTAssertEqual(hour.value as? String, "待定")
-        XCTAssertEqual(birthCell("日柱天干").value as? String, "甲木")
+        tap(app.alerts.buttons["先保存"].firstMatch)
+        XCTAssertTrue(app.buttons["home.birth"].waitForExistence(timeout: 12))
+        XCTAssertFalse(app.buttons["home.birth"].isEnabled)
+        XCTAssertFalse(app.buttons["home.shape"].isEnabled)
+        XCTAssertFalse(birthCell("日柱天干").exists)
+        XCTAssertTrue(reply.exists)
         signalFixture("birth/check-edited-hour")
     }
 
-    func testBirthWindowShowsUnknownHourAndEmptyProfile() {
-        launchStreamFixture(birthMode: "unknown")
-        tap(app.buttons["home.birth"])
-        XCTAssertTrue(app.staticTexts["birth.unknownHour"].waitForExistence(timeout: 12))
-        tap(app.buttons["birth.pillars"])
-        XCTAssertEqual(birthCell("时柱天干").value as? String, "待定")
-        XCTAssertEqual(birthCell("日柱天干").value as? String, "甲木")
-        snapshot("命盘-时辰未知")
-        app.terminate()
-        launchStreamFixture(birthMode: "empty")
-        tap(app.buttons["home.birth"])
-        XCTAssertTrue(app.buttons["填写生辰资料"].waitForExistence(timeout: 12))
-        tap(app.buttons["birth.chat"].firstMatch)
-        XCTAssertTrue(app.buttons["home.birth"].waitForExistence(timeout: 8))
+    func testMissingBirthDataLocksReadingsButKeepsChat() {
+        for mode in ["unknown", "empty"] {
+            launchStreamFixture(birthMode: mode)
+            XCTAssertTrue(app.buttons["home.chartAction"].waitForExistence(timeout: 10))
+            XCTAssertFalse(app.buttons["home.birth"].isEnabled)
+            XCTAssertFalse(app.buttons["home.shape"].isEnabled)
+            XCTAssertFalse(app.descendants(matching: .any)["home.dailyFortune"].exists)
+            tap(app.buttons["home.settings"])
+            XCTAssertTrue(app.buttons["settings.favorable"].waitForExistence(timeout: 8))
+            XCTAssertFalse(app.buttons["settings.favorable"].isEnabled)
+            XCTAssertFalse(app.switches["settings.island"].firstMatch.isEnabled)
+            snapshot("资料不全-设置-" + mode)
+            closeSettings()
+            let q = app.buttons["home.question.0"]
+            let text = q.label
+            tap(q)
+            XCTAssertTrue(app.staticTexts["收到完整回答：" + text].waitForExistence(timeout: 12))
+            app.terminate()
+        }
     }
 
     func testImmediateFollowupsAfterLongStreamingAnswersWithKeyboard() {
@@ -1205,19 +1213,20 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(app.buttons["home.settings"])
         tap(app.buttons["settings.profile"])
         tap(app.buttons["农历"])
-        if app.switches["闰月"].exists, app.switches["闰月"].value as? String == "1" { app.switches["闰月"].tap() }
+        if app.buttons["profile.confirmDate"].exists { tap(app.buttons["profile.confirmDate"]) }
         setSwitch("profile.hourKnown", enabled: false)
-        tap(app.buttons["profile.cities"]); tap(app.buttons["北京"])
-        tap(app.buttons["女"])
         tap(app.buttons["profile.save"])
-        tap(app.buttons["settings.favorable"], 40)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "出生时辰未知")).firstMatch.waitForExistence(timeout: 12))
+        tap(app.alerts.buttons["先保存"].firstMatch)
+        XCTAssertTrue(app.buttons["settings.favorable"].waitForExistence(timeout: 12))
+        XCTAssertFalse(app.buttons["settings.favorable"].isEnabled)
         snapshot("02-时辰未知")
-        tap(app.navigationBars.buttons.element(boundBy: 0))
         tap(app.buttons["settings.profile"])
-        let city = app.textFields["profile.city"]
-        XCTAssertEqual(city.value as? String, "北京")
         setSwitch("profile.hourKnown", enabled: true)
+        app.swipeUp()
+        app.pickerWheels.matching(NSPredicate(format: "value IN %@", ["未填", "男", "女"])).firstMatch.adjust(toPickerWheelValue: "女")
+        tap(app.buttons["profile.country"]); tap(app.buttons["中国"])
+        tap(app.buttons["profile.province"]); tap(app.buttons["北京市"])
+        tap(app.buttons["profile.district"]); tap(app.buttons["海淀区"])
         tap(app.buttons["profile.save"])
         tap(app.buttons["settings.favorable"], 180)
         XCTAssertTrue(app.staticTexts["出生四柱"].waitForExistence(timeout: 15))
@@ -1261,32 +1270,43 @@ final class GuiguiFlowUITests: XCTestCase {
 
 #if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
 extension GuiguiFlowUITests {
-    func testFreshProfileRequiresBirthdayAndReportsCityAtItsField() {
-        launchStreamFixture(birthMode: "empty")
-        tap(app.buttons["home.birth"])
-        tap(app.buttons["填写生辰资料"])
-        let save = app.buttons["profile.save"]
-        tap(save)
-        let dateError = app.descendants(matching: .any).matching(identifier: "profile.error.date").firstMatch
-        XCTAssertTrue(dateError.waitForExistence(timeout: 5))
-        XCTAssertTrue(dateError.isHittable)
-        tap(app.buttons["profile.confirmDate"])
-        tap(save)
-        let cityError = app.descendants(matching: .any).matching(identifier: "profile.error.city").firstMatch
-        XCTAssertTrue(cityError.waitForExistence(timeout: 5))
-        XCTAssertTrue(cityError.isHittable)
-        XCTAssertTrue(app.textFields["profile.city"].isHittable)
-        snapshot("建盘-出生城市就地提示")
+    func testConfirmDetailedBirthLongitude() throws {
+        guard ProcessInfo.processInfo.environment["GUIGUI_GEOCODER_TEST"] == "1" else {
+            throw XCTSkip("按需使用系统地图服务查询公开地址。")
+        }
+        launchStreamFixture(birthMode: "address")
+        tap(app.buttons["home.chartAction"])
+        let button = app.buttons["profile.confirmLongitude"]
+        showBirthItem(button)
+        tap(button)
+        let matched = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ OR value CONTAINS %@", "Asia/Shanghai", "Asia/Shanghai")).firstMatch
+        XCTAssertTrue(matched.waitForExistence(timeout: 18))
+        showBirthItem(matched)
+        snapshot("系统地图确认经度")
+        tap(app.buttons["profile.save"])
+        XCTAssertTrue(app.buttons["home.chartAction"].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.buttons["home.birth"].isEnabled)
+        signalFixture("birth/check-address")
+    }
 
+    func testPartialProfileKeepsUnconfirmedDateUnknown() {
+        launchStreamFixture(birthMode: "empty")
+        tap(app.buttons["home.chartAction"])
+        tap(app.buttons["农历"])
+        XCTAssertTrue(app.buttons["profile.confirmDate"].waitForExistence(timeout: 6))
+        snapshot("未确认日期-农历")
+        tap(app.buttons["profile.save"])
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
+        tap(app.alerts.buttons["继续填写"])
         signalFixture("birth/editable")
-        tap(app.buttons["profile.cities"])
-        tap(app.buttons["上海"])
-        tap(save)
-        XCTAssertTrue(app.staticTexts["birth.unknownHour"].waitForExistence(timeout: 12))
+        tap(app.buttons["profile.save"])
+        tap(app.alerts.buttons["先保存"].firstMatch)
+        XCTAssertTrue(app.buttons["home.chartAction"].waitForExistence(timeout: 12))
+        XCTAssertFalse(app.buttons["home.birth"].isEnabled)
+        tap(app.buttons["home.chartAction"])
+        XCTAssertTrue(app.buttons["profile.confirmDate"].waitForExistence(timeout: 8))
         signalFixture("birth/check-edited-hour")
-        tap(app.buttons["birth.edit"])
-        XCTAssertTrue(app.buttons["profile.save"].waitForExistence(timeout: 8))
-        XCTAssertFalse(app.buttons["profile.confirmDate"].exists)
     }
 
     func testDayMasterExplainsActualDayThenOffersQuestion() {

@@ -76,6 +76,45 @@ struct GuiguiProfile: Codable, Equatable {
     var gender = ""
     var birth_timezone: String? = "Asia/Shanghai"
     var pillars: [String: String]?
+    // Older profiles always required a birthday. New drafts must explicitly confirm it.
+    var date_known: Bool?
+    var birth_country: String?
+    var birth_province: String?
+    var birth_city: String?
+    var birth_district: String?
+    var birth_address: String?
+
+    var missingBirthFields: [String] {
+        var fields: [String] = []
+        if date_known == false { fields.append("出生日期") }
+        if !hour_known || !(0...23).contains(hour ?? -1) || !(0...59).contains(minute ?? -1) {
+            fields.append("出生时分")
+        }
+        if !["male", "female"].contains(gender) { fields.append("性别") }
+        func empty(_ value: String?) -> Bool { (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if empty(birthplace) {
+            fields.append("出生地")
+        } else if !empty(birth_country) && (empty(birth_province) || empty(birth_city) || (birth_country == "CN" && empty(birth_district))) {
+            fields.append("出生地区")
+        } else {
+            if birth_timezone.flatMap(TimeZone.init(identifier:)) == nil { fields.append("时区") }
+            if !(-180...180).contains(birth_longitude ?? .infinity) { fields.append("经度") }
+        }
+        return fields
+    }
+
+    var isComplete: Bool { missingBirthFields.isEmpty }
+
+    mutating func prepareForSave() {
+        date_known = date_known ?? true
+        if date_known == false {
+            year = 2000; month = 1; day = 1; leap_month = false
+        }
+        if !hour_known { hour = nil; minute = nil }
+        if calendar == "solar" { leap_month = false }
+        birth_timezone = birth_timezone ?? ""
+        pillars = nil
+    }
 }
 
 struct GuiguiCitation: Codable, Hashable {
@@ -268,7 +307,9 @@ struct GuiguiAPI {
     struct ProfileResponse: Decodable {
         let profile: GuiguiProfile?
         let profile_revision: String?
+        let guide_completed: Bool?
     }
+    struct GuideResponse: Decodable { let guide_completed: Bool }
     struct SearchResults: Decodable { let messages: [GuiguiMemoryItem] }
     struct History: Decodable { let conversations: [GuiguiConversation] }
     struct NewChat: Decodable { let conversation: GuiguiConversation }

@@ -29,7 +29,7 @@ enum CalendarEngine {
         return [d.year!,d.month!,d.day!,d.hour!,d.minute!,d.second!]
     }
 
-    private static func context() throws -> JSContext {
+    static func context() throws -> JSContext {
         // JSContext is thread-affine. Reuse each worker's loaded ephemeris.
         let key = "com.guigui.birth-calendar.context.v1"
         if let ctx = Thread.current.threadDictionary[key] as? JSContext { return ctx }

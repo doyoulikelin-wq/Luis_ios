@@ -39,25 +39,29 @@ class ChatFixture(BaseHTTPRequestHandler):
             # Valid civil date and known hour but incomplete luck-cycle settings.
             p = dict(calendar="solar", year=2001, month=1, day=3, leap_month=False,
                      hour_known=True, hour=10, minute=0, birthplace="上海", gender="",
-                     birth_timezone="Asia/Shanghai")
+                     birth_timezone="Asia/Shanghai", birth_longitude=121.4737)
             birth_mode = self.server.birth_mode
-            if birth_mode == "editable" and self.server.saved_birth is not None:
-                return self.json_reply(dict(profile=self.server.saved_birth, profile_revision="edited"))
+            if birth_mode in ("address", "editable") and self.server.saved_birth is not None:
+                return self.json_reply(dict(profile=self.server.saved_birth, profile_revision="edited", guide_completed=True))
             if birth_mode in ("known", "editable", "unknown"):
                 known = birth_mode != "unknown"
                 p.update(calendar="solar", year=2000, month=12, day=22, gender="male",
                          hour_known=known, hour=9 if known else None, minute=36 if known else None)
+            elif birth_mode == "address":
+                p.update(birth_country="CN", birth_province="北京市", birth_city="北京市", birth_district="海淀区",
+                         birthplace="中国 北京市 海淀区", birth_address="颐和园路5号", gender="female",
+                         date_known=True, birth_longitude=None, birth_timezone="")
             elif birth_mode == "hidden-wood":
                 p.update(year=2000, month=6, day=19, hour=21, minute=24, gender="male")
             elif birth_mode == "no-wood":
                 p.update(year=1990, month=1, day=4, hour=10, minute=15, gender="male")
             elif birth_mode == "empty":
-                return self.json_reply(dict(profile=None, profile_revision="empty"))
+                return self.json_reply(dict(profile=None, profile_revision="empty", guide_completed=True))
             if "interrupt" in self.server.counts:
                 return self.json_reply({"error": {"code": "read_failed", "message": "辅助读取失败"}}, 503)
             if self.server.counts.get("failed", 0) >= 2:
                 p.update(month=2, day=30)  # Historical malformed date cannot produce a local chart.
-            self.json_reply(dict(profile=p, profile_revision="fixture"))
+            self.json_reply(dict(profile=p, profile_revision="fixture", guide_completed=True))
         elif self.server.seeded_history and self.path.endswith("/conversations"):
             self.json_reply(dict(conversations=[dict(id="older", title="验收历史对话", created_at="", updated_at="")]))
         elif self.server.seeded_history and self.path.endswith("/conversations/older/messages"):
@@ -80,11 +84,11 @@ class ChatFixture(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
             self.server.usage_choice = data["enabled"]
             return self.json_reply(dict(enabled=self.server.usage_choice))
-        if self.server.birth_mode != "editable" or not self.path.endswith("/profile"):
+        if self.server.birth_mode not in ("address", "editable") or not self.path.endswith("/profile"):
             return self.json_reply({"error": {"code": "unavailable", "message": "测试档案只读"}}, 405)
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
         self.server.saved_birth = body["profile"]
-        self.json_reply(dict(profile=self.server.saved_birth, profile_revision="edited"))
+        self.json_reply(dict(profile=self.server.saved_birth, profile_revision="edited", guide_completed=True))
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))) or "{}")
@@ -109,9 +113,16 @@ class ChatFixture(BaseHTTPRequestHandler):
             self.server.saved_birth = None
             self.json_reply(dict(ok=True))
         elif self.path in ("/birth/known", "/birth/unknown", "/birth/empty", "/birth/editable",
-                           "/birth/hidden-wood", "/birth/no-wood"):
+                           "/birth/hidden-wood", "/birth/no-wood", "/birth/address"):
             self.server.birth_mode = self.path.split("/")[-1]
             self.json_reply(dict(ok=True))
+        elif self.path == "/birth/check-address":
+            profile = self.server.saved_birth or {}
+            ok = (profile.get("birth_country") == "CN" and profile.get("birth_district") == "海淀区"
+                  and profile.get("birthplace") == "中国 北京市 海淀区" and profile.get("birth_address") == "颐和园路5号"
+                  and profile.get("birth_timezone") == "Asia/Shanghai" and 116.25 < (profile.get("birth_longitude") or 0) < 116.37
+                  and len(profile.get("pillars", {})) == 4)
+            self.json_reply(dict(ok=ok), 200 if ok else 409)
         elif self.path == "/birth/check-edited-hour":
             profile = self.server.saved_birth or {}
             ok = profile.get("hour_known") is False and profile.get("hour") is None and profile.get("minute") is None
@@ -183,6 +194,9 @@ class ChatFixture(BaseHTTPRequestHandler):
         # Identical prompts can ask about different charts in consecutive turns.
         if "shape_context" not in body and self.server.turn_ids.setdefault(content, key) != key:
             return self.json_reply({"error": {"code": "wrong_id", "message": "重试更换了消息 ID"}}, 409)
+        if self.server.birth_mode in ("empty", "unknown") and set(body).intersection(
+                ("analysis_input", "observation_context", "daily_fortune", "shape_context")):
+            return self.json_reply({"error":{"code":"stale", "message":"资料不全仍带入分析"}}, 409)
         if content in ("interrupt", "next") and "analysis_input" in body:
             return self.json_reply({"error": {"code": "stale", "message": "携带了不适用的排盘"}}, 409)
         if content == "next" and "profile_revision" in body:

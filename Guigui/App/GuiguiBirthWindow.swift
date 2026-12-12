@@ -45,7 +45,7 @@ struct GuiguiBirthWindow: View {
                                 } else {
                                     Text("正在读取生辰资料…").foregroundStyle(GuiguiStyle.secondary)
                                 }
-                            } else if let profile = store.profile {
+                            } else if store.canReadBirth, let profile = store.profile {
                                 if let details = store.birthDetails {
                                     profileHeader(profile, details.overview)
                                     if page == .info {
@@ -78,7 +78,7 @@ struct GuiguiBirthWindow: View {
                                     Text("正在整理命盘…").foregroundStyle(GuiguiStyle.secondary)
                                 }
                             } else {
-                                messageState("填好出生日期和地点后，这里会显示你的生辰与四柱。", action: "填写生辰资料", perform: onEdit)
+                                messageState(store.needsBirthInfo, action: "填写生辰资料", perform: onEdit)
                                 characterLink
                             }
                         }
@@ -303,7 +303,7 @@ struct ShapeNatalChartPanel: View {
             if !store.profileLoaded {
                 if attemptedProfile, let issue = store.error { failure(issue) }
                 else { ProgressView("正在读取生辰资料").font(.footnote) }
-            } else if let profile = store.profile {
+            } else if store.canReadBirth, let profile = store.profile {
                 if let details = store.birthDetails {
                     if !details.overview.solar.isEmpty {
                         Text("公历  " + details.overview.solar)

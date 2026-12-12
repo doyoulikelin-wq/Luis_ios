@@ -62,7 +62,7 @@ enum IslandSync {
     }
 
     nonisolated private static func futureWindows(profile: GuiguiProfile?, expiration: Date) -> [[String: Any]] {
-        guard let profile, profile.hour_known, let hour = profile.hour else { return [] }
+        guard let profile, profile.isComplete, let hour = profile.hour else { return [] }
         let start = Date()
         let limit = min(expiration, start.addingTimeInterval(8 * 3600))
         var cursor = start

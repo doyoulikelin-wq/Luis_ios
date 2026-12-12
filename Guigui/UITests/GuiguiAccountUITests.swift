@@ -20,8 +20,9 @@ final class GuiguiAccountUITests: XCTestCase {
         app.launchEnvironment["GUIGUI_STREAM_TEST_PORT"] = port
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
-        if !get("login.username").waitForExistence(timeout: 2), get("home.settings").waitForExistence(timeout: 8) {
-            logout()
+        if !get("login.username").waitForExistence(timeout: 3) {
+            if get("guide.close").waitForExistence(timeout: 3) { tap(get("guide.close")) }
+            if get("home.settings").waitForExistence(timeout: 6) { logout() }
         }
     }
 
@@ -35,7 +36,9 @@ final class GuiguiAccountUITests: XCTestCase {
         }
     }
     private func tap(_ item: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        if !item.exists { XCTAssertTrue(item.waitForExistence(timeout: 15), file: file, line: line) }
+        guard item.exists || item.waitForExistence(timeout: 12) else {
+            XCTFail("未找到 \(item)", file: file, line: line); return
+        }
         if !item.isHittable {
             dismissSystemPasswordPrompt()
             reveal(item)
@@ -103,9 +106,10 @@ final class GuiguiAccountUITests: XCTestCase {
         }
     }
     private func openSettings() {
-        let entry = get("home.settings")
-        XCTAssertTrue(entry.waitForExistence(timeout: 15))
         dismissSystemPasswordPrompt()
+        let entry = get("home.settings")
+        if !entry.exists || !entry.isHittable, get("guide.close").waitForExistence(timeout: 8) { tap(get("guide.close")) }
+        XCTAssertTrue(entry.waitForExistence(timeout: 10))
         tap(entry)
         if !app.navigationBars["设置"].waitForExistence(timeout: 3) && entry.isHittable { tap(entry) }
         XCTAssertTrue(app.navigationBars["设置"].waitForExistence(timeout: 8))
@@ -129,6 +133,11 @@ final class GuiguiAccountUITests: XCTestCase {
         type("login.phone", phone)
         type("login.username", username)
         type("login.password", password)
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists {
+            get("login.password").typeText("\n")
+            _ = keyboard.waitForNonExistence(timeout: 3)
+        }
         dismissKeyboard()
         tap(get("login.submit"))
     }
@@ -157,6 +166,69 @@ final class GuiguiAccountUITests: XCTestCase {
         XCTAssertEqual(status, 200)
         let entries = try XCTUnwrap(directory["items"] as? [[String: Any]])
         return try XCTUnwrap(entries.first { $0["username"] as? String == username }?["interaction_count"] as? Int)
+    }
+
+    @MainActor func testGuideProfilePersistenceAndReplay() async throws {
+        let phone = "139" + String(Int.random(in: 10000000...99999999))
+        let name = "guide" + phone.suffix(7)
+        let credentials = ["phone": phone, "username": name, "password": passphrase]
+        let (_, registered) = try await service("register", body: credentials)
+        let token = try XCTUnwrap(registered["token"] as? String)
+        let (_, original) = try await service("profile", token: token)
+        XCTAssertEqual(original["guide_completed"] as? Bool, false)
+        login(phone, name, passphrase)
+        dismissSystemPasswordPrompt()
+        XCTAssertTrue(get("guide.fill").waitForExistence(timeout: 12))
+        if !get("guide.fill").isHittable { dismissSystemPasswordPrompt() }
+        screenshot("首次指引")
+        tap(get("guide.fill"))
+        screenshot("公历与生辰")
+        tap(get("profile.confirmDate"))
+        let toggle = app.switches["profile.hourKnown"].firstMatch
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        let gender = app.pickerWheels.matching(NSPredicate(format: "value == %@", "未填")).firstMatch
+        reveal(gender)
+        gender.adjust(toPickerWheelValue: "女")
+        screenshot("出生日期与性别")
+        reveal(get("profile.country"))
+        tap(get("profile.country")); tap(app.buttons["中国"])
+        tap(get("profile.province")); tap(app.buttons["北京市"])
+        reveal(get("profile.district"))
+        tap(get("profile.district")); tap(app.buttons["海淀区"])
+        reveal(get("profile.longitude"))
+        screenshot("区县经度")
+        tap(get("profile.save"))
+        XCTAssertTrue(get("guide.1").waitForExistence(timeout: 12))
+        screenshot("命盘指引")
+        for _ in 0..<3 { tap(get("guide.next")) }
+        XCTAssertTrue(get("guide.4").waitForExistence(timeout: 4))
+        screenshot("聊天指引")
+        tap(get("guide.next"))
+        XCTAssertTrue(get("home.shape").waitForExistence(timeout: 8))
+        XCTAssertTrue(get("home.birth").isEnabled && get("home.shape").isEnabled)
+        let (_, saved) = try await service("profile", token: token)
+        XCTAssertEqual(saved["guide_completed"] as? Bool, true)
+        let p = try XCTUnwrap(saved["profile"] as? [String: Any])
+        XCTAssertEqual(p["birth_country"] as? String, "CN")
+        XCTAssertEqual(p["birth_province"] as? String, "北京市")
+        XCTAssertEqual(p["birth_district"] as? String, "海淀区")
+        XCTAssertEqual(p["birth_timezone"] as? String, "Asia/Shanghai")
+        XCTAssertEqual(p["gender"] as? String, "female")
+        XCTAssertEqual(p["date_known"] as? Bool, true)
+        XCTAssertEqual(p["hour_known"] as? Bool, true)
+        XCTAssertNotNil(p["birth_longitude"] as? Double)
+        XCTAssertEqual((p["pillars"] as? [String:String])?.count, 4)
+        app.terminate(); app.launch()
+        XCTAssertTrue(get("home.chartAction").waitForExistence(timeout: 12))
+        XCTAssertFalse(get("guide.fill").exists)
+        openSettings()
+        tap(get("settings.guide"))
+        tap(get("guide.close"))
+        XCTAssertTrue(get("home.birth").waitForExistence(timeout: 8))
+        let (_, after) = try await service("profile", token: token)
+        XCTAssertEqual(saved["profile_revision"] as? String, after["profile_revision"] as? String)
+        XCTAssertEqual(after["guide_completed"] as? Bool, true)
+        logout()
     }
 
     @MainActor func testRegistrationAnalyticsOptOutReloginAndDeletion() async throws {
@@ -235,12 +307,10 @@ final class GuiguiAccountUITests: XCTestCase {
     func testAdministratorReadsUserAndHistoricalAccounts() throws {
         let env = ProcessInfo.processInfo.environment
         login(adminPhone, try XCTUnwrap(env["GUIGUI_LOCAL_MANAGER_NAME"]), try XCTUnwrap(env["GUIGUI_LOCAL_MANAGER_PASSWORD"]))
-        XCTAssertTrue(get("home.settings").waitForExistence(timeout: 15))
         dismissSystemPasswordPrompt()
-        tap(get("home.birth"))
-        if !get("birth.edit").waitForExistence(timeout: 3), get("home.birth").isHittable { tap(get("home.birth")) }
-        XCTAssertTrue(get("birth.edit").waitForExistence(timeout: 8))
-        tap(app.buttons["返回聊天"])
+        if get("guide.close").waitForExistence(timeout: 4) { tap(get("guide.close")) }
+        XCTAssertTrue(get("home.birth").waitForExistence(timeout: 8))
+        XCTAssertFalse(get("home.birth").isEnabled)
         XCTAssertTrue(get("home.settings").waitForExistence(timeout: 8))
         let draft = "A draft before reviewing accounts"
         type("chat.input", draft)
@@ -251,6 +321,7 @@ final class GuiguiAccountUITests: XCTestCase {
         openManagement()
         // Administration is an in-memory route. Restoring the signed-in account always reopens its normal home.
         app.terminate(); app.launch()
+        if get("guide.close").waitForExistence(timeout: 4) { tap(get("guide.close")) }
         XCTAssertTrue(get("home.settings").waitForExistence(timeout: 15))
         openManagement()
         let memberName = "readingQA"

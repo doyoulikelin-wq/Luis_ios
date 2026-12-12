@@ -8,7 +8,12 @@
 
 /* Begin PBXBuildFile section */
 		15A94142583BA661FC09D602 /* PillarTableTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD1BF183145D1958F53AB5DC /* PillarTableTests.swift */; };
+		D4AA8FAD7DA0F892A79A5409 /* BirthPickerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F1B52446604450B386F4AA3 /* BirthPickerTests.swift */; };
+		08598D113714BC47DCA27ADF /* BirthplaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44A407350D53C2D0DA2AA621 /* BirthplaceTests.swift */; };
+		829151A0260959107E4B479A /* ProfileContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C12091E64A963E93BA5F7D7 /* ProfileContractTests.swift */; };
 		1E5EE3618F823CF9B555B86D /* birth-longitudes.json in Resources */ = {isa = PBXBuildFile; fileRef = E5684B3F5E2F9E10B49CAA0E /* birth-longitudes.json */; };
+		D37473D4E48A401DFC6BBA7B /* birth-world.json in Resources */ = {isa = PBXBuildFile; fileRef = F0D72738888249331C0F5506 /* birth-world.json */; };
+		7E9DF0BF11F6953D42F525C9 /* birth-regions.json in Resources */ = {isa = PBXBuildFile; fileRef = 9E61AAC736420941CED8DC48 /* birth-regions.json */; };
 		1F54E6F6BF364A5F1565622D /* EvolutionSpeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40A7E332540B7353E3EB1DB3 /* EvolutionSpeed.swift */; };
 		20220B488D41F00E0CEF2473 /* GuiguiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EDBA70294AFB729DDC7862E /* GuiguiApp.swift */; };
 		D8429F3C581F981E295B055C /* GuiguiFortuneHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DB188E1EB9FE95E2B518165 /* GuiguiFortuneHeader.swift */; };
@@ -16,6 +21,9 @@
 		0DD7F9ACB1D77FD3C8886024 /* GuiguiInkDispersion.metal in Sources */ = {isa = PBXBuildFile; fileRef = F0FF3CCFEACC17BBA59247D4 /* GuiguiInkDispersion.metal */; };
 		3524ECDE6341AF8E3AC1AEDE /* GuiguiAdminView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C283C6216EA49439B5CC7D19 /* GuiguiAdminView.swift */; };
 		AB050A2CC84F3DECC303B8D9 /* GuiguiUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82A63FCE45A2DECD26F6A1AE /* GuiguiUsage.swift */; };
+		6E99B70AE5C5DCC756BB03C5 /* GuiguiBirthPickers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DE375729677EB65D31A6CD4 /* GuiguiBirthPickers.swift */; };
+		84F8F011C85722C8C0B09313 /* GuiguiGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6228F008A975F946D62AC513 /* GuiguiGuide.swift */; };
+		F4B565224614F8510AC749EF /* GuiguiBirthplace.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDF9230B6BF9A3D1CA0223A8 /* GuiguiBirthplace.swift */; };
 		2AABC1C3214C2DD93506464F /* GuiguiActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83AC60799931E4780E407A1F /* GuiguiActivityAttributes.swift */; };
 		2DBDB963354EB4B3454862EA /* GuiguiCharacter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2261B143BF1A5A825C4D096D /* GuiguiCharacter.swift */; };
 		2FA2132E7ECF67825C7164FB /* GuiguiShapeWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EAF6122F2CB120673C9833F /* GuiguiShapeWindow.swift */; };
@@ -24,6 +32,7 @@
 		3FC9BFA34E2016ABFB926229 /* taoniq-engine.js in Resources */ = {isa = PBXBuildFile; fileRef = 5ECDF579394A1F6E5B7140C8 /* taoniq-engine.js */; };
 		453E3A4E8DF2BB0410C4F7C4 /* birth-overview.cjs in Resources */ = {isa = PBXBuildFile; fileRef = E65CC392EC7CF068CFC5E79D /* birth-overview.cjs */; };
 		47D7D6289F1ABEC50BB18162 /* GeoNames-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 76876A1DF57BB2908F2D248B /* GeoNames-LICENSE.txt */; };
+		500A71AA7A08C093FD41103E /* Birthplace-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = DBC1CD321DC9C675CF45B506 /* Birthplace-LICENSE.txt */; };
 		5401AE60A2CE4B4BE055A149 /* GuiguiCharacterAssets in Resources */ = {isa = PBXBuildFile; fileRef = FD6E7F47A2EE92261F5597A1 /* GuiguiCharacterAssets */; };
 		5A50FDF5A4316FD6E4ED534B /* OrbitEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2153169C0B8315E312222ACD /* OrbitEngine.swift */; };
 		5B100097FC53764CD74DE210 /* lunar-MIT-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 47FF0A671DEBA24046C95178 /* lunar-MIT-LICENSE.txt */; };
@@ -123,6 +132,9 @@
 		F0FF3CCFEACC17BBA59247D4 /* GuiguiInkDispersion.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = GuiguiInkDispersion.metal; sourceTree = "<group>"; };
 		C283C6216EA49439B5CC7D19 /* GuiguiAdminView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiAdminView.swift; sourceTree = "<group>"; };
 		82A63FCE45A2DECD26F6A1AE /* GuiguiUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiUsage.swift; sourceTree = "<group>"; };
+		4DE375729677EB65D31A6CD4 /* GuiguiBirthPickers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiBirthPickers.swift; sourceTree = "<group>"; };
+		6228F008A975F946D62AC513 /* GuiguiGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiGuide.swift; sourceTree = "<group>"; };
+		DDF9230B6BF9A3D1CA0223A8 /* GuiguiBirthplace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiBirthplace.swift; sourceTree = "<group>"; };
 		40A7E332540B7353E3EB1DB3 /* EvolutionSpeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvolutionSpeed.swift; sourceTree = "<group>"; };
 		47FF0A671DEBA24046C95178 /* lunar-MIT-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "lunar-MIT-LICENSE.txt"; sourceTree = "<group>"; };
 		48442EAF7DF51B26C28C2757 /* GuiguiUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GuiguiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -136,6 +148,7 @@
 		C7CECAA9A8CD473180D2895F /* CharacterPlaybackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharacterPlaybackTests.swift; sourceTree = "<group>"; };
 		73B3679DEBFE701B8A223A66 /* guigui-birth-overview.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "guigui-birth-overview.js"; sourceTree = "<group>"; };
 		76876A1DF57BB2908F2D248B /* GeoNames-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "GeoNames-LICENSE.txt"; sourceTree = "<group>"; };
+		DBC1CD321DC9C675CF45B506 /* Birthplace-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Birthplace-LICENSE.txt"; sourceTree = "<group>"; };
 		7C3190D9E98C801BD034AE13 /* GuiguiSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiSettings.swift; sourceTree = "<group>"; };
 		83AC60799931E4780E407A1F /* GuiguiActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiActivityAttributes.swift; sourceTree = "<group>"; };
 		8CE1B07A0089A4772A596FC6 /* guigui-orbit-bridge.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "guigui-orbit-bridge.js"; sourceTree = "<group>"; };
@@ -157,6 +170,9 @@
 		71C81A5163E4062D05A27BEC /* GuiguiAccountUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiAccountUITests.swift; sourceTree = "<group>"; };
 		BB13F108AF87CE35E5C0C4D2 /* ShapeEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShapeEngineTests.swift; sourceTree = "<group>"; };
 		BD1BF183145D1958F53AB5DC /* PillarTableTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PillarTableTests.swift; sourceTree = "<group>"; };
+		4F1B52446604450B386F4AA3 /* BirthPickerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BirthPickerTests.swift; sourceTree = "<group>"; };
+		44A407350D53C2D0DA2AA621 /* BirthplaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BirthplaceTests.swift; sourceTree = "<group>"; };
+		8C12091E64A963E93BA5F7D7 /* ProfileContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileContractTests.swift; sourceTree = "<group>"; };
 		C57E742E778C217B98F11D71 /* GuiguiBirthWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiBirthWindow.swift; sourceTree = "<group>"; };
 		C9003B0C3A15358AA353262A /* OrbitStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitStage.swift; sourceTree = "<group>"; };
 		F968B9F6B0F863730CC6E067 /* FlowLayerStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowLayerStage.swift; sourceTree = "<group>"; };
@@ -164,6 +180,8 @@
 		CB6D7F551008889743781F93 /* GuiguiIslandController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiIslandController.swift; sourceTree = "<group>"; };
 		E4C8587915395102EAA5A45A /* Guigui.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Guigui.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E5684B3F5E2F9E10B49CAA0E /* birth-longitudes.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "birth-longitudes.json"; sourceTree = "<group>"; };
+		F0D72738888249331C0F5506 /* birth-world.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "birth-world.json"; sourceTree = "<group>"; };
+		9E61AAC736420941CED8DC48 /* birth-regions.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "birth-regions.json"; sourceTree = "<group>"; };
 		E65CC392EC7CF068CFC5E79D /* birth-overview.cjs */ = {isa = PBXFileReference; path = "birth-overview.cjs"; sourceTree = "<group>"; };
 		F2C1AC7CE7DA7F03D3AF41D7 /* guigui-calendar.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "guigui-calendar.js"; sourceTree = "<group>"; };
 		F5947E817614AE64546D68B3 /* GuiguiAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiAPI.swift; sourceTree = "<group>"; };
@@ -189,6 +207,9 @@
 				718A9FD3D485E7EB8ABAC87C /* CalendarTests.swift */,
 				C7CECAA9A8CD473180D2895F /* CharacterPlaybackTests.swift */,
 				BD1BF183145D1958F53AB5DC /* PillarTableTests.swift */,
+				4F1B52446604450B386F4AA3 /* BirthPickerTests.swift */,
+				44A407350D53C2D0DA2AA621 /* BirthplaceTests.swift */,
+				8C12091E64A963E93BA5F7D7 /* ProfileContractTests.swift */,
 				BB13F108AF87CE35E5C0C4D2 /* ShapeEngineTests.swift */,
 			);
 			path = Tests;
@@ -278,6 +299,9 @@
 				F0FF3CCFEACC17BBA59247D4 /* GuiguiInkDispersion.metal */,
 				C283C6216EA49439B5CC7D19 /* GuiguiAdminView.swift */,
 				82A63FCE45A2DECD26F6A1AE /* GuiguiUsage.swift */,
+				4DE375729677EB65D31A6CD4 /* GuiguiBirthPickers.swift */,
+				6228F008A975F946D62AC513 /* GuiguiGuide.swift */,
+				DDF9230B6BF9A3D1CA0223A8 /* GuiguiBirthplace.swift */,
 				C57E742E778C217B98F11D71 /* GuiguiBirthWindow.swift */,
 				7C3190D9E98C801BD034AE13 /* GuiguiSettings.swift */,
 				07C246D214D6CE22A0E8C97A /* GuiguiStore.swift */,
@@ -298,7 +322,10 @@
 			isa = PBXGroup;
 			children = (
 				E5684B3F5E2F9E10B49CAA0E /* birth-longitudes.json */,
+				F0D72738888249331C0F5506 /* birth-world.json */,
+				9E61AAC736420941CED8DC48 /* birth-regions.json */,
 				76876A1DF57BB2908F2D248B /* GeoNames-LICENSE.txt */,
+				DBC1CD321DC9C675CF45B506 /* Birthplace-LICENSE.txt */,
 				73B3679DEBFE701B8A223A66 /* guigui-birth-overview.js */,
 				F2C1AC7CE7DA7F03D3AF41D7 /* guigui-calendar.js */,
 				8FC05CB1CC66974EC04B3C41 /* guigui-pillar-table.js */,
@@ -499,8 +526,11 @@
 				D90D1EBC399824BF09B1DD83 /* GuiguiShoujin-Regular.ttf in Resources */,
 				8E5A45D1163A4BC077C972CC /* GuiguiShoujin-LICENSE.txt in Resources */,
 				47D7D6289F1ABEC50BB18162 /* GeoNames-LICENSE.txt in Resources */,
+				500A71AA7A08C093FD41103E /* Birthplace-LICENSE.txt in Resources */,
 				5401AE60A2CE4B4BE055A149 /* GuiguiCharacterAssets in Resources */,
 				1E5EE3618F823CF9B555B86D /* birth-longitudes.json in Resources */,
+				D37473D4E48A401DFC6BBA7B /* birth-world.json in Resources */,
+				7E9DF0BF11F6953D42F525C9 /* birth-regions.json in Resources */,
 				B2D0D1E93EAF3A2F0CA779FC /* guigui-birth-overview.js in Resources */,
 				3E7C50B4C4CF429C56A931F7 /* guigui-calendar.js in Resources */,
 				CC7BDB0AEC1988AE42622B37 /* guigui-orbit-bridge.js in Resources */,
@@ -549,6 +579,9 @@
 				F5D9F2D94A27896B3A4F3625 /* CalendarTests.swift in Sources */,
 				8E15F839DAB141B2939CD281 /* CharacterPlaybackTests.swift in Sources */,
 				15A94142583BA661FC09D602 /* PillarTableTests.swift in Sources */,
+				D4AA8FAD7DA0F892A79A5409 /* BirthPickerTests.swift in Sources */,
+				08598D113714BC47DCA27ADF /* BirthplaceTests.swift in Sources */,
+				829151A0260959107E4B479A /* ProfileContractTests.swift in Sources */,
 				3E63A1E35EA102503130A161 /* ShapeEngineTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -569,6 +602,9 @@
 				0DD7F9ACB1D77FD3C8886024 /* GuiguiInkDispersion.metal in Sources */,
 				3524ECDE6341AF8E3AC1AEDE /* GuiguiAdminView.swift in Sources */,
 				AB050A2CC84F3DECC303B8D9 /* GuiguiUsage.swift in Sources */,
+				6E99B70AE5C5DCC756BB03C5 /* GuiguiBirthPickers.swift in Sources */,
+				84F8F011C85722C8C0B09313 /* GuiguiGuide.swift in Sources */,
+				F4B565224614F8510AC749EF /* GuiguiBirthplace.swift in Sources */,
 				885F9E6F427D43B48CFD26AF /* GuiguiBirthDetails.swift in Sources */,
 				5ED190DF2EC7EEEBE8756858 /* GuiguiBirthWindow.swift in Sources */,
 				2DBDB963354EB4B3454862EA /* GuiguiCharacter.swift in Sources */,

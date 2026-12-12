@@ -39,7 +39,7 @@ def main():
                        pillars=dict(year="己卯", month="丙子", day="戊午"))
         with contextlib.closing(db.conn()) as con, con:
             con.executescript(db.SCHEMA)
-            con.execute("INSERT INTO accounts VALUES(?,?,?,?)",
+            con.execute("INSERT INTO accounts(id,username,password_digest,profile) VALUES(?,?,?,?)",
                         (legacy, "legacyChart", db.digest(old_password), json.dumps(profile)))
             con.execute("INSERT INTO sessions VALUES(?,?,?)", (db.token_hash(old_token), legacy, int(time.time()) + 3600))
             con.execute("INSERT INTO conversations VALUES(?,?,?,?,?)", (thread, legacy, "留档对话", now, now))

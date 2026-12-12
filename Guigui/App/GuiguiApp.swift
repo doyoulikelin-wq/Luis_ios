@@ -298,6 +298,8 @@ private struct GuiguiHome: View {
     @State private var sheet: GuiguiSheet?
     @State private var showingShape = false
     @State private var openManagementAfterSettings = false
+    @State private var guide: GuiguiGuideStep?
+    @State private var replayAfterSettings = false
     @State private var editingBirth = false
     @State private var shapeRestoration: GuiguiShapeContext?
     @State private var focusAfterShape = false
@@ -338,7 +340,7 @@ private struct GuiguiHome: View {
             let inkUnit = min(24, (w - 34) / 17.2)
             let inkY = 64 + inkUnit * 1.8
             let inkBottom = inkY + inkUnit * 1.8
-            let hideInk = chat || headerH < inkBottom + 100
+            let hideInk = !store.canReadBirth || chat || headerH < inkBottom + 100
             // The idle animation occupies rows 62...374 in the 384 pt canvas.
             // Reserve that silhouette, leaving gesture animations free to cross the lettering.
             let idleTop = hideInk ? 0 : inkBottom + 10
@@ -360,7 +362,7 @@ private struct GuiguiHome: View {
                 GuiguiStyle.stage.ignoresSafeArea()
                 VStack(spacing: 0) {
                     // Keep the transcript's layout and scroll anchor intact beneath the expanding stage.
-                    Color.clear.frame(height: headerH)
+                    Color.clear.frame(height: chat ? headerH : nil)
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: chat)
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.32), value: thinking)
                     if chat {
@@ -371,7 +373,9 @@ private struct GuiguiHome: View {
                     }
                     if showSuggestions { suggestions(rowHeight: lineHeight) }
                     composer(expanded: !chat, homeHeight: inputHeight)
+                        .layoutPriority(2)
                 }
+                .frame(height: h, alignment: .bottom)
                 .opacity(companionExpanded ? 0 : 1)
                 .disabled(companionExpanded)
                 .accessibilityHidden(companionExpanded)
@@ -438,7 +442,7 @@ private struct GuiguiHome: View {
                 HStack(spacing: 4) {
                     Button { GuiguiUsage.shared.record("history.open"); focused = false; sheet = .history } label: {
                         Image(systemName: "text.bubble").frame(width: 44, height: 44)
-                    }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history")
+                    }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history").guideTarget(.history)
                     Spacer()
                     Button("命的形状") {
                         openShape()
@@ -446,6 +450,7 @@ private struct GuiguiHome: View {
                     .font(.subheadline.weight(.medium))
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("home.shape")
+                    .disabled(!store.canReadBirth).opacity(store.canReadBirth || guide == .shape ? 1 : 0.48).guideTarget(.shape)
                     Button("命盘") {
                         focused = false
                         editingBirth = false
@@ -455,21 +460,46 @@ private struct GuiguiHome: View {
                     .font(.subheadline.weight(.medium))
                     .frame(minWidth: 44, minHeight: 44)
                     .accessibilityLabel("基本信息与排盘").accessibilityIdentifier("home.birth")
+                    .disabled(!store.canReadBirth).opacity(store.canReadBirth || guide == .birth ? 1 : 0.48).guideTarget(.birth)
                     Button { GuiguiUsage.shared.record("settings.open"); focused = false; sheet = .settings } label: {
                         Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
-                    }.accessibilityLabel("设置").accessibilityIdentifier("home.settings")
+                    }.accessibilityLabel("设置").accessibilityIdentifier("home.settings").guideTarget(.profile)
                 }
                 .font(.system(size: 18, weight: .regular)).foregroundStyle(GuiguiStyle.ivory)
                 .padding(.horizontal, 9)
             }
         }
+        .allowsHitTesting(guide == nil)
+        .accessibilityHidden(guide != nil)
+        .overlayPreferenceValue(GuideAnchors.self) { targets in
+            if sheet == nil, let guide, let anchor = targets[guide] {
+                GuiguiGuide(step: guide, anchor: anchor, showProfile: {
+                    self.guide = .birth
+                    sheet = .createProfile
+                }, select: { self.guide = $0 })
+                .id(guide)
+            }
+        }
+        .onChange(of: store.guideCompleted, initial: true) { _, completed in
+            if completed == false {
+                focused = false
+                companionExpanded = false
+                guide = .profile
+            }
+        }
         .sheet(item: $sheet, onDismiss: {
+            if replayAfterSettings {
+                replayAfterSettings = false
+                companionExpanded = false
+                guide = .profile
+                return
+            }
             if openManagementAfterSettings {
                 openManagementAfterSettings = false
                 enterManagement()
                 return
             }
-            if favorableSeen == store.session?.username, let name = favorableSeen,
+            if store.canReadBirth, favorableSeen == store.session?.username, let name = favorableSeen,
                UserDefaults.standard.object(forKey: "guigui.islandEnabled." + name) == nil { askIsland = true }
             favorableSeen = nil
         }) { which in
@@ -480,10 +510,13 @@ private struct GuiguiHome: View {
                     guard store.session?.role == "admin" else { return }
                     openManagementAfterSettings = true
                     sheet = nil
+                }, replayGuide: {
+                    replayAfterSettings = true
+                    sheet = nil
                 })
             case .createProfile:
                 NavigationStack {
-                    GuiguiProfileEditor(initial: nil)
+                    GuiguiProfileEditor(initial: store.profile)
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { sheet = nil } } }
                 }
             case .birth, .dayMaster:
@@ -524,14 +557,22 @@ private struct GuiguiHome: View {
             if busy { companionExpanded = false }
             if !busy, store.failedDraft == nil, store.messages.last?.role == "assistant" { character.perform(.recording) }
         }
-        .onChange(of: store.profile) { _, _ in syncIsland() }
+        .onChange(of: store.profile) { _, _ in
+            if !store.canReadBirth {
+                if sheet == .birth || sheet == .dayMaster { sheet = nil }
+                showingShape = false
+                shapeRestoration = nil
+                askIsland = false
+            }
+            syncIsland()
+        }
         .onChange(of: store.session?.token) { _, _ in syncIsland() }
         .onChange(of: store.chart?.validUntil) { _, _ in syncIsland() }
         .onChange(of: favorable) { _, _ in syncIsland() }
         .onChange(of: store.islandEnabled) { _, _ in syncIsland() }
         .onChange(of: scene) { _, phase in
             if phase == .active { syncIsland() }
-            else if phase == .background, store.islandEnabled { island.showCompanionPose() }
+            else if phase == .background, store.canReadBirth, store.islandEnabled { island.showCompanionPose() }
         }
         .onAppear { syncIsland() }
         .onChange(of: store.usageConsent) { _, permitted in
@@ -576,6 +617,7 @@ private struct GuiguiHome: View {
     }
 
     private func openShape(restoring saved: GuiguiShapeContext? = nil) {
+        guard store.canReadBirth else { return }
         GuiguiUsage.shared.record("shape.open")
         focused = false
         editingBirth = false
@@ -584,7 +626,11 @@ private struct GuiguiHome: View {
     }
 
     private func syncIsland() {
-        guard let session = store.session else { island.stop(); return }
+        guard let session = store.session, store.canReadBirth else {
+            boundToken = nil; boundProfile = nil; boundCutover = nil
+            island.stop()
+            return
+        }
         if boundToken != session.token || boundProfile != store.profile || boundCutover != store.chart?.validUntil {
             IslandSync.bind(controller: island, session: session, profile: store.profile)
             boundToken = session.token; boundProfile = store.profile; boundCutover = store.chart?.validUntil
@@ -602,11 +648,11 @@ private struct GuiguiHome: View {
             if store.profileLoaded {
                 Button {
                     editingBirth = false
-                    sheet = store.profile == nil ? .createProfile : .dayMaster
+                    sheet = store.canReadBirth ? .dayMaster : .createProfile
                 } label: {
                     HStack {
                         Image(systemName: "square.grid.2x2")
-                        Text(store.profile == nil ? "排我的八字" : "从日主读我的盘").fontWeight(.semibold)
+                        Text(store.canReadBirth ? "从日主读我的盘" : (store.profile == nil ? "填写生辰资料" : "补全生辰资料")).fontWeight(.semibold)
                         Spacer()
                         Image(systemName: "chevron.right").font(.caption)
                     }
@@ -702,6 +748,7 @@ private struct GuiguiHome: View {
                 .accessibilityIdentifier(store.sending ? "chat.stop" : "chat.send")
             }
             .frame(minHeight: expanded ? homeHeight : 48, maxHeight: expanded ? homeHeight : (store.draft.count > 30 ? 80 : 50))
+            .guideTarget(.chat)
             .padding(.horizontal, 16).padding(.top, expanded ? 8 : 7).padding(.bottom, expanded ? 16 : 4)
         }
         .background(GuiguiStyle.surface.ignoresSafeArea(edges: .bottom))

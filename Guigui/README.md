@@ -15,9 +15,17 @@
 | 命的形状与五层流盘 | [交互入口](Shape/GuiguiShapeWindow.swift)、[轨迹计算](Shape/OrbitEngine.swift)、[本命粒子分配](Shape/Resources/natal-particles.js)、[算法说明](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/shape) |
 | 角色、灵动岛与锁屏 | [动作播放](Character/GuiguiCharacter.swift)、[实时活动控制](Character/GuiguiIslandController.swift)、[时段同步](Calendar/IslandSync.swift)、[共享数据](Shared/)、[小组件](Island/) |
 
+## 生辰与首次使用
+
+登录后，App 从 [个人档案](App/GuiguiStore.swift) 读取账号的 `guide_completed`。[指引](App/GuiguiGuide.swift) 会框出设置、命盘、命的形状、对话记录和输入框。点「关闭」仅结束本次指引。最后点「完成」才会提交 `PUT /guide`。完成后可在设置中回看，回看不改变档案版本或问答记录。
+
+- [公历和农历](App/GuiguiBirthPickers.swift) 切换时保持同一民用日期，农历的大小月与闰月沿用排盘的 lunar-js。新建资料需移动日期滚轮或明确确认日期。性别、出生时分和日期可留空，未确认的日期不参与计算。
+- [出生地](App/GuiguiBirthplace.swift) 按国家或地区、省市、区县联动。国内选择区县，海外可选择主要城市。离线结果是地区中心的近似经度。输入街道门牌会清除先前经度，在「确认经度」时才将所填地名发给系统地图，不读取设备位置。结果不唯一时保留未确认状态。保存时详细地址单独写入用户档案，不附在模型使用的地区名称中。详见[地区数据来源和许可](CalendarResources/Birthplace-LICENSE.txt)。
+- 资料完整后开放个人命盘、日主、星图、每日简报、喜用与灵动岛。保存不完整资料时清理之前的排盘与引用，继续允许问答。旧版已保存的日期、性别、时分、地名、时区和经度齐全的档案可继续使用。四柱仍按出生地民用时间及交节规则计算，真太阳时单独按经度校正。
+
 ## 从 App 追到服务器
 
-每日简报按设备所在地 23:00 换日。App 在前台时定时刷新，恢复运行时核对时区和有效期。取子初的月支、日支确定建除十二值日及基础分，再结合本命日柱与流日的生克、合冲害调整分数和短语。未填生辰时使用通用版。分值是首页展示规则，与 GX 取用排名独立。发消息时随档案版本传递当日的 `daily_fortune`，包含流日干支、时区、整数分和宜、不宜各两条四字短语。
+每日简报按设备所在地 23:00 换日。App 在前台时定时刷新，恢复运行时核对时区和有效期。取子初的月支、日支确定建除十二值日及基础分，再结合本命日柱与流日的生克、合冲害调整分数和短语。生辰资料不完整时隐藏简报，消息不携带旧简报。分值是首页展示规则，与 GX 取用排名独立。发消息时随档案版本传递当日的 `daily_fortune`，包含流日干支、时区、整数分和宜、不宜各两条四字短语。
 
 常规构建使用 `/guigui/api/v1` 的线上服务。登录和完整聊天需要账号与网络。排盘后，客户端按可用信息附带 `profile_revision`、`analysis_input`、`observation_context` 和 `shape_context`。喜用排名请求 `POST /analysis`，对话请求 `POST /conversations/{id}/messages`。
 
@@ -36,6 +44,7 @@ xcodebuild -project Guigui.xcodeproj -scheme Guigui -configuration Debug \
 
 - 在 Xcode 选择具体模拟器，通过测试导航器运行 [GuiguiTests](Tests/)。正常运行需保留默认签名以访问钥匙串。
 - [流式测试](UITests/stream_fixture.py) 与 [账号测试](UITests/account_service_fixture.py) 分别使用本地服务。隔离测试需给 App 和 UI 测试目标同时添加 Swift 编译条件 `GUIGUI_STREAM_TEST`，并在测试进程设置 `GUIGUI_STREAM_TEST_PORT`。仅设置端口不会切换常规构建的服务地址。
+- 在隔离账号服务上运行 `testGuideProfilePersistenceAndReplay` 可验证完整指引及资料回读。流式夹具中的 `testConfirmDetailedBirthLongitude` 需设置 `GUIGUI_GEOCODER_TEST=1`，测试将调用系统地图查询公开地址。
 - 账号测试使用临时数据库。将两个仓库放在同一父目录，夹具会加载 `Luis_alg/server`。自定义位置可设置 `GUIGUI_BACKEND` 指向含 `server.py` 的目录。按以下命令显示的文件路径读取测试进程环境变量，运行 [GuiguiAccountUITests](UITests/GuiguiAccountUITests.swift)。文件包含临时登录信息，停止夹具后用 `rm "$runner_env"` 删除。
 
 ```sh

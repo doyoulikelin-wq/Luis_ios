@@ -1,5 +1,4 @@
 import SwiftUI
-import CoreLocation
 import UIKit
 
 private extension View {
@@ -51,6 +50,7 @@ struct GuiguiHistory: View {
 struct GuiguiSettings: View {
     @ObservedObject var island: GuiguiIslandController
     var enterManagement: (() -> Void)? = nil
+    var replayGuide: (() -> Void)? = nil
     @EnvironmentObject var character: GuiguiCharacterController
     @EnvironmentObject var store: GuiguiStore
     @Environment(\.dismiss) private var dismiss
@@ -74,14 +74,20 @@ struct GuiguiSettings: View {
                     Section {
                         NavigationLink("生辰资料") { GuiguiProfileEditor(initial: store.profile) }
                             .disabled(!store.profileLoaded).accessibilityIdentifier("settings.profile")
+                        if store.profileLoaded && !store.canReadBirth {
+                            Text(store.needsBirthInfo).font(.footnote).foregroundStyle(.secondary)
+                        }
                         NavigationLink("此刻喜用") { GuiguiFavorable() }
-                            .accessibilityIdentifier("settings.favorable")
+                            .disabled(!store.canReadBirth).accessibilityIdentifier("settings.favorable")
+                        if let replayGuide {
+                            Button("回看使用指引", action: replayGuide).accessibilityIdentifier("settings.guide")
+                        }
                         NavigationLink("全部记忆") { GuiguiArchive { dismiss() } }.accessibilityIdentifier("settings.memory")
                         Toggle("点按触感", isOn: Binding(get: { store.hapticsEnabled }, set: { store.chooseHaptics($0) }))
                             .tint(GuiguiStyle.switchOn).accessibilityIdentifier("settings.haptics")
-                        Toggle("灵动岛与锁屏显示喜用", isOn: Binding(get: { store.islandEnabled }, set: { store.chooseIsland($0) }))
-                            .tint(GuiguiStyle.switchOn).accessibilityIdentifier("settings.island")
-                        if store.islandEnabled, let status = island.status {
+                        Toggle("灵动岛与锁屏显示喜用", isOn: Binding(get: { store.canReadBirth && store.islandEnabled }, set: { store.chooseIsland($0) }))
+                            .disabled(!store.canReadBirth).tint(GuiguiStyle.switchOn).accessibilityIdentifier("settings.island")
+                        if store.canReadBirth, store.islandEnabled, let status = island.status {
                             Text(status).font(.footnote).foregroundStyle(.secondary)
                         }
                     }
@@ -200,10 +206,8 @@ struct GuiguiFavorable: View {
             }
             Section("此刻喜用") {
                 if !store.profileLoaded || store.analysisBusy { ProgressView() }
-                else if store.profile == nil {
-                    NavigationLink("填写生辰资料") { GuiguiProfileEditor(initial: nil) }
-                } else if store.profile?.hour_known == false {
-                    Text("出生时辰未知，现有资料无法确定完整四柱的喜用。")
+                else if !store.canReadBirth {
+                    Text(store.needsBirthInfo)
                 } else if let issue = store.analysisError {
                     Text(issue)
                     Button("重试") { Task { await store.refreshAnalysis() } }
@@ -339,263 +343,81 @@ private struct GuiguiPassword: View {
 struct GuiguiProfileEditor: View {
     @EnvironmentObject var store: GuiguiStore
     @Environment(\.dismiss) private var dismiss
-    private enum Field: Hashable { case date, city, zone, longitude, general }
     @State private var form: GuiguiProfile
-    @State private var selectZone = false
-    @State private var selectCity = false
-    @State private var issue: String?
-    @State private var issueField: Field?
-    @FocusState private var inputFocus: Field?
-    @AccessibilityFocusState private var errorFocus: Field?
     @State private var busy = false
-    @State private var longitudeText: String
-    @State private var findingLongitude = false
-    @State private var longitudeIssue: String?
-    @State private var dateConfirmed: Bool
-    private let newProfile: Bool
+    @State private var issue: String?
+    @State private var confirmPartial = false
+    @State private var locating = false
 
     init(initial: GuiguiProfile?) {
-        newProfile = initial == nil
-        _dateConfirmed = State(initialValue: initial != nil)
-        _form = State(initialValue: initial ?? GuiguiProfile())
-        _longitudeText = State(initialValue: initial?.birth_longitude.map { String($0) } ?? "")
+        _form = State(initialValue: initial ?? GuiguiProfile(birth_timezone: nil, date_known: false))
     }
 
-    private func clearIssue(_ field: Field) {
-        if issueField == field { issue = nil; issueField = nil }
-    }
-
-    private func confirmDate() {
-        dateConfirmed = true
-        clearIssue(.date)
-    }
-
-    private func datePart(_ key: WritableKeyPath<GuiguiProfile, Int>) -> Binding<Int> {
-        Binding(get: { form[keyPath: key] }, set: { form[keyPath: key] = $0; confirmDate() })
-    }
-
-    @ViewBuilder private func feedback(_ field: Field) -> some View {
-        if issueField == field, let issue {
-            Label(issue, systemImage: "exclamationmark.circle")
-                .foregroundStyle(.red).font(.footnote)
-                .accessibilityElement(children: .combine)
-                .accessibilityFocused($errorFocus, equals: field)
-                .accessibilityIdentifier("profile.error." + String(describing: field))
-                .id(field)
-        }
-    }
-
-    private func report(_ field: Field, _ text: String, _ proxy: ScrollViewProxy) {
-        issueField = field
-        issue = text
-        inputFocus = field == .city || field == .longitude ? field : nil
-        Task { @MainActor in
-            await Task.yield()
-            guard issueField == field, issue == text else { return }
-            proxy.scrollTo(field, anchor: .center)
-            errorFocus = field
-            UIAccessibility.post(notification: .announcement, argument: text)
-        }
-    }
-
-    private func save(_ proxy: ScrollViewProxy) {
+    private func save() {
         guard !busy else { return }
-        guard dateConfirmed else { report(.date, "请选择出生日期，或确认使用当前日期。", proxy); return }
-        guard !form.birthplace.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            report(.city, "请填写出生城市。", proxy); return
-        }
-        guard let zone = form.birth_timezone, TimeZone(identifier: zone) != nil else {
-            report(.zone, "请选择出生地对应的时区。", proxy); return
-        }
-        let entry = longitudeText.trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "−", with: "-").replacingOccurrences(of: "，", with: ".")
-            .replacingOccurrences(of: ",", with: ".")
-        var draft = form
-        if !entry.isEmpty {
-            guard let value = Double(entry), value.isFinite, (-180...180).contains(value) else {
-                report(.longitude, "经度须在 −180° 到 180° 之间，西经填负数。", proxy); return
-            }
-            draft.birth_longitude = value
-        } else { draft.birth_longitude = nil }
-        if draft.hour_known { draft.hour = draft.hour ?? 12; draft.minute = draft.minute ?? 0 }
-        issue = nil; issueField = nil; inputFocus = nil; busy = true
+        busy = true
         Task { @MainActor in
             defer { busy = false }
-            do { try await store.saveProfile(draft); GuiguiUsage.shared.record("birth.edit"); dismiss() }
-            catch is CancellationError { }
-            catch let error as BirthCalendarError { report(.date, error.localizedDescription, proxy) }
-            catch { report(.general, error.localizedDescription, proxy) }
-        }
-    }
-
-    @MainActor private func findLongitude() async {
-        let place = form.birthplace.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !place.isEmpty, !findingLongitude else { return }
-        longitudeIssue = nil
-        findingLongitude = true
-        defer { findingLongitude = false }
-        do {
-            let matches = try await CLGeocoder().geocodeAddressString(place)
-            guard form.birthplace.trimmingCharacters(in: .whitespacesAndNewlines) == place else { return }
-            let candidates = matches.filter { result in
-                result.location != nil && (form.birth_timezone == nil || result.timeZone == nil ||
-                    result.timeZone?.identifier == form.birth_timezone)
-            }
-            guard candidates.count == 1, let match = candidates.first, let point = match.location else {
-                longitudeIssue = "请补充省市区，或直接填写出生地经度。"
-                return
-            }
-            longitudeText = String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), point.coordinate.longitude)
-            if form.birth_timezone == nil { form.birth_timezone = match.timeZone?.identifier }
-        } catch {
-            if form.birthplace.trimmingCharacters(in: .whitespacesAndNewlines) == place {
-                longitudeIssue = "暂未查到地点，可以直接填写经度。"
-            }
+            do {
+                try await store.saveProfile(form)
+                GuiguiUsage.shared.record("birth.edit")
+                dismiss()
+            } catch is CancellationError { }
+            catch { issue = error.localizedDescription }
         }
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            profileForm
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button { save(proxy) } label: {
-                            if busy { ProgressView() } else { Text("保存") }
-                        }.disabled(busy).accessibilityIdentifier("profile.save")
-                    }
-                }
-        }
-        .navigationTitle("生辰资料").navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var profileForm: some View {
         Form {
-            if issueField == .general { Section { feedback(.general) } }
-            Section("出生日期") {
-                Picker("历法", selection: $form.calendar) {
-                    Text("公历").tag("solar"); Text("农历").tag("lunar")
-                }.pickerStyle(.segmented).accessibilityIdentifier("profile.calendar")
-                HStack(spacing: 4) {
-                    Picker("年", selection: datePart(\.year)) {
-                        ForEach((1901...Calendar.current.component(.year, from: Date())).reversed(), id: \.self) { Text("\(String($0)) 年").tag($0) }
-                    }
-                    Picker("月", selection: datePart(\.month)) {
-                        ForEach(1...12, id: \.self) { Text("\($0) 月").tag($0) }
-                    }
-                    Picker("日", selection: datePart(\.day)) {
-                        ForEach(1...(form.calendar == "lunar" ? 30 : 31), id: \.self) { Text("\($0) 日").tag($0) }
-                    }
-                }.pickerStyle(.menu).labelsHidden()
-                if form.calendar == "lunar" { Toggle("闰月", isOn: $form.leap_month).tint(GuiguiStyle.switchOn) }
-                if newProfile && !dateConfirmed {
-                    let kind = form.calendar == "solar" ? "公历" : (form.leap_month ? "农历闰月" : "农历")
-                    Button("确认使用\(kind) \(String(form.year)) 年 \(form.month) 月 \(form.day) 日", action: confirmDate)
-                        .accessibilityIdentifier("profile.confirmDate")
-                }
-                feedback(.date)
-            }
+            Section("出生日期") { GuiguiBirthDatePicker(form: $form) }
             Section("出生时间") {
-                Toggle("知道出生时辰", isOn: $form.hour_known).tint(GuiguiStyle.switchOn).accessibilityIdentifier("profile.hourKnown")
+                Toggle("知道出生时辰", isOn: $form.hour_known)
+                    .tint(GuiguiStyle.switchOn).accessibilityIdentifier("profile.hourKnown")
+                    .onChange(of: form.hour_known) { _, known in
+                        if known { form.hour = form.hour ?? 12; form.minute = form.minute ?? 0 }
+                    }
                 if form.hour_known {
                     HStack {
                         Picker("时", selection: Binding(get: { form.hour ?? 12 }, set: { form.hour = $0 })) {
                             ForEach(0..<24, id: \.self) { Text(String(format: "%02d 时", $0)).tag($0) }
-                        }
+                        }.accessibilityIdentifier("profile.hour")
                         Picker("分", selection: Binding(get: { form.minute ?? 0 }, set: { form.minute = $0 })) {
                             ForEach(0..<60, id: \.self) { Text(String(format: "%02d 分", $0)).tag($0) }
-                        }
-                    }.pickerStyle(.menu).labelsHidden()
-                } else {
-                    Text("分析会注明时柱未知。").font(.footnote).foregroundStyle(.secondary)
+                        }.accessibilityIdentifier("profile.minute")
+                    }.pickerStyle(.wheel).labelsHidden().frame(height: 106).clipped()
                 }
             }
-            Section("出生地") {
-                TextField("出生城市", text: $form.birthplace).accessibilityIdentifier("profile.city")
-                    .focused($inputFocus, equals: .city)
-                    .onChange(of: form.birthplace) { _, city in
-                        if !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { clearIssue(.city) }
-                        longitudeText = ""; longitudeIssue = nil
-                        if let known = GuiguiBirthplace.city(city) { form.birth_timezone = known.zone }
-                        else if GuiguiBirthplace.offlineLongitude(city, zone: "Asia/Shanghai") != nil { form.birth_timezone = "Asia/Shanghai" }
-                        else if !city.isEmpty { form.birth_timezone = nil }
-                    }
-                feedback(.city)
-                Button("选择常用城市") { selectCity = true }.accessibilityIdentifier("profile.cities")
-                    .sheet(isPresented: $selectCity) {
-                        NavigationStack {
-                            List(GuiguiBirthplace.cities, id: \.name) { city, zone, _ in
-                                Button(city) { form.birthplace = city; form.birth_timezone = zone; selectCity = false }
-                            }
-                            .guiguiListBackground()
-                            .navigationTitle("出生城市").navigationBarTitleDisplayMode(.inline)
-                            .toolbar {
-                                ToolbarItem(placement: .cancellationAction) { Button("取消") { selectCity = false } }
-                            }
-                        }
-                    }
-                Button { selectZone = true } label: {
-                    LabeledContent("出生时区", value: form.birth_timezone ?? "请选择")
-                }.sheet(isPresented: $selectZone) {
-                    GuiguiZonePicker { selected in form.birth_timezone = selected; clearIssue(.zone); selectZone = false }
+            Section("性别") { GuiguiBirthGenderPicker(form: $form) }
+            GuiguiBirthplaceEditor(form: $form, queryInFlight: $locating)
+            if !form.isComplete {
+                Section {
+                    Text("还缺" + form.missingBirthFields.joined(separator: "、") + "。可以先保存并聊天，补全后再查看个人命盘、命的形状和喜用。")
+                        .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("profile.missing")
                 }
-                feedback(.zone)
-                let automatic = GuiguiBirthplace.referenceLongitude(form.birthplace, zone: form.birth_timezone ?? "")
-                HStack {
-                    Text("出生地经度")
-                    TextField(automatic.map { String(format: "%.2f°（城市中心）", $0) } ?? "可选，东正西负", text: $longitudeText)
-                        .multilineTextAlignment(.trailing).keyboardType(.numbersAndPunctuation)
-                        .accessibilityIdentifier("profile.longitude")
-                        .focused($inputFocus, equals: .longitude)
-                        .onChange(of: longitudeText) { _, _ in clearIssue(.longitude) }
-                }
-                feedback(.longitude)
-                if automatic == nil {
-                    Button(findingLongitude ? "正在查找…" : "按地名查经度") { Task { await findLongitude() } }
-                        .disabled(findingLongitude || form.birthplace.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-                if let longitudeIssue { Text(longitudeIssue).font(.footnote).foregroundStyle(GuiguiStyle.secondary) }
-            }
-            Section("排运性别") {
-                Picker("排运性别", selection: $form.gender) {
-                    Text("未填").tag(""); Text("男").tag("male"); Text("女").tag("female")
-                }.pickerStyle(.segmented).accessibilityIdentifier("profile.gender")
             }
         }
         .guiguiListBackground()
-        .onChange(of: form.calendar) { _, kind in
-            if newProfile { dateConfirmed = false }
-            clearIssue(.date)
-            if kind == "solar" { form.leap_month = false }
-            else { form.day = min(30, form.day) }
-        }
-    }
-}
-
-private struct GuiguiZonePicker: View {
-    let select: (String) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var search = ""
-    private var zones: [String] {
-        TimeZone.knownTimeZoneIdentifiers.filter {
-            search.isEmpty || $0.localizedCaseInsensitiveContains(search)
-                || (TimeZone(identifier: $0)?.localizedName(for: .generic, locale: .current)?.localizedCaseInsensitiveContains(search) ?? false)
-        }
-    }
-    var body: some View {
-        NavigationStack {
-            List(zones, id: \.self) { zone in
-                Button { select(zone) } label: {
-                    VStack(alignment: .leading) {
-                        Text(TimeZone(identifier: zone)?.localizedName(for: .generic, locale: .current) ?? zone)
-                        Text(zone).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
+        .disabled(busy)
+        .interactiveDismissDisabled(busy)
+        .navigationTitle("生辰资料").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button {
+                    if form.isComplete { save() } else { confirmPartial = true }
+                } label: {
+                    if busy { ProgressView() } else { Text("保存") }
+                }.disabled(busy || locating).accessibilityIdentifier("profile.save")
             }
-            .searchable(text: $search, prompt: "搜索城市或时区")
-            .guiguiListBackground()
-            .navigationTitle("出生时区").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
         }
+        .alert("先保存已有资料？", isPresented: $confirmPartial) {
+            Button("继续填写", role: .cancel) {}
+            Button("先保存") { save() }.accessibilityIdentifier("profile.savePartial")
+        } message: {
+            Text("还缺" + form.missingBirthFields.joined(separator: "、") + "。可以继续聊天，命盘、命的形状、每日运势、喜用和灵动岛将暂停使用。")
+        }
+        .alert("未能保存生辰资料", isPresented: Binding(get: { issue != nil }, set: { if !$0 { issue = nil } })) {
+            Button("好", role: .cancel) {}
+        } message: { Text(issue ?? "") }
     }
 }
 
