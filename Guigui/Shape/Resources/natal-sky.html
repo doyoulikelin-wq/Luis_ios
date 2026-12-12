@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="natal-sky-type.css">
 <link rel="stylesheet" href="natal-sky.css">
 <script defer src="influence.js"></script>
+<script defer src="ink-landscape.js"></script>
 <script defer src="volume.js"></script>
 <script defer src="constellation.js"></script>
 <script defer src="renderer.js"></script>
@@ -20,6 +21,10 @@
 <section class="scene" aria-label="三维轨迹图">
 <canvas id="shape.natal.cloud" role="img" aria-label="生辰核粒子星图"></canvas>
 <div id="starMap" role="group" aria-label="选择五行或中央生辰核"></div>
+<div id="legend" hidden>
+  <span><i aria-hidden="true"></i><b></b></span>
+  <span><i aria-hidden="true"></i><b></b></span>
+</div>
 </section>
 <div id="tools" role="group" aria-label="星图操作">
 <button id="shape.natal.overview" type="button" aria-label="返回总览" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg><span>总览</span></button>
@@ -28,6 +33,5 @@
 <button id="shape.natal.zoomOut" type="button" aria-label="缩小轨迹" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
 <button id="shape.natal.zoomIn" type="button" aria-label="放大轨迹" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7v14"/></svg></button>
 <button id="shape.natal.reset" type="button" aria-label="复位视角" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 1 1-.1 4M5 4v6h6"/></svg></button>
-<button id="motion" type="button" aria-label="暂停动画" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M9 5v14m6-14v14"/><path class="play" d="m8 5 10 7-10 7z"/></svg><span>暂停</span></button>
 </div>
 </main></body></html>

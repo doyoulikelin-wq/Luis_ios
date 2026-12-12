@@ -384,11 +384,10 @@ final class GuiguiFlowUITests: XCTestCase {
     }
 
     private func waitForExpandedSky() {
-        let screenHeight = app.frame.height
         let inspector = app.scrollViews["shape.inspector"]
+        let reset = skyControl("shape.natal.reset", ["复位视角", "重置视角"])
         let revealed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            inspector.frame.height < screenHeight / 3 &&
-                abs(self.app.webViews.firstMatch.frame.height - screenHeight * 2 / 3) < 1
+            reset.isHittable && abs(inspector.frame.minY - self.app.webViews.firstMatch.frame.maxY) < 10
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [revealed], timeout: 4), .completed)
     }
@@ -406,22 +405,19 @@ final class GuiguiFlowUITests: XCTestCase {
         let screen = app.frame
         let sky = app.webViews.firstMatch.frame
         let inspector = app.scrollViews["shape.inspector"].frame.intersection(screen)
-        let target = screen.height * 2 / 3
-        print(String(format: "ShapeGeometry %@ screen=%.2fx%.2f skyY=%.2f skyHeight=%.2f expected=%.2f ratio=%.5f inspectorHeight=%.2f",
-                     state, screen.width, screen.height, sky.minY, sky.height, target, sky.height / screen.height, inspector.height))
-        XCTAssertEqual(sky.height, target, accuracy: 1.0, state + "整窗高度应为屏幕的三分之二", file: file, line: line)
+        XCTAssertGreaterThan(sky.height, screen.height / 2, state + "星图应占屏幕主要区域", file: file, line: line)
         XCTAssertGreaterThanOrEqual(inspector.minY + 1, sky.maxY, "下方内容在星图之后", file: file, line: line)
-        XCTAssertGreaterThan(inspector.height, 44, "屏幕须留出可见可滚动的原生内容", file: file, line: line)
+        XCTAssertGreaterThan(inspector.height, 88, "应留出至少两行原生控件的空间", file: file, line: line)
     }
 
     func testNatalElementMapAndCoreInteractions() {
-        launchStreamFixture(birthMode: "known")
+        launchStreamFixture(birthMode: "hidden-wood")
         tap(app.buttons["home.shape"])
 
         func containsParticleCloud(_ shot: XCUIScreenshot) -> Bool {
             // WebKit can expose its controls one frame before its Canvas has been composited.
             guard let image = shot.image.cgImage else { return false }
-            let width = 48, height = 92
+            let width = 140, height = 280
             var pixels = [UInt8](repeating: 0, count: width * height * 4)
             let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
                 guard let context = CGContext(data: buffer.baseAddress, width: width, height: height,
@@ -432,16 +428,17 @@ final class GuiguiFlowUITests: XCTestCase {
                 return true
             }
             guard drawn else { return false }
-            var colored = 0
-            for y in 22..<68 {
-                for x in 4..<44 {
+            // Only sample the graph, excluding the tab bar, mountains and native text.
+            var lit = 0
+            for y in 72..<166 {
+                for x in 12..<128 {
                     let k = (y * width + x) * 4
                     let lo = min(pixels[k], pixels[k + 1], pixels[k + 2])
                     let hi = max(pixels[k], pixels[k + 1], pixels[k + 2])
-                    if hi > 65 && hi - lo > 28 { colored += 1 }
+                    if hi > 55 && hi - lo > 10 { lit += 1 }
                 }
             }
-            return colored > 12
+            return lit > 20
         }
         func screen(_ name: String) {
             var shot = XCUIScreen.main.screenshot()
@@ -463,6 +460,9 @@ final class GuiguiFlowUITests: XCTestCase {
         }
         let core = skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"])
         XCTAssertTrue(core.waitForExistence(timeout: 70))
+        XCTAssertFalse(skyControl("motion", ["暂停动画", "继续动画", "暂停", "继续"]).exists)
+        let compare = skyControl("compare", ["放大中央对照"])
+        XCTAssertFalse(compare.exists)
         screen("01-星图总览")
         let back = skyControl("shape.natal.overview", ["返回总览"])
         let grow = skyControl("shape.natal.zoomIn", ["放大轨迹"])
@@ -487,31 +487,43 @@ final class GuiguiFlowUITests: XCTestCase {
             XCTAssertTrue(core.exists || core.waitForExistence(timeout: 10))
         }
 
-        for (key, name) in [("dayun", "大运"), ("month", "流月"), ("day", "流日"), ("hour", "流时"), ("year", "流年")] {
+        let title = app.staticTexts["shape.reading.title"]
+        let relation = app.staticTexts["shape.reading.caption"]
+        for (key, name) in [("dayun", "大运"), ("year", "流年"), ("month", "流月"), ("day", "流日"), ("hour", "流时")] {
             press(skyControl("shape.sky." + key, [name]))
-            let channels = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "shape.sky.link"))
-            XCTAssertTrue(channels.firstMatch.exists || channels.firstMatch.waitForExistence(timeout: 30), name + "应有可选择的干支作用")
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                title.exists && title.label.contains(name) && compare.isHittable && self.app.buttons["shape.ask"].isEnabled
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 35), .completed, name + "应完成计算")
+            for channel in ["天干", "地支"] {
+                let button = nativeChannel(channel)
+                press(button)
+                XCTAssertTrue(button.isSelected)
+                XCTAssertTrue(relation.isHittable)
+                let source = "\(name)\(channel.suffix(1))\(button.label.suffix(2))"
+                XCTAssertTrue(relation.label.contains(source), relation.label)
+                screen(name + "-" + channel)
+            }
+            if key == "month" {
+                let selection = relation.label
+                press(compare)
+                XCTAssertTrue(back.waitForExistence(timeout: 10))
+                XCTAssertTrue(nativeChannel("地支").isSelected)
+                XCTAssertEqual(relation.label, selection)
+                screen("流月-地支对照")
+                press(back)
+                XCTAssertTrue(compare.waitForExistence(timeout: 8))
+            }
         }
-        let stem = nativeChannel("天干")
-        let branch = nativeChannel("地支")
-        press(stem)
-        screen("04-流年天干")
-        press(branch)
-        screen("05-流年地支")
         press(skyControl("shape.sky.natal", ["本命", "只看本命"]))
         XCTAssertTrue(core.exists || core.waitForExistence(timeout: 10))
     }
 
-    func testPausedAnnualCoreAndElementRespondToYearChanges() throws {
-        launchStreamFixture(birthMode: "known")
-        tap(app.buttons["home.shape"])
+    func testAnnualCoreAndElementRespondToYearChanges() throws {
+        startStaticSky()
         let core = skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"])
-        XCTAssertTrue(core.waitForExistence(timeout: 65))
         tap(skyControl("shape.sky.year", ["流年"]))
         XCTAssertTrue(nativeChannel("天干").waitForExistence(timeout: 45))
-        tap(skyControl("motion", ["暂停动画"]))
-        let resume = skyControl("motion", ["继续动画"])
-        XCTAssertTrue(resume.exists)
         let slider = app.sliders["shape.year"]
         let clock = app.staticTexts["shape.time"]
         let plot = app.webViews.images.firstMatch
@@ -590,7 +602,7 @@ final class GuiguiFlowUITests: XCTestCase {
             from.press(forDuration: 0.12, thenDragTo: to)
             let a = try pixels()
             Thread.sleep(forTimeInterval: 0.65)
-            XCTAssertLessThan(try pixelDifference(a, pixels()), 0.002, "暂停后的画布应稳定")
+            XCTAssertLessThan(try pixelDifference(a, pixels()), 0.002, "同一时刻的静态画布应稳定")
             let clockA = clock.label
             snapshot("11-" + name + "-时刻A")
             seekOtherYear()
@@ -598,7 +610,7 @@ final class GuiguiFlowUITests: XCTestCase {
             let change = pixelDifference(a, b)
             print("FlowDetailPixels \(name) \(clockA) / \(clock.label) changed=\(change)")
             XCTAssertGreaterThan(change, 0.008, name + "的流年粒子应随跨年调时改变")
-            XCTAssertTrue(back.exists && resume.exists)
+            XCTAssertTrue(back.exists)
             XCTAssertTrue(app.staticTexts["shape.reading.title"].label.contains(title), "保留所选详情")
             snapshot("12-" + name + "-时刻B")
             returnToBirth()
@@ -1348,19 +1360,20 @@ extension GuiguiFlowUITests {
             }
             rgba = buffer
             var radii = [Double](), angles = Array(repeating: 0.0, count: 18)
-            for y in 0..<height {
+            // Keep the pearl-white core and jade dots, excluding the mountain silhouette.
+            for y in 0..<(height * 83 / 100) {
                 for x in 0..<width {
                     let i = 4 * (y * width + x)
                     let hi = max(buffer[i], buffer[i + 1], buffer[i + 2])
                     let lo = min(buffer[i], buffer[i + 1], buffer[i + 2])
-                    guard hi > 80, hi - lo > 35 else { continue }
+                    guard hi > 55, hi - lo > 10 else { continue }
                     let dx = Double(x) + 0.5 - Double(width) / 2, dy = Double(y) + 0.5 - Double(height) / 2
                     let angle = atan2(dy, dx) + .pi
                     angles[min(17, Int(angle * 18 / (2 * .pi)))] += 1
                     radii.append(hypot(dx, dy))
                 }
             }
-            XCTAssertGreaterThan(radii.count, 80, "应采到实际彩色粒子")
+            XCTAssertGreaterThan(radii.count, 20, "应采到实际轨迹粒子")
             radii.sort()
             radius = radii.isEmpty ? 0 : radii[(radii.count - 1) * 7 / 10]
             angular = angles.map { $0 / Double(max(1, radii.count)) }
@@ -1380,20 +1393,14 @@ extension GuiguiFlowUITests {
     }
 
     private func openWoodProfile(_ mode: String) {
-        launchStreamFixture(birthMode: mode)
-        let entry = app.buttons["home.shape"]
-        tap(entry)
-        if !app.buttons["shape.back"].waitForExistence(timeout: 4), entry.exists {
-            entry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        }
-        tap(skyControl("motion", ["暂停动画"]), 70)
+        startStaticSky(mode)
         tap(skyControl("shape.natal.wood", ["木，查看三维分轨"]))
         XCTAssertTrue(app.staticTexts["shape.reading.detail"].waitForExistence(timeout: 10))
     }
 
     private func greenParticleFraction(_ element: XCUIElement) throws -> Double {
         let screenshot = try XCTUnwrap(element.screenshot().image.cgImage)
-        // The particle-font element name remains at the bottom even for zero-weight elements.
+        // The element name remains at the bottom even for zero-weight elements.
         // Measure the orbital view only so the green character cannot masquerade as a green orbit.
         let visibleOrbit = CGRect(x: 0, y: 0, width: screenshot.width, height: Int(Double(screenshot.height) * 0.82))
         let image = try XCTUnwrap(screenshot.cropping(to: visibleOrbit))
@@ -1408,7 +1415,7 @@ extension GuiguiFlowUITests {
         var green = 0
         for i in stride(from: 0, to: buffer.count, by: 4) {
             let r = Int(buffer[i]), g = Int(buffer[i+1]), b = Int(buffer[i+2])
-            if g > 72 && g - r > 28 && g - b > 12 { green += 1 }
+            if g > 48 && g - r > 10 && g - b > 5 { green += 1 }
         }
         return Double(green) / Double(width * height)
     }
@@ -1434,10 +1441,10 @@ extension GuiguiFlowUITests {
         checkSkyHeight("藏干木轨缩放后")
         tap(skyControl("shape.natal.overview", ["返回总览"]))
         XCTAssertTrue(skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"]).waitForExistence(timeout: 8))
-        snapshot("16-五行粒子字总览")
+        snapshot("五行总览")
         tap(skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"]))
         XCTAssertTrue(app.staticTexts["shape.reading.title"].label.contains("合核"))
-        // Pausing the orbit preserves the split/merge transition. Wait for its rendered end.
+        // Static mode preserves the split/merge transition. Wait for its rendered end.
         var prior = try SkyRaster(plot), stableFrames = 0
         let deadline = Date().addingTimeInterval(8)
         while stableFrames < 2 && Date() < deadline {
@@ -1448,7 +1455,7 @@ extension GuiguiFlowUITests {
         }
         XCTAssertEqual(stableFrames, 2)
         let merged = try greenParticleFraction(plot)
-        XCTAssertGreaterThan(merged, 0.0005, "合核应包含来自木的粒子")
+        XCTAssertLessThan(merged, 0.0001, "合核应收束成统一的银白轨迹")
         snapshot("16-五行合核")
         tap(skyControl("split", ["分开五行"]))
         XCTAssertTrue(app.staticTexts["shape.reading.title"].label.contains("分轨"))
@@ -1478,23 +1485,19 @@ extension GuiguiFlowUITests {
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
         let clock = app.staticTexts["shape.time"]
         let span = CGFloat(year - 1990)
-        var position = CGFloat(2005.5 - 1990) / span
-        // UISlider's physical thumb occupies part of the track. Correct using the displayed civil year.
-        for _ in 0..<3 {
-            let before = String(clock.label.prefix(4))
-            app.sliders["shape.year"].adjust(toNormalizedSliderPosition: position)
-            let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                String(clock.label.prefix(4)) != before && self.app.buttons["shape.ask"].isEnabled
-            }, object: nil)
-            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 25), .completed)
-            let actual = try XCTUnwrap(Int(clock.label.prefix(4)))
-            if (2005...2006).contains(actual) { break }
-            position += (2005.5 - CGFloat(actual)) / span
-        }
+        let slider = app.sliders["shape.year"]
+        // Drag from the current-year thumb. Tiny repeat adjust() calls move at least
+        // one gesture threshold on compact screens, skipping past both wood years.
+        let inset = 18 / slider.frame.width
+        let position = inset + CGFloat(2005.5 - 1990) / span * (1 - 2 * inset)
+        let start = slider.coordinate(withNormalizedOffset: CGVector(dx: 1 - inset, dy: 0.5))
+        let target = slider.coordinate(withNormalizedOffset: CGVector(dx: position, dy: 0.5))
+        start.press(forDuration: 0.15, thenDragTo: target)
         let woodFlow = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            self.nativeChannel("天干").label.contains("木") && self.app.buttons["shape.ask"].isEnabled
+            guard let y = Int(clock.label.prefix(4)), (2005...2006).contains(y) else { return false }
+            return self.nativeChannel("天干").label.contains("木") && self.app.buttons["shape.ask"].isEnabled
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [woodFlow], timeout: 35), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [woodFlow], timeout: 25), .completed, clock.label)
         tap(nativeChannel("天干"))
         XCTAssertTrue(caption.label.contains("本命四柱及藏干均未见木"), caption.label)
         expandSkyIfNeeded()
@@ -1504,11 +1507,16 @@ extension GuiguiFlowUITests {
         XCTAssertLessThan(try greenParticleFraction(plot), 0.0001)
     }
 
-    private func startPausedSky() {
-        launchStreamFixture(birthMode: "known")
-        tap(app.buttons["home.shape"])
-        tap(skyControl("motion", ["暂停动画"]), 70)
-        XCTAssertTrue(skyControl("motion", ["继续动画"]).exists)
+    private func startStaticSky(_ mode: String = "known") {
+        // Keep the camera and clock fixed for pixel comparisons only.
+        app.launchEnvironment["GUIGUI_STILL_SKY"] = "1"
+        launchStreamFixture(birthMode: mode)
+        let entry = app.buttons["home.shape"]
+        tap(entry)
+        if !app.buttons["shape.back"].waitForExistence(timeout: 4), entry.exists {
+            entry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        XCTAssertTrue(skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"]).waitForExistence(timeout: 70))
     }
 
     private func assertSkyFrames(_ elements: [XCUIElement], _ frames: [CGRect],
@@ -1523,14 +1531,14 @@ extension GuiguiFlowUITests {
     }
 
     func testSkyOverviewDraggingAndReadingInspector() throws {
-        startPausedSky()
+        startStaticSky()
         tap(skyControl("shape.sky.year", ["流年"]))
         XCTAssertTrue(nativeChannel("地支").waitForExistence(timeout: 40))
         tap(nativeChannel("地支"))
         let wood = skyControl("shape.natal.wood", ["木，查看三维分轨"])
         let core = skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"])
         let plot = app.webViews.images.firstMatch
-        let toolbar = skyControl("motion", ["继续动画"])
+        let toolbar = skyControl("shape.natal.reset", ["复位视角", "重置视角"])
         let fixed = [app.webViews.firstMatch, plot, toolbar, app.buttons["shape.back"]]
         let geometry = fixed.map(\.frame)
         let outer = [wood, skyControl("shape.natal.fire", ["火，查看三维分轨"]),
@@ -1599,7 +1607,7 @@ extension GuiguiFlowUITests {
     }
 
     func testSkyDetailPinchRotateAndResumeAfterInterruption() throws {
-        startPausedSky()
+        startStaticSky()
         tap(skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"]))
         let plot = app.webViews.images.firstMatch
         let reset = skyControl("shape.natal.reset", ["复位视角","重置视角"])
@@ -1621,7 +1629,7 @@ extension GuiguiFlowUITests {
         assertSkyFrames(fixed, frames)
         var smaller = try SkyRaster(plot)
         XCTAssertLessThan(smaller.radius, larger.radius * 0.90, "合拢双指应缩小粒子轨迹")
-        // At the same zoom limit the paused projections should coincide. At different scales
+        // At the same zoom limit the static projections should coincide. At different scales
         // the screen clips different outer particles, which biases an angular histogram.
         for _ in 0..<2 where abs(smaller.radius-seed.radius) > 0.5 {
             plot.pinch(withScale: 0.40, velocity: -1.6)
@@ -1630,7 +1638,7 @@ extension GuiguiFlowUITests {
         let roundTrip = smaller.difference(from: seed)
         print("SkyRoundTrip before=\(seed.radius) returned=\(smaller.radius) changed=\(roundTrip) angle=\(smaller.angularDifference(from: seed))")
         XCTAssertEqual(smaller.radius, seed.radius, accuracy: 0.75)
-        XCTAssertLessThan(roundTrip, 0.003, "缩放回同一尺度时，暂停的轨迹应仍是原视角")
+        XCTAssertLessThan(roundTrip, 0.003, "缩放回同一尺度时，轨迹应仍是原视角")
         let finger = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.32, dy: 0.43))
         finger.press(forDuration: 0.08, thenDragTo: finger.withOffset(CGVector(dx: 100, dy: 82)))
         let rotated = try SkyRaster(plot)

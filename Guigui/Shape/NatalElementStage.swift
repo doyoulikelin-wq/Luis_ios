@@ -20,11 +20,11 @@ enum NatalElement: String, CaseIterable, Identifiable {
     var color: Color {
         let hex: Int
         switch self {
-        case .wood: hex = 0x0eec7d
-        case .fire: hex = 0xdb350f
-        case .earth: hex = 0xdba970
-        case .metal: hex = 0xdfe302
-        case .water: hex = 0x0579f5
+        case .wood: hex = 0x8dceb0
+        case .fire: hex = 0xf08e73
+        case .earth: hex = 0xd5ab84
+        case .metal: hex = 0xefcf82
+        case .water: hex = 0x8bbbdc
         }
         return Color(.sRGB, red: Double(hex >> 16) / 255,
                      green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
@@ -128,6 +128,13 @@ private enum SkyPeriod: String, CaseIterable {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.userContentController.add(context.coordinator, name: "sky")
+        #if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
+        // Pixel comparisons need a fixed clock, while camera gestures remain enabled.
+        if ProcessInfo.processInfo.environment["GUIGUI_STILL_SKY"] == "1" {
+            config.userContentController.addUserScript(WKUserScript(
+                source: "window.guiguiStillSky = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        #endif
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.isOpaque = false

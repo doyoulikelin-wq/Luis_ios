@@ -2,7 +2,7 @@
    transfer markers use corresponding path indices from the selected chart. */
 (() => {
   'use strict';
-  const defaults = {木:'#0eec7d', 火:'#db350f', 土:'#dba970', 金:'#dfe302', 水:'#0579f5'};
+  const defaults = {木:'#8dceb0', 火:'#f08e73', 土:'#d5ab84', 金:'#efcf82', 水:'#8bbbdc'};
   const ids = ['dayun','year','month','day','hour'];
   const elements = ['木','火','土','金','水'];
   const startYaw = -1.14, startPitch = .37;
@@ -40,6 +40,7 @@
     let pinch=null, multiTouch=false, suppressClick=false, dragging=false;
     let visible=true,dirty=true,gone=false,raf=0,tick=0,last=0,clock=0;
     const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+    const landscape=InkLandscape.create();
     const cellFont='11px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif';
     function elementCenters(cloud){
       const center={};
@@ -141,21 +142,10 @@
             s:shared, labelY:h*(.21+.58*t),stack:true});
         });
       } else {
-        const f={x:w*.5,y:h*.50,s:Math.min(w*.47,h*.48)*zoom};
+        const f={x:w*.5,y:h*.46,s:Math.min(w*.431,h*.376)*zoom};
         for(const ob of objects) frames.set(ob.id,f);
       }
       return {objects,frames};
-    }
-    function background(){
-      ctx.globalCompositeOperation='source-over';
-      ctx.globalAlpha=1;
-      ctx.fillStyle='#0a141f';ctx.fillRect(0,0,w,h);
-      const glow=ctx.createRadialGradient(w*.49,h*.50,10,w*.49,h*.50,Math.max(w,h)*.65);
-      glow.addColorStop(0,'#142638');glow.addColorStop(.55,'#0d1b29');glow.addColorStop(1,'#09131d');
-      ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
-      ctx.strokeStyle='#89a7bf1c';ctx.lineWidth=1;ctx.beginPath();
-      for(let x=24;x<w-15;x+=24){ctx.moveTo(x+.5,h-5);ctx.lineTo(x+.5,h-(x%96===0?11:8));}
-      ctx.stroke();
     }
     function frameBody(ob,f){
       if(!f.window) return;
@@ -198,12 +188,13 @@
         periods:cloud?24:6,spans:cloud?.spans,filter:cloud&&!options.flow&&!options.diagram?options.natalElement:null,
         project:projector(f,split,layout),worldRadius:bounds.radius,
         pixelScale:split?mix(f.s,layout['火'].r,split):f.s*bounds.radius/(f.viewBounds?.radius??bounds.radius), time:clock*.001,
-        colors:options.colors,style:options.particle,emphasis,compact:!!(f.window||f.stack||f.mini)
+        colors:options.colors,style:options.particle,emphasis,compact:!!(f.window||f.stack||f.mini),
+        isCenter:!!f.mini||(!options.diagram&&!split&&!options.natalElement)
       });
       ctx.restore();
     }
     function sourceMarker(x,y,color){
-      ctx.fillStyle='#0b1925';ctx.strokeStyle=color;ctx.lineWidth=1.7;
+      ctx.fillStyle='#100e11';ctx.strokeStyle=color;ctx.lineWidth=1.7;
       ctx.beginPath();ctx.moveTo(x,y-5);ctx.lineTo(x+5,y);ctx.lineTo(x,y+5);ctx.lineTo(x-5,y);ctx.closePath();
       ctx.fill();ctx.stroke();
     }
@@ -224,7 +215,7 @@
       const cx=(ax+bx)/2+(dist>1?-dy/dist*raise:raise), cy=(ay+by)/2+(dist>1?dx/dist*raise:-raise);
       ctx.save();
       if(mark){
-        ctx.strokeStyle='#091624';ctx.lineWidth=3.6;ctx.globalAlpha=.75;ctx.beginPath();ctx.moveTo(ax,ay);ctx.quadraticCurveTo(cx,cy,bx,by);ctx.stroke();
+        ctx.strokeStyle='#100e11';ctx.lineWidth=3.6;ctx.globalAlpha=.75;ctx.beginPath();ctx.moveTo(ax,ay);ctx.quadraticCurveTo(cx,cy,bx,by);ctx.stroke();
       }
       ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=mark?1.5:.8;ctx.globalAlpha=weight*(mark?.90:.64);
       ctx.setLineDash(mark?[]:[2,4]);ctx.beginPath();ctx.moveTo(ax,ay);ctx.quadraticCurveTo(cx,cy,bx,by);ctx.stroke();
@@ -241,7 +232,7 @@
       if(mark){
         ctx.globalAlpha=weight*.95;ctx.strokeStyle=color;ctx.lineWidth=1.25;
         sourceMarker(ax,ay,color);
-        ctx.fillStyle='#0c1925';ctx.strokeStyle=options.colors[detail?.targetElement]||color;
+        ctx.fillStyle='#100e11';ctx.strokeStyle=options.colors[detail?.targetElement]||color;
         ctx.beginPath();ctx.arc(bx,by,6.2,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle=color;ctx.fillRect(bx-1.3,by-1.3,2.6,2.6);
       }
       ctx.restore();
@@ -277,7 +268,7 @@
       }
     }
     function paintTemporalDetail(layer,fraction,chart,settings){
-      const big={x:w*.5,y:h*.5,s:Math.min(w*.47,h*.48)*zoom};
+      const big={x:w*.5,y:h*.485,s:Math.min(w*.405,h*.363)*zoom};
       const element=options.natalElement, spread=element||options.detailComparison?0:fraction;
       if(element)big.viewBounds=detailBounds(element,layer);
       const reveal=clamp((spread-.25)/.75,0,1);
@@ -290,10 +281,10 @@
       if(reveal>0)Constellation.edges(ctx,chart,config);
       if(element){
         // Preserve the complete driven orbit as context even if the selected natal element is absent.
-        paintCloud(layer,big,.43,0,null);
+        paintCloud(layer,big,.31,0,null);
         paintCloud(natal,big,.98,0,null);
       }else{
-        paintCloud(natal,big,mix(.35,.98,spread),spread,chart.nodes);
+        paintCloud(natal,big,mix(.31,.98,spread),spread,chart.nodes);
         paintCloud(layer,flowFrame,.98,0,null);
       }
       if(link&&hit&&Number.isFinite(link.layerFraction)&&Number.isFinite(link.natalFraction)){
@@ -307,11 +298,12 @@
         });
       }
       if(reveal>0)Constellation.labels(ctx,chart,config);
-      if(element)Constellation.glyph(ctx,element,w*.5,h*.9,Math.min(36,h*.082),options.colors[element],clock*.001);
+      if(element)Constellation.glyph(ctx,element,w*.5,h*.9,Math.min(36,h*.082),options.colors[element]);
     }
     function draw(){
       if(!model || !w || !h)return;
-      ctx.setTransform(ratio,0,0,ratio,0,0);background();
+      ctx.setTransform(ratio,0,0,ratio,0,0);
+      landscape.paint(ctx,w,h,clock*.001,rotation,options,model,mq.matches);
       coefficients=cameraCoefficients();
       const fraction=progress*progress*(3-2*progress);
       if(!chartLayout){
@@ -327,11 +319,11 @@
         const config={...settings,opacity:reveal,active:!!layer,hits:hit?[hit]:[]};
         Constellation.edges(ctx,chart,config);
         const natal={...model.core,id:'core'};
-        paintCloud(natal,{x:w*.5,y:h*.50,s:Math.min(w*.47,h*.48)*zoom},.98,fraction,layout);
+        paintCloud(natal,{x:w*.5,y:h*.46,s:Math.min(w*.431,h*.376)*zoom},.98,fraction,layout);
         const c=chart.center, centerFrame={x:c.x,y:c.y,s:c.r,mini:true};
         const hasFlow=layer?.active && layer.path.length>1;
         paintCloud(natal,centerFrame,(hasFlow?.29:.96)*reveal,0,null);
-        if(hasFlow)paintCloud(layer,centerFrame,.98*reveal,0,null);
+        if(hasFlow)paintCloud(layer,centerFrame,1.12*reveal,0,null);
         Constellation.labels(ctx,chart,config);
         return;
       }
@@ -364,7 +356,7 @@
       if(reveal>0)Constellation.labels(ctx,chart,{...settings,opacity:reveal});
       if(options.natalElement && !options.flow){
         const el=options.natalElement;
-        Constellation.glyph(ctx,el,w*.5,h*.9,Math.min(36,h*.082),options.colors[el],clock*.001);
+        Constellation.glyph(ctx,el,w*.5,h*.9,Math.min(36,h*.082),options.colors[el]);
       }
       if(!objects.length || objects.every(ob=>ob.active===false)){
         const message=objects.length?'此时尚未起运，大运轨迹将在起运后出现':'选择一个流盘层查看轨迹';

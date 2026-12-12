@@ -284,6 +284,7 @@ struct GuiguiBirthWindow: View {
 
 /// Embedded below the sky. The store discards results from previous profiles and sessions.
 struct ShapeNatalChartPanel: View {
+    let summary: Bool
     @EnvironmentObject private var store: GuiguiStore
     @State private var width: CGFloat = 0
     @State private var retry = 0
@@ -296,23 +297,26 @@ struct ShapeNatalChartPanel: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text("本命排盘").font(.headline)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("shape.natal.chart.title")
+        VStack(alignment: .leading, spacing: summary ? 4 : 9) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("本命排盘").font(ShapeInk.song(18).weight(.semibold)).tracking(1)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("shape.natal.chart.title")
+                if let solar = store.birthDetails?.overview.solar, !solar.isEmpty, store.canReadBirth {
+                    Spacer(minLength: 0)
+                    Text("公历  " + solar)
+                        .font(.footnote.monospacedDigit()).foregroundStyle(ShapeInk.secondary)
+                }
+            }
             if !store.profileLoaded {
                 if attemptedProfile, let issue = store.error { failure(issue) }
                 else { ProgressView("正在读取生辰资料").font(.footnote) }
             } else if store.canReadBirth, let profile = store.profile {
                 if let details = store.birthDetails {
-                    if !details.overview.solar.isEmpty {
-                        Text("公历  " + details.overview.solar)
-                            .font(.footnote).foregroundStyle(GuiguiStyle.secondary)
-                    }
                     if !profile.hour_known {
                         Text("出生时辰未填，时柱待定。").font(.footnote).foregroundStyle(GuiguiStyle.secondary)
                     }
-                    BirthPillarTable(pillars: details.pillars, availableWidth: width, compact: true)
+                    BirthPillarTable(pillars: details.pillars, availableWidth: width, compact: true, summary: summary)
                         .accessibilityIdentifier("shape.natal.chart.table")
                 } else if let issue = store.birthDetailsIssue {
                     failure(issue)
@@ -447,6 +451,7 @@ private struct BirthPillarTable: View {
     let pillars: [GuiguiBirthPillar?]
     let availableWidth: CGFloat
     var compact = false
+    var summary = false
     var onDayMaster: (() -> Void)? = nil
     @ScaledMetric(relativeTo: .footnote) private var labelWidth: CGFloat = 42
     @ScaledMetric(relativeTo: .footnote) private var minimumColumn: CGFloat = 55
@@ -454,7 +459,7 @@ private struct BirthPillarTable: View {
 
     var body: some View {
         let column = max(minimumColumn, (availableWidth - labelWidth) / 4)
-        let rows = compact ? Row.allCases.filter { row in pillars.contains { row.hasValue($0) } } : Row.allCases
+        let rows: [Row] = summary ? [.main, .stem, .branch] : (compact ? Row.allCases.filter { row in pillars.contains { row.hasValue($0) } } : Row.allCases)
         ScrollView(.horizontal) {
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
@@ -462,14 +467,14 @@ private struct BirthPillarTable: View {
                         .foregroundStyle(GuiguiStyle.secondary)
                         .frame(width: labelWidth, alignment: .leading)
                     ForEach(headings, id: \.self) { heading in
-                        Text(heading).font(.subheadline.weight(.medium)).frame(width: column)
+                        Text(heading).font(compact ? ShapeInk.song(15) : .subheadline.weight(.medium)).frame(width: column)
                     }
                 }
-                .padding(.vertical, 9)
+                .padding(.vertical, summary ? 4 : 9)
                 .accessibilityAddTraits(.isHeader)
                 ForEach(rows, id: \.self) { row in
-                    Rectangle().fill(BirthPalette.divider).frame(height: 0.6).accessibilityHidden(true)
-                    HStack(alignment: .top, spacing: 0) {
+                    Rectangle().fill(compact ? ShapeInk.line : BirthPalette.divider).frame(height: 0.6).accessibilityHidden(true)
+                    HStack(alignment: summary ? .center : .top, spacing: 0) {
                         Text(row.rawValue)
                             .font(.footnote)
                             .foregroundStyle(GuiguiStyle.secondary)
@@ -500,7 +505,7 @@ private struct BirthPillarTable: View {
                                 .accessibilityValue(Text(row.spoken(pillar)))
                         }
                     }
-                    .padding(.vertical, compact ? 5 : (row == .stem || row == .branch ? 10 : 11))
+                    .padding(.vertical, summary ? 3 : compact ? 5 : (row == .stem || row == .branch ? 10 : 11))
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(row == .spirits ? "birth.spirits" : "birth.row." + row.rawValue)
                 }
@@ -547,10 +552,10 @@ private struct BirthPillarTable: View {
                 let glyph = row == .stem ? p.stem : p.branch
                 let element = row == .stem ? p.stemElement : p.branchElement
                 VStack(spacing: 0) {
-                    Text(glyph).font(.title.weight(.medium))
-                    Text(element).font(.caption2)
+                    Text(glyph).font(compact ? ShapeInk.song(summary ? 22 : 25).weight(.medium) : .title.weight(.medium))
+                    if !summary { Text(element).font(.caption2) }
                 }
-                .foregroundStyle(BirthPalette.element(element))
+                .foregroundStyle(compact ? NatalElement(rawValue: element)?.color ?? ShapeInk.paper : BirthPalette.element(element))
             case .hidden, .stars:
                 VStack(spacing: 3) {
                     ForEach(Array(p.hiddenStems.enumerated()), id: \.offset) { _, item in

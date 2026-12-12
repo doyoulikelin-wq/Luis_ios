@@ -54,7 +54,7 @@ struct GuiguiShapeWindow: View {
                     onChat()
                 } label: {
                     Label("返回", systemImage: "chevron.backward")
-                        .font(.subheadline.weight(.medium))
+                        .font(ShapeInk.song(16))
                         .frame(minHeight: 44)
                 }
                 .accessibilityLabel("返回聊天")
@@ -66,7 +66,8 @@ struct GuiguiShapeWindow: View {
                     rememberVisit(asking: true)
                     (onAsk ?? onChat)()
                 }
-                .font(.subheadline.weight(.medium))
+                .font(ShapeInk.song(16))
+                .foregroundStyle(ShapeInk.accent)
                 .frame(minHeight: 44)
                 .disabled(!store.canReadBirth || reference == nil || store.sending || store.loadingMessages)
                 .accessibilityIdentifier("shape.ask")
@@ -75,7 +76,7 @@ struct GuiguiShapeWindow: View {
                 if orbit.frame != nil {
                     Button { setSkyCollapsed(!skyCollapsed) } label: {
                         HStack(spacing: 6) {
-                            Text("命的形状").font(.headline)
+                            Text("命的形状").font(ShapeInk.song(20).weight(.semibold)).tracking(1.5)
                             Image(systemName: skyCollapsed ? "chevron.down" : "chevron.up")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(ShapeInk.secondary)
@@ -86,7 +87,7 @@ struct GuiguiShapeWindow: View {
                     .accessibilityIdentifier("shape.sky.toggle")
                     .accessibilityLabel(skyCollapsed ? "展开动力核" : "收起动力核")
                 } else {
-                    Text("命的形状").font(.headline).accessibilityAddTraits(.isHeader)
+                    Text("命的形状").font(ShapeInk.song(20).weight(.semibold)).tracking(1.5).accessibilityAddTraits(.isHeader)
                 }
             }
             .padding(.horizontal, 16)
@@ -108,8 +109,8 @@ struct GuiguiShapeWindow: View {
             } else { loading("正在生成生辰核与流盘") }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.ignoresSafeArea())
-        .foregroundStyle(GuiguiStyle.ivory)
+        .background(ShapeInk.background.ignoresSafeArea())
+        .foregroundStyle(ShapeInk.paper)
         .buttonStyle(.plain)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $locating) {
@@ -188,33 +189,47 @@ struct GuiguiShapeWindow: View {
 
     private var workspace: some View {
         GeometryReader { space in
-            let windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-            let displayHeight = windowScene?.screen.bounds.height ?? space.size.height
-            let skyHeight = min(displayHeight * 2 / 3, max(0, space.size.height - 44))
+            // Reserve the same reading area in every layer so switching retains the camera.
+            let panelHeight: CGFloat = space.size.height < 650 ? 176 : space.size.height < 740 ? 190 : 204
+            let skyHeight = max(51, space.size.height - panelHeight)
             VStack(spacing: 0) {
                 NatalElementStage(orbit: orbit, isActive: scene == .active && !locating, collapsed: skyCollapsed,
                                   onLayer: selectPeriod, onNow: { orbit.seekNow() },
                                   onReading: { hasReading = true; if reading != $0 { reading = $0 } },
                                   linkSelection: linkSelection, restoring: restoration)
                     .frame(height: skyHeight)
-                    // Preserve the camera viewport. Clip at #layers (3 top + 2 + 44 + 2).
+                    .background {
+                        if !hasReading { loading("正在绘制星图") }
+                    }
+                    .overlay(alignment: .top) {
+                        // A driven orbit can contain an element absent from the natal chart.
+                        if showingPeriod, reading.empty, !skyCollapsed {
+                            Text("本命四柱及藏干均未见" + reading.screen)
+                                .font(.footnote)
+                                .padding(.horizontal, 10).padding(.vertical, 4)
+                                .background(ShapeInk.background.opacity(0.85), in: Capsule())
+                                .padding(.top, 90)
+                                .allowsHitTesting(false)
+                                .accessibilityIdentifier("shape.reading.detail")
+                        }
+                    }
+                    // Preserve the camera viewport. Keep the 51 pt #layers row visible.
                     .frame(height: skyCollapsed ? 51 : skyHeight, alignment: .top)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .clipped()
                     .contentShape(Rectangle())
-                    .padding(.horizontal, 10)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: skyCollapsed ? 14 : 8) {
                         if showingPeriod {
                             periodDetail
                             ShapeTimeline(orbit: orbit, updating: reading.loading) {
                                 orbit.pause()
                                 locating = true
                             }
-                            if let note = springBoundaryNote {
+                            if skyCollapsed, let note = springBoundaryNote {
                                 Text(note).font(.footnote).foregroundStyle(ShapeInk.secondary)
                                     .accessibilityIdentifier("shape.year.boundary")
                             }
-                            if reading.screen != "map", !reading.loading, !reading.error,
+                            if skyCollapsed, reading.screen != "map", !reading.loading, !reading.error,
                                !orbit.isLoading, reading.epochMs == orbit.frame?.epochMs, !reading.caption.isEmpty {
                                 Text(reading.caption).font(.subheadline).foregroundStyle(ShapeInk.secondary)
                                     .accessibilityIdentifier("shape.reading.detail")
@@ -226,14 +241,16 @@ struct GuiguiShapeWindow: View {
                                 .accessibilityIdentifier("shape.reading.detail")
                         } else {
                             if reading.screen != "map" && !reading.title.isEmpty {
-                                Text(reading.title).font(.headline).accessibilityIdentifier("shape.reading.title")
+                                Text(reading.title).font(ShapeInk.song(18).weight(.semibold)).accessibilityIdentifier("shape.reading.title")
                                 Text(reading.caption).font(.subheadline).foregroundStyle(ShapeInk.secondary)
                             }
-                            ShapeNatalChartPanel()
+                            if skyCollapsed || reading.screen == "map" {
+                                ShapeNatalChartPanel(summary: !skyCollapsed)
+                            }
                         }
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 14)
+                    .padding(.horizontal, space.size.width < 390 ? 16 : 21)
+                    .padding(.top, skyCollapsed ? 17 : (panelHeight == 176 ? 6 : 12))
                     .padding(.bottom, 22)
                     .frame(maxWidth: 640, alignment: .leading)
                     .frame(maxWidth: .infinity)
@@ -256,7 +273,7 @@ struct GuiguiShapeWindow: View {
         let channels = reading.channelLabels
         return ViewThatFits(in: .horizontal) {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) { periodTitle; Spacer(minLength: 3); channelButtons(channels) }
+                HStack(spacing: 4) { periodTitle; Spacer(minLength: 0); channelButtons(channels) }
                 periodRelation
             }
             VStack(alignment: .leading, spacing: 3) {
@@ -269,9 +286,17 @@ struct GuiguiShapeWindow: View {
     }
 
     private var periodTitle: some View {
-        Text(reading.selected == "natal" || reading.title.isEmpty ? "干支作用" : reading.title)
-            .font(.headline).accessibilityIdentifier("shape.reading.title")
-            .fixedSize(horizontal: true, vertical: false)
+        let name = reading.selected == "natal" || reading.title.isEmpty ? "干支作用" : reading.title
+        let compact = !skyCollapsed && reading.screen != "map"
+        var title = AttributedString(compact ? name.replacingOccurrences(of: " · ", with: "·") : name)
+        if let pillar = reading.pillar, let range = title.range(of: pillar) {
+            title[range].foregroundColor = ShapeInk.accent
+        }
+        return Text(title)
+            .font(ShapeInk.song(compact ? 16 : 18).weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.78)
+            .accessibilityIdentifier("shape.reading.title")
     }
 
     private func channelButtons(_ channels: [String]) -> some View {
@@ -282,11 +307,12 @@ struct GuiguiShapeWindow: View {
                     linkSelection = ShapeSkyChannelCommand(id: UUID(), index: i)
                 } label: {
                     Text(channels[i])
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(selected ? ShapeInk.selectionText : GuiguiStyle.ivory)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5)
-                        .background(selected ? ShapeInk.accent : ShapeInk.surface, in: Capsule())
+                        .font(.footnote.weight(selected ? .semibold : .medium))
+                        .foregroundStyle(selected ? ShapeInk.selectionText : ShapeInk.paper)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(selected ? ShapeInk.selection : .clear, in: Capsule())
+                        .overlay { Capsule().stroke(ShapeInk.line, lineWidth: 1) }
                         .frame(minHeight: 44)
                         .fixedSize(horizontal: true, vertical: false)
                         .contentShape(Rectangle())
@@ -307,9 +333,14 @@ struct GuiguiShapeWindow: View {
     private var periodRelation: some View {
         let pending = reading.loading || orbit.isLoading || reading.epochMs != orbit.frame?.epochMs
         let detail = reading.relation.isEmpty || reading.error ? reading.caption : reading.relation
-        return Text(pending ? "正在计算所选时刻的干支作用…" : detail)
+        var text = AttributedString(pending ? "正在计算所选时刻的干支作用…" : detail)
+        if !pending, let first = detail.first, let element = NatalElement(rawValue: String(first)),
+           let range = text.range(of: String(first) + "核亮起") {
+            text[range].foregroundColor = element.color
+        }
+        return Text(text)
             .font(.subheadline)
-            .foregroundStyle(ShapeInk.secondary)
+            .foregroundStyle(ShapeInk.paper)
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
             .frame(minHeight: 23, alignment: .topLeading)
@@ -359,11 +390,18 @@ struct GuiguiShapeWindow: View {
     }
 }
 
-private enum ShapeInk {
-    static let surface = Color(red: 0.085, green: 0.125, blue: 0.145)
-    static let accent = Color(red: 0.81, green: 0.89, blue: 0.81)
-    static let selectionText = Color(red: 0.095, green: 0.15, blue: 0.13)
-    static let secondary = Color(red: 0.72, green: 0.78, blue: 0.78)
+enum ShapeInk {
+    static let background = Color(red: 0.051, green: 0.043, blue: 0.059)
+    static let paper = Color(red: 0.957, green: 0.929, blue: 0.882)
+    static let accent = Color(red: 0.91, green: 0.79, blue: 0.60)
+    static let secondary = Color(red: 0.76, green: 0.72, blue: 0.67)
+    static let line = accent.opacity(0.22)
+    static let selection = Color(red: 0.92, green: 0.87, blue: 0.78)
+    static let selectionText = Color(red: 0.14, green: 0.12, blue: 0.10)
+
+    static func song(_ size: CGFloat) -> Font {
+        .custom("GuiguiInkSong-Regular", size: size, relativeTo: .body)
+    }
 }
 
 @MainActor private enum ShapeClock {
@@ -406,34 +444,38 @@ private struct ShapeTimeline: View {
             let clock = ShapeClock.text(selected, zone: zone)
             let canPreview = previewYear.map { $0 != observedYear } == true && !orbit.isLoading && !updating
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 7) {
-                    Text("观测时间")
-                        .font(.subheadline.weight(.semibold))
-                    ProgressView()
-                        .controlSize(.small)
-                        .opacity(orbit.isSeeking || updating ? 1 : 0)
-                        .accessibilityHidden(true)
-                    Spacer()
+                Rectangle().fill(ShapeInk.line).frame(height: 0.5)
+                HStack(spacing: 3) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 6) {
+                            Text("观测时间").font(.footnote).foregroundStyle(ShapeInk.secondary)
+                            if orbit.isSeeking || updating {
+                                ProgressView().controlSize(.mini).accessibilityHidden(true)
+                            }
+                        }
+                        Text(verbatim: clock)
+                            .font(ShapeInk.song(17).monospacedDigit())
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                            .accessibilityIdentifier("shape.time")
+                    }
+                    Spacer(minLength: 0)
                     Button { previewYear = nil; orbit.seekNow() } label: {
                         Text("到此刻").font(.footnote.weight(.medium))
-                            .padding(.horizontal, 11).padding(.vertical, 5)
-                            .background(ShapeInk.surface, in: Capsule())
-                            .frame(minHeight: 44)
+                            .foregroundStyle(ShapeInk.accent)
+                            .frame(minWidth: 50, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("shape.present")
                     Button(action: locate) {
                         Image(systemName: "calendar")
-                            .font(.body.weight(.medium))
+                            .font(.body.weight(.medium)).foregroundStyle(ShapeInk.accent)
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .accessibilityLabel("定位时间")
                     .accessibilityIdentifier("shape.locate")
                 }
-                Text(verbatim: clock)
-                    .font(.title3.monospacedDigit().weight(.medium))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("shape.time")
+                .padding(.top, 4)
                 HStack(spacing: 12) {
                     Text("年份").font(.footnote).foregroundStyle(ShapeInk.secondary)
                     ShapeYearSlider(first: first, last: last, observed: observedYear,
@@ -511,6 +553,7 @@ private struct ShapeYearSlider: UIViewRepresentable {
         let slider = Control()
         let coordinator = context.coordinator
         slider.minimumTrackTintColor = UIColor(ShapeInk.accent)
+        slider.thumbTintColor = UIColor(ShapeInk.selection)
         slider.accessibilityLabel = "定位年份"
         slider.accessibilityIdentifier = "shape.year"
         slider.addTarget(coordinator, action: #selector(Coordinator.began), for: .touchDown)
@@ -608,7 +651,7 @@ private struct ShapeTimePicker: View {
                     }.buttonStyle(.borderless)
                 }
             }
-            .scrollContentBackground(.hidden).background(Color.black)
+            .scrollContentBackground(.hidden).background(ShapeInk.background)
             .navigationTitle("定位时间").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消", action: cancel) }
@@ -621,6 +664,7 @@ private struct ShapeTimePicker: View {
         .environment(\.calendar, ShapeClock.calendar(zone))
         .environment(\.timeZone, zone)
         .environment(\.locale, Locale(identifier: "zh_CN"))
+        .tint(ShapeInk.accent)
         .preferredColorScheme(.dark)
         .presentationDetents([.medium, .large])
     }

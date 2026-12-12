@@ -68,15 +68,15 @@
   }
   function create() {
     const cache=new WeakMap(), brushes=new Map();
-    function paint(ctx,{path,owners,periods,spans,filter,project,worldRadius,pixelScale,time=0,colors,style='dust',emphasis=1,compact=false}) {
+    function paint(ctx,{path,owners,periods,spans,filter,project,worldRadius,pixelScale,time=0,colors,style='dust',emphasis=1,isCenter=false,compact=false}) {
       const n=path?.length;
       if(!n||n<2||emphasis<=0)return;
       let geometry=cache.get(path);
       if(!geometry){geometry=prepare(path);cache.set(path,geometry);}
       const {frames,seeds,extent}=geometry;
-      const radius=Math.min(worldRadius*.074,extent*.064);
+      const radius=Math.min(worldRadius*.049,extent*.052);
       const nominalPixels=Math.max(.45,pixelScale*radius/worldRadius);
-      const dotscale=clamp(nominalPixels/13,.42,1.4);
+      const dotscale=clamp(nominalPixels/11,.48,1.36);
       const isCore=periods===24, isComet=style==='comet', isMist=style==='mist';
       // In small flow windows fewer samples suffice. The 2,400 natal IDs
       // always survive at every size, including a single-element inspection.
@@ -88,7 +88,7 @@
         const start=span?.start??Math.ceil(k*n/periods);
         const end=span?.end??(Math.ceil((k+1)*n/periods)-1);
         if(end<start)continue;
-        const element=span?.element??owners[start], color=colors[element];
+        const element=span?.element??owners[start], color=(isCenter&&isCore)?'#ebdbc1':colors[element];
         if((filter&&filter!==element)||!color)continue;
         const hidden=span?.kind==='hidden';
         let b=brushes.get(color);
@@ -121,20 +121,20 @@
         // A hidden stem is visible through its own moving grains. Drawing the
         // bright tube or decorative comet heads here would overstate its share.
         if(!hidden && count>1){
-          const skeleton=trace(start,end,compact?3:1,0,0,0);
+          const skeleton=trace(start,end,1,0,0,0);
           // Low-opacity bloom binds the sampled grains into a glowing tube.
           // Its width is in the same coordinate scale as the actual cross-section.
           ctx.globalCompositeOperation='screen';
-          for(const [diameter,opacity] of [[2.65,.008],[2.0,.010],[1.25,.015],[.57,.025]]){
+          for(const [diameter,opacity] of [[2.9,.009],[1.1,.018],[.45,.032],[.038,.235]]){
             ctx.globalAlpha=emphasis*opacity*(isMist?1.65:1);
             ctx.lineWidth=Math.max(.50,nominalPixels*diameter);ctx.stroke(skeleton);
           }
-          if(!compact){
+          if(!compact||isCenter){
             // Two soft filaments wrap opposite walls of the same tube.
             for(let flank=0;flank<2;flank++){
               const ribbon=trace(start,end,compact?2:1,radius*(flank?.61:.8),k*1.62+flank*2.7+time*.20,7.8);
-              ctx.globalAlpha=emphasis*(flank?.071:.102);
-              ctx.lineWidth=Math.max(.7,dotscale*(isMist?2.4:1.1));ctx.stroke(ribbon);
+              ctx.globalAlpha=emphasis*(flank?.105:.18);
+              ctx.lineWidth=Math.max(.39,dotscale*.64);ctx.stroke(ribbon);
             }
           }
         }
@@ -149,12 +149,12 @@
           const p=location(pos,r,angle);
           const depth=clamp(.75+.34*(p[2]||0),.36,1.1);
           const big=seeds[s+3], wellLit=.80+.20*Math.cos(angle-1.5);
-          const alpha=emphasis*edge*(.51+.45*big)*depth*wellLit;
+          const alpha=emphasis*edge*(.65+.45*big)*depth*wellLit;
           const unit=dotscale*(.79+.29*depth);
-          const size=hidden?Math.max(2.1,unit*(2.8+1.65*big)):unit*(1.9+2.85*big*big);
+          const size=hidden?Math.max(2.1,unit*(2.8+1.65*big)):unit*(1.6+2.88*big*big);
           if(!compact&&!hidden){
             const spread=unit*(isMist?12:10)*(0.77+seeds[s+2]*.72);
-            ctx.globalAlpha=clamp(alpha*(isMist?.70:.92),0,1);
+            ctx.globalAlpha=clamp(alpha*(isMist?.50:.46),0,1);
             ctx.drawImage(b.sprays[i%5],p[0]-spread,p[1]-spread,spread*2,spread*2);
           }
           ctx.globalAlpha=clamp(alpha,0,1);

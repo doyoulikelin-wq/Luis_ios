@@ -53,6 +53,8 @@
 		0D8DA9D8C05FB638A978C856 /* natal-sky-type-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 73CA663088FB00CC0CE16915 /* natal-sky-type-LICENSE.txt */; };
 		79FCE025CD2FDE814ABF82CD /* constellation.js in Resources */ = {isa = PBXBuildFile; fileRef = C7A831873EA8EE38F734443D /* constellation.js */; };
 		2D8073AA93F578BC3DF81EEC /* influence.js in Resources */ = {isa = PBXBuildFile; fileRef = DAFB392E5BF6048EFEBD1689 /* influence.js */; };
+		96AF34A97E71C19089A6A812 /* ink-landscape.js in Resources */ = {isa = PBXBuildFile; fileRef = EDF54AF031DD9FB827750FC3 /* ink-landscape.js */; };
+		07B078452310D735F8A72D00 /* GuiguiInkSong-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 74F91FF807525A93F1412D2E /* GuiguiInkSong-Regular.ttf */; };
 		E60017A493F1F40A2D4A0215 /* volume.js in Resources */ = {isa = PBXBuildFile; fileRef = 2E696A521EDEA02E8A27AFD2 /* volume.js */; };
 		DEBB05DA7EA049C1C301B797 /* renderer.js in Resources */ = {isa = PBXBuildFile; fileRef = 28A53F80E4901E4288C044B1 /* renderer.js */; };
 		186B3907DD6BE0BEA0FAFCD6 /* natal-sky.html in Resources */ = {isa = PBXBuildFile; fileRef = EFEF4E6EAC42977867C692F5 /* natal-sky.html */; };
@@ -156,6 +158,8 @@
 		73CA663088FB00CC0CE16915 /* natal-sky-type-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "natal-sky-type-LICENSE.txt"; sourceTree = "<group>"; };
 		C7A831873EA8EE38F734443D /* constellation.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "constellation.js"; sourceTree = "<group>"; };
 		DAFB392E5BF6048EFEBD1689 /* influence.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "influence.js"; sourceTree = "<group>"; };
+		EDF54AF031DD9FB827750FC3 /* ink-landscape.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "ink-landscape.js"; sourceTree = "<group>"; };
+		74F91FF807525A93F1412D2E /* GuiguiInkSong-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "GuiguiInkSong-Regular.ttf"; sourceTree = "<group>"; };
 		2E696A521EDEA02E8A27AFD2 /* volume.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "volume.js"; sourceTree = "<group>"; };
 		28A53F80E4901E4288C044B1 /* renderer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "renderer.js"; sourceTree = "<group>"; };
 		EFEF4E6EAC42977867C692F5 /* natal-sky.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "natal-sky.html"; sourceTree = "<group>"; };
@@ -249,6 +253,8 @@
 				73CA663088FB00CC0CE16915 /* natal-sky-type-LICENSE.txt */,
 				C7A831873EA8EE38F734443D /* constellation.js */,
 				DAFB392E5BF6048EFEBD1689 /* influence.js */,
+				EDF54AF031DD9FB827750FC3 /* ink-landscape.js */,
+				74F91FF807525A93F1412D2E /* GuiguiInkSong-Regular.ttf */,
 				2E696A521EDEA02E8A27AFD2 /* volume.js */,
 				28A53F80E4901E4288C044B1 /* renderer.js */,
 				EFEF4E6EAC42977867C692F5 /* natal-sky.html */,
@@ -538,6 +544,8 @@
 				0D8DA9D8C05FB638A978C856 /* natal-sky-type-LICENSE.txt in Resources */,
 				79FCE025CD2FDE814ABF82CD /* constellation.js in Resources */,
 				2D8073AA93F578BC3DF81EEC /* influence.js in Resources */,
+				96AF34A97E71C19089A6A812 /* ink-landscape.js in Resources */,
+				07B078452310D735F8A72D00 /* GuiguiInkSong-Regular.ttf in Resources */,
 				E60017A493F1F40A2D4A0215 /* volume.js in Resources */,
 				DEBB05DA7EA049C1C301B797 /* renderer.js in Resources */,
 				186B3907DD6BE0BEA0FAFCD6 /* natal-sky.html in Resources */,

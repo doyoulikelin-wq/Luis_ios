@@ -1,15 +1,11 @@
-/* Element glyphs are sampled from local glyph masks. No font or sprite requests. */
+/* Keep printed labels separate from the moving particles and hit targets. */
 (() => {
   'use strict';
   const order=['火','土','金','水','木'];
   const tau=Math.PI*2;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const mix=(a,b,t)=>a+(b-a)*t;
-  const rand=(i,s)=>{
-    let a=Math.imul(i+713,0x9e3779b1)^Math.imul(s+643,0x85ebca6b);
-    a=Math.imul(a^(a>>>16),0xc2b2ae35);
-    return ((a^(a>>>13))>>>0)/4294967296;
-  };
+  const typeface='Song,"Songti SC",serif';
   function sampledPath(at,segments){
     const route=new Path2D(),start=at(0);
     route.moveTo(start.x,start.y);
@@ -17,11 +13,11 @@
     return route;
   }
   function layout(w,h,rotation=0,tilt=0,zoom=1){
-    const x=w*.5, y=h*.511;
-    const orbitRadius=Math.min(w*.375,h*.365)*zoom;
-    const r=orbitRadius*.335, centerR=orbitRadius*.52;
+    const x=w*.5, y=h*.456;
+    const orbitRadius=Math.min(w*.365,h*.346)*zoom;
+    const r=orbitRadius*.311, centerR=orbitRadius*.478;
     const shortSide=Math.min(w,h);
-    const labelSize=Math.min(clamp(shortSide*.082,26,40),shortSide*.11)*clamp(Math.sqrt(zoom),.82,1.24);
+    const labelSize=Math.min(clamp(shortSide*.072,25,35),shortSide*.11)*clamp(Math.sqrt(zoom),.82,1.24);
     // Keep every glyph inside the fitted view as the lowest node changes.
     // Beyond fit, expand this boundary with the camera so magnified content can leave the frame.
     const labelInset=labelSize*.70+2;
@@ -37,78 +33,24 @@
       const angle=i*tau/5-Math.PI/2+rotation;
       const p=orbitAt(angle),size=r*p.depth;
       const labelX=clamp(p.x,labelInset-overscan,w-labelInset+overscan);
-      const labelY=clamp(p.y+size*.69+labelSize*.30,labelInset-overscan,h-labelInset+overscan);
+      const labelY=clamp(p.y+size*.67+labelSize*.26,labelInset-overscan,h-labelInset+overscan);
       nodes[el]={x:p.x,y:p.y,r:size,angle,labelX,labelY,labelSize};
     });
     return {w,h,order,nodes,center,orbitRadius,orbitAt,ring:sampledPath(t=>orbitAt(t*tau),128)};
-  }
-  // Cache a transparent particle atlas for each Han character. The texture is
-  // oversampled so its grains survive Ctrl+wheel, high-DPI screens and scaling.
-  const shapes=new Map(), glyphCache=new Map();
-  const maskWidth=128;
-  function glyphShape(character){
-    let samples=shapes.get(character);if(samples)return samples;
-    const size=maskWidth,c=document.createElement('canvas');c.width=c.height=size;
-    const g=c.getContext('2d',{willReadFrequently:true});
-    g.font='800 106px "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
-    g.textAlign='left';g.textBaseline='alphabetic';
-    const m=g.measureText(character),l=m.actualBoundingBoxLeft,r=m.actualBoundingBoxRight;
-    const up=m.actualBoundingBoxAscent,down=m.actualBoundingBoxDescent;
-    g.fillText(character,(size+l-r)*.5,(size+up-down)*.5);
-    const a=g.getImageData(0,0,size,size).data;
-    samples=[];
-    let id=0;
-    for(let iy=0;iy<42;iy++){
-      for(let ix=0;ix<40;ix++){
-        const x=3+(ix+((iy%2)*.46)+(rand(id,1)-.5)*.29)*3.03;
-        const y=3+iy*2.9+(rand(id,2)-.5)*.80;
-        const opacity=a[(Math.floor(y)*size+Math.floor(x))*4+3]/255;
-        if(opacity>.22)samples.push({x,y,r:1.08+rand(id,3)*.56,b:rand(id,4),alpha:.77+.23*opacity});
-        id++;
-      }
-    }
-    shapes.set(character,samples);return samples;
   }
   function tinted(hex,ratio){
     const s=/^#[\da-f]{6}$/i.test(hex)?hex:'#c8e6ec';
     const v=parseInt(s.slice(1),16);
     return 'rgb('+[v>>>16,v>>>8&255,v&255].map(e=>Math.round(mix(e,255,ratio))).join(',')+')';
   }
-  function makeGlyph(character,color){
-    const samples=glyphShape(character);
-    const sprite=document.createElement('canvas');sprite.width=sprite.height=maskWidth;
-    const ctx=sprite.getContext('2d');
-    // Only particle silhouettes are drawn. A low-luminance rear scatter separates
-    // the letter from a bright cloud without adding a rectangular or round plaque.
-    const colors=[tinted(color,.19),tinted(color,.38),tinted(color,.68)];
-    for(const p of samples){
-      ctx.globalAlpha=p.alpha*.55;ctx.fillStyle='#06121a';
-      ctx.beginPath();ctx.arc(p.x+.7,p.y+1.3,p.r+1.12,0,tau);ctx.fill();
-    }
-    for(const p of samples){
-      ctx.globalAlpha=p.alpha;ctx.fillStyle=colors[Math.min(2,Math.floor(p.b*3))];
-      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,tau);ctx.fill();
-    }
-    return {sprite,glints:samples.filter(p=>p.b>.969).slice(0,13)};
-  }
-  function glyph(ctx,text,x,y,size,color,time=0,opacity=1){
+  function glyph(ctx,text,x,y,size,color,opacity=1){
     if(!text||size<3||opacity<=0)return;
-    const key=text+color;let tile=glyphCache.get(key);
-    if(!tile){
-      if(glyphCache.size>=72)glyphCache.clear();
-      tile=makeGlyph(text,color);glyphCache.set(key,tile);
-    }
-    const box=size*1.28, scale=box/maskWidth;
-    const left=x-box/2,top=y-box/2;
-    ctx.save();ctx.globalAlpha*=clamp(opacity,0,1);
-    ctx.drawImage(tile.sprite,left,top,box,box);
-    const inherited=ctx.globalAlpha;
-    ctx.fillStyle=tinted(color,.82);
-    for(let i=0;i<tile.glints.length;i++){
-      const p=tile.glints[i],burst=.5+.5*Math.cos(time*1.43+i*2.6);
-      ctx.globalAlpha=inherited*(.17+.70*burst**4);
-      ctx.beginPath();ctx.arc(left+p.x*scale,top+p.y*scale,Math.max(.39,p.r*scale*1.24),0,tau);ctx.fill();
-    }
+    ctx.save();
+    ctx.font='600 '+size+'px '+typeface;ctx.textAlign='center';ctx.textBaseline='middle';
+    const m=ctx.measureText(text),cy=y+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
+    ctx.lineJoin='round';ctx.lineWidth=2.2;ctx.strokeStyle='#110e10';
+    ctx.globalAlpha=opacity*.78;ctx.strokeText(text,x,cy);
+    ctx.globalAlpha=opacity;ctx.fillStyle=color;ctx.fillText(text,x,cy);
     ctx.restore();
   }
   const pathCache=new WeakMap();
@@ -153,7 +95,7 @@
   function annotations(chart){
     let result=annotationCache.get(chart);
     if(result)return result;
-    const size=clamp(chart.orbitRadius*.095,13,19);
+    const size=clamp(chart.orbitRadius*.092,13.5,18);
     const tracks=relationPaths(chart);
     const samples=tracks.map(track=>Array.from({length:25},(_,i)=>track.at(i/24)));
     result=[];
@@ -188,11 +130,11 @@
     for(const {track,point,size} of annotations(chart)){
       const hot=active&&hits.some(hit=>hit.from===track.from&&hit.to===track.to);
       const text=track.inner?'克':'生';
-      ctx.font=(hot?'700 ':'600 ')+size+'px "PingFang SC","Microsoft YaHei",sans-serif';
-      ctx.strokeStyle='#10202d';ctx.lineWidth=clamp(size*.29,3,5);
+      ctx.font=(hot?'700 ':'600 ')+size+'px '+typeface;
+      ctx.strokeStyle='#120f13';ctx.lineWidth=clamp(size*.29,3,5);
       ctx.globalAlpha=opacity;ctx.strokeText(text,point.x,point.y);
       ctx.fillStyle=tinted(colors[track.from],hot?.79:.66);
-      ctx.globalAlpha=opacity*(hot?1:active?.69:.94);
+      ctx.globalAlpha=opacity*(hot?1:active?.59:.90);
       ctx.fillText(text,point.x,point.y);
     }
     ctx.restore();
@@ -242,20 +184,21 @@
     const unit=clamp(Math.min(chart.w,chart.h)/425,.78,1.13);
     const highlighted=new Set(hits.map(h=>h.from+h.to));
     // The five colored sectors share this full orbit, including the stretches behind the nodes.
-    ctx.strokeStyle='#8eafbb';ctx.globalAlpha=opacity*(active?.12:.20);ctx.lineWidth=unit*.85;
+    ctx.strokeStyle='#c9af87';ctx.globalAlpha=opacity*(active?.12:.20);ctx.lineWidth=unit*.85;
     ctx.stroke(chart.ring);
     for(const track of relationPaths(chart)){
       const {from,to,inner}=track,hot=active&&highlighted.has(from+to);
-      const color=colors[from],light=tinted(color,hot?.24:.17);
-      const base=hot?.67:active?(inner?.13:.22):(inner?.34:.47);
+      const color=colors[from],light=tinted(color,hot?.28:.12);
+      const base=hot?.98:active?(inner?.18:.29):(inner?.37:.52);
       ctx.strokeStyle=light;ctx.globalAlpha=base*opacity;
-      ctx.lineWidth=unit*(hot?1.65:inner?.9:1.05);
+      ctx.lineWidth=unit*(hot?1.94:inner?.9:1.0);
       ctx.setLineDash(inner&&!hot?[2*unit,3.5*unit]:[]);ctx.stroke(track.route);ctx.setLineDash([]);
       if(hot){
         ctx.globalAlpha=.10*opacity;ctx.lineWidth=6*unit;ctx.strokeStyle=color;ctx.stroke(track.route);
       }
-      arrow(ctx,track.at(.985),track.heading(.985),unit*(hot?8:inner?5.8:6.8),light,
-        opacity*(hot?1:active?.34:inner?.70:.80));
+      const arrowPosition=hot?.93:.965;
+      arrow(ctx,track.at(arrowPosition),track.heading(arrowPosition),unit*(hot?9:inner?6.7:7.8),light,
+        opacity*(hot?1:active?.46:inner?.77:.86));
       const t=flightPhase(track,time);
       meteor(ctx,track,t,color,opacity*(hot?1:active?.18:inner?.53:.77),hot,unit);
       if(hot){
@@ -292,6 +235,8 @@
     for(const [i,el] of order.entries()){
       const n=chart.nodes[el],target=active&&targets.has(el);
       if(target){
+        ctx.globalAlpha=opacity*.87;ctx.lineWidth=1;ctx.strokeStyle=colors[el];
+        ctx.beginPath();ctx.arc(n.x,n.y,n.r*.82,Math.PI*.68,Math.PI*2.32);ctx.stroke();
         const pulse=affectedPulse[el]??((1+Math.cos(time*2.95-i*.74))*.5);
         const radius=n.r*(.77+.18*pulse);
         const bloom=ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,radius);
@@ -302,8 +247,8 @@
       }
       ctx.globalAlpha=1;
       const coverage=weights[el]===0?.59:1;
-      glyph(ctx,el,n.labelX,n.labelY,n.labelSize*(target?1.07:1),colors[el],time,
-            opacity*coverage*(active&&!sources.has(el)&&!target?.72:1));
+      glyph(ctx,el,n.labelX,n.labelY,n.labelSize*(target?1.07:1),colors[el],
+            opacity*coverage*(active&&!sources.has(el)&&!target?.84:1));
     }
     ctx.restore();
   }

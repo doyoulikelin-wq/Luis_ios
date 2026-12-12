@@ -2,12 +2,12 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id);
-  const colors={木:'#0eec7d',火:'#db350f',土:'#dba970',金:'#dfe302',水:'#0579f5'};
+  const colors={木:'#8dceb0',火:'#f08e73',土:'#d5ab84',金:'#efcf82',水:'#8bbbdc'};
   const names={natal:'本命',dayun:'大运',year:'流年',month:'流月',day:'流日',hour:'流时'};
   const keys={火:'fire',土:'earth',金:'metal',水:'water',木:'wood',all:'core'};
   const post=data=>window.webkit.messageHandlers.sky.postMessage(data);
   const canvas=$('shape.natal.cloud');
-  let model=null, selected='natal', screen='map', linkIndex=0, active=true, paused=false, separated=false;
+  let model=null, selected='natal', screen='map', linkIndex=0, active=true, separated=false;
   let pending=false, failure='', lastReading='';
   const rememberedChannel=new Map();
   let lastHit='all', preferredChannel='', mapCamera=null;
@@ -127,7 +127,6 @@
   $('shape.natal.zoomIn').onclick=()=>renderer.zoomBy(1.2);
   $('shape.natal.zoomOut').onclick=()=>renderer.zoomBy(1/1.2);
   $('shape.natal.reset').onclick=()=>renderer.resetView();
-  $('motion').onclick=()=>{paused=!paused;render();};
   function elementCaption(element){
     const sources=model.core.cloud.sources[element], columns=['年','月','日','时'];
     const descriptions=[];
@@ -140,6 +139,18 @@
       }
     }
     return descriptions.length?descriptions.join('，'):'本命四柱及藏干均未见'+element;
+  }
+  function showLegend(link,element){
+    const legend=$('legend');
+    legend.hidden=!link;
+    if(!link)return;
+    const [origin,natal]=legend.children;
+    const target=link.target.slice(-1);
+    origin.style.color=colors[link.element];
+    origin.querySelector('b').textContent=link.source.replace(/\s/g,'');
+    natal.style.color=colors[target];
+    natal.querySelector('b').textContent='本命'+link.target.replace(/\s/g,'');
+    natal.querySelector('i').hidden=!!element&&target!==element;
   }
   function render(paint=true){
     if(!model)return;
@@ -180,6 +191,7 @@
     if(failure)caption+=(layer?' ':'')+'此层更新未完成，再点'+names[selected]+'可重试。';
     const channelLabels=hasDriven?layer.links.map(link=>channel(link).label):[];
     const link=layer?.id===selected&&!pending&&!failure?layer.links[linkIndex]:null;
+    showLegend(!map&&!separated ? link : null,element);
     publish({screen,title,caption,channelLabels,linkIndex,selected,loading:pending,empty,split:separated,error:!!failure,
       epochMs:layer?.id===selected?layer.epochMs:null, pillar:layer?.active?layer.pillar:null,
       channel:link?.channel||null,targetSlot:link?.targetSlot??null,
@@ -190,14 +202,11 @@
     $('split').hidden=compare||!!element;
     $('split').setAttribute('aria-label',map||separated?'合为一核':'分开五行');
     $('split').querySelector('span').textContent=map||separated?'合核':'分开';
-    $('motion').setAttribute('aria-label',paused?'继续动画':'暂停动画');
-    $('motion').querySelector('span').textContent=paused?'继续':'暂停';
-    $('motion').setAttribute('aria-pressed',String(paused));
     canvas.setAttribute('aria-label',(map?'五行粒子星图，外圈相生，内星相克。':title+'。')+'单指拖动旋转，双指张合缩放。方向键旋转，加减键缩放，Home 复位。');
     if(!paint)return;
     renderer.update(model,{diagram:map,core:true,flow:false,particle:'dust',colors,
       natalElement:element,split:separated,influence:layer?{layerId:layer.id,linkIndex}:null,
-      detailComparison:compare?displayLayer:null,playing:active&&!paused&&!blankScene});
+      detailComparison:compare?displayLayer:null,playing:active&&!blankScene&&!window.guiguiStillSky});
   }
   function setActive(value) {
     active=value;
@@ -207,5 +216,5 @@
     render();
   }
   window.NatalSky=Object.freeze({setNatal,setLayer,selectLink,restore,setActive});
-  post({type:'ready'});
+  document.fonts.ready.then(()=>post({type:'ready'}));
 })();
