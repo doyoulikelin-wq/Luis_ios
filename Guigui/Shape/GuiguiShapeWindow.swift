@@ -91,11 +91,12 @@ struct GuiguiShapeWindow: View {
                         .foregroundStyle(.black)
                         .padding(.horizontal, 11)
                         .padding(.vertical, 5)
-                        .background(ShapeInk.paper, in: Capsule())
+                        .background(Color(white: 0.84), in: Capsule())
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
                 .disabled(!store.canReadBirth || reference == nil || store.sending || store.loadingMessages)
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("shape.ask")
                 .fixedSize()
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -122,9 +123,13 @@ struct GuiguiShapeWindow: View {
             } else { loading("正在生成生辰核与流盘") }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(ShapeInk.background.ignoresSafeArea())
+        .background {
+            Image(decorative: "shape-paper").resizable(resizingMode: .tile)
+                .background(ShapeInk.background).ignoresSafeArea()
+        }
         .foregroundStyle(ShapeInk.paper)
-        .buttonStyle(.plain)
+        .tint(ShapeInk.paper)
+        .buttonStyle(ShapeInkPress())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $locating) {
             if let frame = orbit.frame {
@@ -310,11 +315,7 @@ struct GuiguiShapeWindow: View {
            label[..<separator.lowerBound].count > 2 {
             label.replaceSubrange(separator, with: "\n")
         }
-        var title = AttributedString(label)
-        if let pillar = reading.pillar, let range = title.range(of: pillar) {
-            title[range].foregroundColor = ShapeInk.accent
-        }
-        return Text(title)
+        return Text(verbatim: label)
             .font(ShapeInk.song(compact ? 16 : 18).weight(.semibold))
             .lineLimit(skyCollapsed ? nil : 1)
             .minimumScaleFactor(0.78)
@@ -332,12 +333,13 @@ struct GuiguiShapeWindow: View {
                     linkSelection = ShapeSkyChannelCommand(id: UUID(), index: i)
                 } label: {
                     Text(channels[i])
-                        .font(.footnote.weight(selected ? .semibold : .medium))
-                        .foregroundStyle(selected ? ShapeInk.selectionText : ShapeInk.paper)
-                        .padding(.horizontal, 10)
+                        .font(ShapeInk.song(14).weight(selected ? .semibold : .regular))
+                        .foregroundStyle(selected ? ShapeInk.paper : ShapeInk.secondary)
                         .padding(.vertical, 7)
-                        .background(selected ? ShapeInk.selection : .clear, in: Capsule())
-                        .overlay { Capsule().stroke(ShapeInk.line, lineWidth: 1) }
+                        .overlay(alignment: .bottom) {
+                            if selected { Rectangle().fill(ShapeInk.paper).frame(height: 1) }
+                        }
+                        .padding(.horizontal, 5)
                         .frame(minHeight: 44)
                         .fixedSize(horizontal: true, vertical: false)
                         .contentShape(Rectangle())
@@ -358,13 +360,8 @@ struct GuiguiShapeWindow: View {
     private var periodRelation: some View {
         let pending = !reading.error && (reading.loading || orbit.isLoading || reading.epochMs != orbit.frame?.epochMs)
         let detail = orbit.errorMessage ?? (reading.relation.isEmpty || reading.error ? reading.caption : reading.relation)
-        var text = AttributedString(pending ? "正在计算所选时刻的干支作用…" : detail)
-        if !pending, let first = detail.first, let element = NatalElement(rawValue: String(first)),
-           let range = text.range(of: String(first) + "核亮起") {
-            text[range].foregroundColor = element.color
-        }
-        return Text(text)
-            .font(.subheadline)
+        return Text(pending ? "正在计算所选时刻的干支作用…" : detail)
+            .font(ShapeInk.song(15))
             .foregroundStyle(ShapeInk.paper)
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
@@ -397,32 +394,39 @@ struct GuiguiShapeWindow: View {
 
     private func loading(_ text: String) -> some View {
         ProgressView(text)
-            .font(.subheadline).tint(GuiguiStyle.ivory)
+            .font(.subheadline).tint(ShapeInk.paper)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func emptyState(_ text: String, action: String, perform: @escaping () -> Void) -> some View {
         VStack(spacing: 15) {
-            Text(text).font(.body).foregroundStyle(GuiguiStyle.secondary)
+            Text(text).font(.body).foregroundStyle(ShapeInk.secondary)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("shape.empty")
             Button(action, action: perform)
                 .font(.body.weight(.medium)).padding(.horizontal, 20)
                 .frame(minHeight: 44)
-                .background(GuiguiStyle.field, in: Capsule()).accessibilityIdentifier("shape.edit")
+                .background(ShapeInk.line, in: Capsule()).accessibilityIdentifier("shape.edit")
         }
         .padding(28).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
+private struct ShapeInkPress: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .brightness(configuration.isPressed ? 0.28 : 0)
+            .opacity(enabled ? 1 : 0.55)
+    }
+}
+
 enum ShapeInk {
-    static let background = Color(red: 0.051, green: 0.043, blue: 0.059)
-    static let paper = Color(red: 0.957, green: 0.929, blue: 0.882)
-    static let accent = Color(red: 0.91, green: 0.79, blue: 0.60)
-    static let secondary = Color(red: 0.76, green: 0.72, blue: 0.67)
-    static let line = accent.opacity(0.22)
-    static let selection = Color(red: 0.92, green: 0.87, blue: 0.78)
-    static let selectionText = Color(red: 0.14, green: 0.12, blue: 0.10)
+    static let background = Color(white: 0.051)
+    static let paper = Color(white: 0.91)
+    static let secondary = Color(white: 0.68)
+    static let line = Color.white.opacity(0.16)
 
     static func song(_ size: CGFloat) -> Font {
         .custom("GuiguiInkSong-Regular", size: size, relativeTo: .body)
@@ -477,7 +481,7 @@ private struct ShapeTimeline: View {
                 row {
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
-                            Text("观测时间").font(.footnote).foregroundStyle(ShapeInk.secondary)
+                            Text("观测时间").font(ShapeInk.song(13)).foregroundStyle(ShapeInk.secondary)
                             if orbit.isSeeking || updating {
                                 ProgressView().controlSize(.mini).accessibilityHidden(true)
                             }
@@ -490,15 +494,15 @@ private struct ShapeTimeline: View {
                     HStack(spacing: 3) {
                         if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                         Button { previewYear = nil; orbit.seekNow() } label: {
-                            Text("到此刻").font(.footnote.weight(.medium))
-                                .foregroundStyle(ShapeInk.accent)
+                            Text("到此刻").font(ShapeInk.song(14))
+                                .foregroundStyle(ShapeInk.paper)
                                 .frame(minWidth: 50, minHeight: 44)
                                 .contentShape(Rectangle())
                         }
                         .accessibilityIdentifier("shape.present")
                         Button(action: locate) {
                             Image(systemName: "calendar")
-                                .font(.body.weight(.medium)).foregroundStyle(ShapeInk.accent)
+                                .font(.body).foregroundStyle(ShapeInk.paper)
                                 .frame(minWidth: 44, minHeight: 44)
                                 .contentShape(Rectangle())
                         }
@@ -508,7 +512,7 @@ private struct ShapeTimeline: View {
                 }
                 .padding(.top, 4)
                 HStack(spacing: 12) {
-                    Text("年份").font(.footnote).foregroundStyle(ShapeInk.secondary)
+                    Text("年份").font(ShapeInk.song(13)).foregroundStyle(ShapeInk.secondary)
                     ShapeYearSlider(first: first, last: last, observed: observedYear,
                                     onBegin: {
                                         orbit.pause()
@@ -530,7 +534,7 @@ private struct ShapeTimeline: View {
                                         dragStartMs = nil
                                     })
                         .frame(maxWidth: .infinity, minHeight: 40)
-                    Text(verbatim: String(year)).font(.footnote.monospacedDigit().weight(.medium))
+                    Text(verbatim: String(year)).font(ShapeInk.song(14).monospacedDigit())
                         .accessibilityIdentifier("shape.year.value")
                 }
             }
@@ -571,6 +575,11 @@ private struct ShapeYearSlider: UIViewRepresentable {
 
     final class Control: UISlider {
         var accessibilityStep: ((Int) -> Void)?
+        override func trackRect(forBounds bounds: CGRect) -> CGRect {
+            let track = super.trackRect(forBounds: bounds)
+            return CGRect(x: track.minX, y: track.midY - 1, width: track.width, height: 2)
+        }
+
         override var accessibilityValue: String? {
             get { "\(Int(value.rounded()))年" }
             set { super.accessibilityValue = newValue }
@@ -583,8 +592,14 @@ private struct ShapeYearSlider: UIViewRepresentable {
     func makeUIView(context: Context) -> Control {
         let slider = Control()
         let coordinator = context.coordinator
-        slider.minimumTrackTintColor = UIColor(ShapeInk.accent)
-        slider.thumbTintColor = UIColor(ShapeInk.selection)
+        slider.minimumTrackTintColor = UIColor(white: 0.58, alpha: 1)
+        slider.maximumTrackTintColor = UIColor(white: 0.26, alpha: 1)
+        // Retain the original thumb's touch area while drawing a small paper-white dot.
+        let thumb = UIGraphicsImageRenderer(size: CGSize(width: 36, height: 36)).image { context in
+            UIColor(ShapeInk.paper).setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 10, y: 10, width: 16, height: 16))
+        }
+        slider.setThumbImage(thumb, for: .normal)
         slider.accessibilityLabel = "定位年份"
         slider.accessibilityIdentifier = "shape.year"
         slider.addTarget(coordinator, action: #selector(Coordinator.began), for: .touchDown)
@@ -699,7 +714,7 @@ private struct ShapeTimePicker: View {
         .environment(\.calendar, ShapeClock.calendar(zone))
         .environment(\.timeZone, zone)
         .environment(\.locale, Locale(identifier: "zh_CN"))
-        .tint(ShapeInk.accent)
+        .tint(ShapeInk.paper)
         .preferredColorScheme(.dark)
         .presentationDetents([.medium, .large], selection: $detent)
     }

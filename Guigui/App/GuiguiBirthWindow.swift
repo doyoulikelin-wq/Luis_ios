@@ -305,7 +305,7 @@ struct ShapeNatalChartPanel: View {
                 if let solar = store.birthDetails?.overview.solar, !solar.isEmpty, store.canReadBirth {
                     Spacer(minLength: 0)
                     Text("公历  " + solar)
-                        .font(.footnote.monospacedDigit()).foregroundStyle(ShapeInk.secondary)
+                        .font(ShapeInk.song(13).monospacedDigit()).foregroundStyle(ShapeInk.secondary)
                 }
             }
             if !store.profileLoaded {
@@ -314,7 +314,7 @@ struct ShapeNatalChartPanel: View {
             } else if store.canReadBirth, let profile = store.profile {
                 if let details = store.birthDetails {
                     if !profile.hour_known {
-                        Text("出生时辰未填，时柱待定。").font(.footnote).foregroundStyle(GuiguiStyle.secondary)
+                        Text("出生时辰未填，时柱待定。").font(.footnote).foregroundStyle(ShapeInk.secondary)
                     }
                     BirthPillarTable(pillars: details.pillars, availableWidth: width, compact: true, summary: summary)
                         .accessibilityIdentifier("shape.natal.chart.table")
@@ -325,7 +325,7 @@ struct ShapeNatalChartPanel: View {
                 }
             } else {
                 Text("填写生辰资料后可查看本命排盘。")
-                    .font(.footnote).foregroundStyle(GuiguiStyle.secondary)
+                    .font(.footnote).foregroundStyle(ShapeInk.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -342,7 +342,7 @@ struct ShapeNatalChartPanel: View {
 
     private func failure(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(message).font(.footnote).foregroundStyle(GuiguiStyle.secondary)
+            Text(message).font(.footnote).foregroundStyle(ShapeInk.secondary)
             Button("重新载入排盘") { retry += 1 }
                 .font(.subheadline).frame(minHeight: 44)
                 .accessibilityIdentifier("shape.chart.retry")
@@ -456,6 +456,8 @@ private struct BirthPillarTable: View {
     @ScaledMetric(relativeTo: .footnote) private var labelWidth: CGFloat = 42
     @ScaledMetric(relativeTo: .footnote) private var minimumColumn: CGFloat = 55
     private let headings = ["年柱", "月柱", "日柱", "时柱"]
+    private var labelColor: Color { compact ? ShapeInk.secondary : GuiguiStyle.secondary }
+    private var labelFont: Font { compact ? ShapeInk.song(13) : .footnote }
 
     var body: some View {
         let column = max(minimumColumn, (availableWidth - labelWidth) / 4)
@@ -463,8 +465,8 @@ private struct BirthPillarTable: View {
         ScrollView(.horizontal) {
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
-                    Text("四柱").font(.footnote)
-                        .foregroundStyle(GuiguiStyle.secondary)
+                    Text("四柱").font(labelFont)
+                        .foregroundStyle(labelColor)
                         .frame(width: labelWidth, alignment: .leading)
                     ForEach(headings, id: \.self) { heading in
                         Text(heading).font(compact ? ShapeInk.song(15) : .subheadline.weight(.medium)).frame(width: column)
@@ -476,8 +478,8 @@ private struct BirthPillarTable: View {
                     Rectangle().fill(compact ? ShapeInk.line : BirthPalette.divider).frame(height: 0.6).accessibilityHidden(true)
                     HStack(alignment: summary ? .center : .top, spacing: 0) {
                         Text(row.rawValue)
-                            .font(.footnote)
-                            .foregroundStyle(GuiguiStyle.secondary)
+                            .font(labelFont)
+                            .foregroundStyle(labelColor)
                             .frame(width: labelWidth, alignment: .leading)
                         ForEach(headings.indices, id: \.self) { index in
                             let pillar = index < pillars.count ? pillars[index] : nil
@@ -548,34 +550,37 @@ private struct BirthPillarTable: View {
     private func cell(_ row: Row, _ pillar: GuiguiBirthPillar?) -> some View {
         if let p = pillar {
             switch row {
+            case .main where compact:
+                Text(p.mainStar).font(ShapeInk.song(15))
             case .stem, .branch:
                 let glyph = row == .stem ? p.stem : p.branch
                 let element = row == .stem ? p.stemElement : p.branchElement
                 VStack(spacing: 0) {
                     Text(glyph).font(compact ? ShapeInk.song(summary ? 22 : 25).weight(.medium) : .title.weight(.medium))
-                    if !summary { Text(element).font(.caption2) }
+                    if !summary { Text(element).font(compact ? ShapeInk.song(11) : .caption2) }
                 }
-                .foregroundStyle(compact ? NatalElement(rawValue: element)?.color ?? ShapeInk.paper : BirthPalette.element(element))
+                .foregroundStyle(compact ? ShapeInk.paper : BirthPalette.element(element))
             case .hidden, .stars:
                 VStack(spacing: 3) {
                     ForEach(Array(p.hiddenStems.enumerated()), id: \.offset) { _, item in
                         if row == .hidden {
-                            Text(item.stem + item.element).foregroundStyle(BirthPalette.element(item.element))
+                            Text(item.stem + item.element).foregroundStyle(compact ? ShapeInk.paper : BirthPalette.element(item.element))
                         } else {
                             Text(item.star)
                         }
                     }
                 }
+                .font(compact ? ShapeInk.song(15) : .subheadline)
             case .spirits:
                 VStack(spacing: 3) {
                     if p.spirits.isEmpty { Text("无") }
                     ForEach(p.spirits, id: \.self) { Text($0) }
                 }
-            case .void, .sound: BirthPalette.notation(row.spoken(p))
+            case .void, .sound: compact ? Text(row.spoken(p)) : BirthPalette.notation(row.spoken(p))
             default: Text(row.spoken(p))
             }
         } else {
-            Text("—").foregroundStyle(GuiguiStyle.secondary)
+            Text("—").foregroundStyle(labelColor)
         }
     }
 }

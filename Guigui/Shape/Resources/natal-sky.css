@@ -6,7 +6,7 @@
   font:14px/1.35 "Guigui Natal UI","PingFang SC",-apple-system,sans-serif;
   --serif:Song,"Songti SC",serif;
   -webkit-text-size-adjust:100%;
-  color:#f4ede1;background:#0d0b0f;
+  color:#e7e7e7;background:#0d0d0d url("shape-paper.png");
 }
 *{box-sizing:border-box}
 html,body,main{margin:0;width:100%;height:100%;overflow:hidden}
@@ -16,20 +16,27 @@ button{
   -webkit-appearance:none;appearance:none;cursor:pointer;touch-action:manipulation;
   font:inherit;color:inherit;border:0;background:transparent;padding:0;
 }
-button:focus-visible{outline:2px solid #e8c99a;outline-offset:-3px}
+button:focus-visible{outline:2px solid #ddd;outline-offset:-3px}
 #layers{
   display:grid;grid-template-columns:repeat(6,minmax(0,1fr));
-  margin:0 13px;align-items:center;border-bottom:1px solid #e0c49432;
+  margin:0 13px;align-items:center;border-bottom:1px solid #ffffff26;
 }
 #layers button{
-  font:500 16px var(--serif);letter-spacing:2px;padding-left:2px;color:#c9c1b8;
+  font:500 16px var(--serif);letter-spacing:2px;padding-left:2px;color:#acacac;
   position:relative;isolation:isolate;min-width:0;min-height:44px;
 }
-#layers button[aria-pressed=true]{color:#fff1da;font-weight:600}
+#layers button[aria-pressed=true]{color:#fafafa;font-weight:600}
 #layers button[aria-pressed=true]::before{
-  content:"";position:absolute;inset:5px 6px;z-index:-1;border-radius:4px;
-  background:radial-gradient(ellipse at 50% 25%,#424242,#303030);
-  box-shadow:inset 0 0 0 1px #606060,inset 0 0 0 2px #303030,inset 0 0 0 2.6px #969696b5;
+  content:"";position:absolute;inset:4px 2px;z-index:-1;
+  background:url("shape-wash.png") center/100% 100% no-repeat;
+}
+@keyframes inkSpread{
+  from{opacity:.35;transform:scale(.78,.82)}
+  to{opacity:1;transform:scale(1)}
+}
+@media(prefers-reduced-motion:no-preference){
+  #layers button[aria-pressed=true]::before{animation:inkSpread .22s ease-out}
+  #layers button,#tools button{transition:color .12s ease-out}
 }
 .scene{position:relative;min-width:0;min-height:0;overflow:hidden}
 .scene,.scene canvas,#starMap,#starMap button{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -48,21 +55,21 @@ canvas,#starMap{position:absolute;inset:0;display:block;width:100%;height:100%}
 #legend b{font-weight:400;color:#ded5ca;text-shadow:0 0 4px #000}
 #tools{
   display:flex;align-items:center;gap:4px;margin:0 15px;
-  border-top:1px solid #ead3b125;border-bottom:1px solid #ead3b13d;
+  border-top:1px solid #ffffff1a;border-bottom:1px solid #ffffff26;
 }
 #tools button{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   flex:0 0 auto;min-height:44px;min-width:44px;padding:0 7px;border-radius:8px;
-  font:500 15px var(--serif);color:#f1e8d6;white-space:nowrap;
+  font:500 15px var(--serif);color:#d0d0d0;white-space:nowrap;
 }
-#tools button:active{background:#ead3b120}
-#tools svg{width:19px;height:19px;fill:none;stroke:#e1c396;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+#layers button:active,#tools button:active{color:white}
+#tools svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
 #tools [id$="zoomOut"]{margin-left:auto}
-#tools [id$="zoomIn"] svg,#tools [id$="zoomOut"] svg,#tools [id$="reset"] svg{stroke:#ece5db;width:20px;height:20px}
+#tools [id$="zoomIn"] svg,#tools [id$="zoomOut"] svg,#tools [id$="reset"] svg{width:20px;height:20px}
 @media(max-width:380px){
   #layers{margin-inline:7px}
   #layers button{font-size:15px}
-  #layers button[aria-pressed=true]::before{inset:6px 3px}
+  #layers button[aria-pressed=true]::before{inset:5px 2px}
   #tools{gap:1px;margin-inline:8px}
   #tools button{padding-inline:4px;font-size:14px}
   #tools svg{width:17px;height:17px}

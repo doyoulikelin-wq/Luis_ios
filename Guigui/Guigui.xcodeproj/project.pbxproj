@@ -59,6 +59,8 @@
 		DEBB05DA7EA049C1C301B797 /* renderer.js in Resources */ = {isa = PBXBuildFile; fileRef = 28A53F80E4901E4288C044B1 /* renderer.js */; };
 		186B3907DD6BE0BEA0FAFCD6 /* natal-sky.html in Resources */ = {isa = PBXBuildFile; fileRef = EFEF4E6EAC42977867C692F5 /* natal-sky.html */; };
 		36A9239D3D397AB32FAA07A8 /* natal-sky.css in Resources */ = {isa = PBXBuildFile; fileRef = 60681C3CEDB969C0449D739E /* natal-sky.css */; };
+		633DF980F854AD049092A615 /* shape-paper.png in Resources */ = {isa = PBXBuildFile; fileRef = 96A79A86E60D4B5197678CCE /* shape-paper.png */; };
+		4023F0F266334AF2B333990B /* shape-wash.png in Resources */ = {isa = PBXBuildFile; fileRef = DC43ECBA41A64C338AE16A68 /* shape-wash.png */; };
 		88C30EF695FA479C842B6E20 /* natal-particles.js in Resources */ = {isa = PBXBuildFile; fileRef = 7B85886541F44866B19639A7 /* natal-particles.js */; };
 		05F4F3182366DAB181A3FD98 /* natal-sky.js in Resources */ = {isa = PBXBuildFile; fileRef = CD9EABF7A21ACAFC7F839DBD /* natal-sky.js */; };
 		CCE1207B9173508B4CE54F7F /* GuiguiLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AB26B78BAFCD3DB6BE56CCE /* GuiguiLiveActivity.swift */; };
@@ -164,6 +166,8 @@
 		28A53F80E4901E4288C044B1 /* renderer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "renderer.js"; sourceTree = "<group>"; };
 		EFEF4E6EAC42977867C692F5 /* natal-sky.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "natal-sky.html"; sourceTree = "<group>"; };
 		60681C3CEDB969C0449D739E /* natal-sky.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "natal-sky.css"; sourceTree = "<group>"; };
+		96A79A86E60D4B5197678CCE /* shape-paper.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "shape-paper.png"; sourceTree = "<group>"; };
+		DC43ECBA41A64C338AE16A68 /* shape-wash.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "shape-wash.png"; sourceTree = "<group>"; };
 		7B85886541F44866B19639A7 /* natal-particles.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "natal-particles.js"; sourceTree = "<group>"; };
 		CD9EABF7A21ACAFC7F839DBD /* natal-sky.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "natal-sky.js"; sourceTree = "<group>"; };
 		8FC05CB1CC66974EC04B3C41 /* guigui-pillar-table.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "guigui-pillar-table.js"; sourceTree = "<group>"; };
@@ -259,6 +263,8 @@
 				28A53F80E4901E4288C044B1 /* renderer.js */,
 				EFEF4E6EAC42977867C692F5 /* natal-sky.html */,
 				60681C3CEDB969C0449D739E /* natal-sky.css */,
+				96A79A86E60D4B5197678CCE /* shape-paper.png */,
+				DC43ECBA41A64C338AE16A68 /* shape-wash.png */,
 				7B85886541F44866B19639A7 /* natal-particles.js */,
 				CD9EABF7A21ACAFC7F839DBD /* natal-sky.js */,
 				5ECDF579394A1F6E5B7140C8 /* taoniq-engine.js */,
@@ -550,6 +556,8 @@
 				DEBB05DA7EA049C1C301B797 /* renderer.js in Resources */,
 				186B3907DD6BE0BEA0FAFCD6 /* natal-sky.html in Resources */,
 				36A9239D3D397AB32FAA07A8 /* natal-sky.css in Resources */,
+				633DF980F854AD049092A615 /* shape-paper.png in Resources */,
+				4023F0F266334AF2B333990B /* shape-wash.png in Resources */,
 				88C30EF695FA479C842B6E20 /* natal-particles.js in Resources */,
 				05F4F3182366DAB181A3FD98 /* natal-sky.js in Resources */,
 				CDDB52720AA358A760CDAD80 /* guigui-pillar-table.js in Resources */,
