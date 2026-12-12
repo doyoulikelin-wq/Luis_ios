@@ -1,0 +1,1470 @@
+import XCTest
+import UIKit
+import UniformTypeIdentifiers
+
+/// Supply a temporary, dedicated QA account via GUIGUI_UI_FIXTURE in the runner
+/// environment. Untargeted GUI tests never send credentials or questions.
+final class GuiguiFlowUITests: XCTestCase {
+    private struct Fixture: Decodable { let phone: String; let username: String; let password: String }
+    private let app = XCUIApplication()
+    private let board = UIPasteboard.general
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private func fixture() throws -> Fixture {
+        guard let file = ProcessInfo.processInfo.environment["GUIGUI_UI_FIXTURE"], !file.isEmpty else {
+            throw XCTSkip("仅在显式提供独立验收账号时运行。")
+        }
+        return try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: URL(fileURLWithPath: file)))
+    }
+
+    private func snapshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// The test log contains the shortcut, never the pasted string.
+    private func paste(_ text: String, into field: XCUIElement) {
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        board.setItems([[UTType.plainText.identifier: text]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(20)])
+        field.tap()
+        Thread.sleep(forTimeInterval: 0.35)
+        field.typeKey("v", modifierFlags: [.command])
+        if matchesInput(field, text) { return }
+        field.press(forDuration: 1.05)
+        let pasteLabels = NSPredicate(format: "label IN %@", ["粘贴", "Paste"])
+        let action = app.descendants(matching: .any).matching(pasteLabels).firstMatch
+        if action.waitForExistence(timeout: 2) { action.tap() }
+        for host in [app, springboard] {
+            let allow = host.buttons.matching(NSPredicate(format: "label IN %@", ["允许粘贴", "Allow Paste"])).firstMatch
+            if allow.exists { allow.tap() }
+        }
+        XCTAssertTrue(matchesInput(field, text), "已输入验收内容")
+    }
+
+    private func matchesInput(_ field: XCUIElement, _ text: String) -> Bool {
+        guard let current = field.value as? String else { return false }
+        if field.elementType == .secureTextField { return current.count == text.count && current != field.placeholderValue }
+        return current == text
+    }
+
+    private func tap(_ element: XCUIElement, _ timeout: TimeInterval = 15,
+                     file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: timeout), "应显示操作入口", file: file, line: line)
+        element.tap()
+    }
+
+    private func setSwitch(_ identifier: String, enabled: Bool) {
+        let item = app.switches[identifier].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 10))
+        let value = enabled ? "1" : "0"
+        if item.value as? String != value {
+            item.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: item)
+            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 4), .completed)
+        }
+        XCTAssertEqual(item.value as? String, value)
+    }
+
+    private func waitForHome() {
+        let home = app.buttons["home.settings"]
+        let consent = app.alerts.buttons["暂不开启"]
+        for _ in 0..<12 {
+            for host in [app, springboard] {
+                let later = host.buttons.matching(NSPredicate(format: "label IN %@", ["以后", "Not Now"])).firstMatch
+                if later.exists { later.tap() }
+            }
+            if consent.exists { consent.tap() }
+            if home.exists, home.isHittable { break }
+            Thread.sleep(forTimeInterval: 0.35)
+        }
+        XCTAssertTrue(home.waitForExistence(timeout: 20))
+    }
+
+    private func closeSettings() { tap(app.buttons["完成"].firstMatch) }
+
+    private func leaveLoggedOut() {
+        if app.buttons["home.settings"].exists { app.buttons["home.settings"].tap() }
+        if app.buttons["settings.logout"].exists { app.buttons["settings.logout"].tap() }
+    }
+
+    #if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
+    private var fixturePort: String {
+        ProcessInfo.processInfo.environment["GUIGUI_STREAM_TEST_PORT"] ?? "19737"
+    }
+
+    private func signalFixture(_ path: String) {
+        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(fixturePort)/\(path)")!)
+        request.httpMethod = "POST"
+        let ready = expectation(description: "本机分块服务已确认 " + path)
+        URLSession.shared.dataTask(with: request) { _, response, error in
+            XCTAssertNil(error); XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200); ready.fulfill()
+        }.resume()
+        wait(for: [ready], timeout: 5)
+    }
+
+    private func launchStreamFixture(birthMode: String? = nil, observeCompanion: Bool = false) {
+        signalFixture("reset")
+        if let birthMode { signalFixture("birth/" + birthMode) }
+        if observeCompanion { signalFixture("companion/start") }
+        app.launchEnvironment["GUIGUI_STREAM_TEST_PORT"] = fixturePort
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        if app.textFields["login.username"].waitForExistence(timeout: 3) {
+            let phone = app.textFields["login.phone"]
+            phone.tap(); phone.typeText("13900000001")
+            app.textFields["login.username"].tap(); app.textFields["login.username"].typeText("streamQA")
+            let password = app.secureTextFields["login.password"]
+            password.tap(); password.typeText("StreamFixture720!")
+            tap(app.buttons["login.submit"])
+        }
+        waitForHome()
+    }
+
+    private func showBirthItem(_ item: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<9 {
+            if item.exists && item.isHittable { return }
+            app.swipeUp()
+        }
+        XCTFail("滚动后应能看到目标项目", file: file, line: line)
+    }
+
+    private func birthCell(_ label: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    func testHomeSuggestedQuestionsUseNormalConversation() {
+        launchStreamFixture(birthMode: "empty")
+        let questions = ["八字里的日主怎么看？", "大运和流年有什么区别？"]
+        let buttons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "home.question."))
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        XCTAssertEqual(buttons.count, questions.count)
+        for (index, question) in questions.enumerated() {
+            let suggestion = app.buttons["home.question." + String(index)]
+            XCTAssertTrue(suggestion.waitForExistence(timeout: 6))
+            XCTAssertEqual(suggestion.label, question)
+            XCTAssertLessThanOrEqual(suggestion.frame.maxY, input.frame.minY + 2)
+            XCTAssertLessThan(input.frame.height, app.frame.height * 0.22)
+            if index == 0 { snapshot("形状-新首页") }
+            tap(suggestion)
+            let answer = app.staticTexts.containing(NSPredicate(format: "label == %@", "收到完整回答：" + question)).firstMatch
+            XCTAssertTrue(answer.waitForExistence(timeout: 15))
+            XCTAssertTrue(app.staticTexts[question].exists)
+            XCTAssertEqual(buttons.count, 0)
+            if index == 0 {
+                tap(app.buttons["home.history"])
+                tap(app.buttons["history.new"])
+            }
+        }
+        signalFixture("suggestions/check")
+    }
+
+    private func skyControl(_ id: String, _ names: [String]) -> XCUIElement {
+        let labels = names.map { NSPredicate(format: "label == %@", $0) }
+        let choices = [NSPredicate(format: "identifier == %@", id)] + labels
+        return app.webViews.descendants(matching: .any)
+            .matching(NSCompoundPredicate(orPredicateWithSubpredicates: choices)).firstMatch
+    }
+
+    private func nativeChannel(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@",
+                                         "shape.sky.link", name)).firstMatch
+    }
+
+    private func revealYearSlider(file: StaticString = #filePath, line: UInt = #line) {
+        let inspector = app.scrollViews["shape.inspector"]
+        let slider = app.sliders["shape.year"]
+        let bounds = inspector.frame.intersection(app.frame)
+        // A small exposed edge qualifies as hittable, while the thumb's center is still offscreen.
+        // Scroll inside the inspector so the pinchable canvas keeps its camera.
+        let safeBottom = min(bounds.maxY, app.frame.maxY - 32)
+        for _ in 0..<5 {
+            let box = slider.frame
+            if box.minY >= bounds.minY + 2 && box.maxY <= safeBottom - 2 && slider.isHittable { return }
+            let swipeUp = box.maxY > safeBottom - 2
+            let start = inspector.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: swipeUp ? 0.75 : 0.24))
+            let end = inspector.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: swipeUp ? 0.24 : 0.75))
+            start.press(forDuration: 0.10, thenDragTo: end)
+        }
+        XCTFail("年份滑块未完整进入下方可操作区域，控件 \(slider.frame)，下边界 \(safeBottom)", file: file, line: line)
+    }
+
+    private func checkSkyHeight(_ state: String, file: StaticString = #filePath, line: UInt = #line) {
+        let screen = app.frame
+        let sky = app.webViews.firstMatch.frame
+        let inspector = app.scrollViews["shape.inspector"].frame.intersection(screen)
+        let target = screen.height * 2 / 3
+        print(String(format: "ShapeGeometry %@ screen=%.2fx%.2f skyY=%.2f skyHeight=%.2f expected=%.2f ratio=%.5f inspectorHeight=%.2f",
+                     state, screen.width, screen.height, sky.minY, sky.height, target, sky.height / screen.height, inspector.height))
+        XCTAssertEqual(sky.height, target, accuracy: 1.0, state + "整窗高度应为屏幕的三分之二", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(inspector.minY + 1, sky.maxY, "下方内容在星图之后", file: file, line: line)
+        XCTAssertGreaterThan(inspector.height, 44, "屏幕须留出可见可滚动的原生内容", file: file, line: line)
+    }
+
+    func testNatalElementMapAndCoreInteractions() {
+        launchStreamFixture(birthMode: "known")
+        tap(app.buttons["home.shape"])
+
+        func containsParticleCloud(_ shot: XCUIScreenshot) -> Bool {
+            // WebKit can expose its controls one frame before its Canvas has been composited.
+            guard let image = shot.image.cgImage else { return false }
+            let width = 48, height = 92
+            var pixels = [UInt8](repeating: 0, count: width * height * 4)
+            let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+                guard let context = CGContext(data: buffer.baseAddress, width: width, height: height,
+                                              bitsPerComponent: 8, bytesPerRow: width * 4,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+                context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+                return true
+            }
+            guard drawn else { return false }
+            var colored = 0
+            for y in 22..<68 {
+                for x in 4..<44 {
+                    let k = (y * width + x) * 4
+                    let lo = min(pixels[k], pixels[k + 1], pixels[k + 2])
+                    let hi = max(pixels[k], pixels[k + 1], pixels[k + 2])
+                    if hi > 65 && hi - lo > 28 { colored += 1 }
+                }
+            }
+            return colored > 12
+        }
+        func screen(_ name: String) {
+            var shot = XCUIScreen.main.screenshot()
+            let limit = Date().addingTimeInterval(12)
+            while !containsParticleCloud(shot) && Date() < limit {
+                Thread.sleep(forTimeInterval: 0.28)
+                shot = XCUIScreen.main.screenshot()
+            }
+            XCTAssertTrue(containsParticleCloud(shot), "截图中应可见实际粒子图")
+            checkSkyHeight(name)
+            let image = XCTAttachment(screenshot: shot)
+            image.name = name
+            image.lifetime = .keepAlways
+            add(image)
+        }
+        func press(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+            XCTAssertTrue(element.exists || element.waitForExistence(timeout: 15), "应显示星图操作", file: file, line: line)
+            element.tap()
+        }
+        let core = skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"])
+        XCTAssertTrue(core.waitForExistence(timeout: 70))
+        screen("01-星图总览")
+        let back = skyControl("shape.natal.overview", ["返回总览"])
+        let grow = skyControl("shape.natal.zoomIn", ["放大轨迹"])
+        let reset = skyControl("shape.natal.reset", ["复位视角", "重置视角"])
+        for (key, glyph, name) in [("core","核","02-中央合核"), ("wood","木","03-木行分轨"),
+                                    ("water","水",""), ("metal","金",""), ("fire","火",""), ("earth","土","")] {
+            let entry = key == "core" ? core : skyControl("shape.natal." + key, [glyph + "，查看三维分轨"])
+            press(entry)
+            XCTAssertTrue(back.exists || back.waitForExistence(timeout: 12))
+            press(grow)
+            if !name.isEmpty {
+                let plot = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label == %@", "shape.natal.cloud", (key == "core" ? "五行合核" : glyph + "行分轨") + "，可旋转缩放")).firstMatch
+                if plot.exists && plot.isHittable {
+                    let start = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.36, dy: 0.46))
+                    let end = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.64, dy: 0.49))
+                    start.press(forDuration: 0.12, thenDragTo: end)
+                }
+                screen(name)
+            }
+            if reset.exists { press(reset) }
+            press(back)
+            XCTAssertTrue(core.exists || core.waitForExistence(timeout: 10))
+        }
+
+        for (key, name) in [("dayun", "大运"), ("month", "流月"), ("day", "流日"), ("hour", "流时"), ("year", "流年")] {
+            press(skyControl("shape.sky." + key, [name]))
+            let channels = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "shape.sky.link"))
+            XCTAssertTrue(channels.firstMatch.exists || channels.firstMatch.waitForExistence(timeout: 30), name + "应有可选择的干支作用")
+        }
+        let stem = nativeChannel("天干")
+        let branch = nativeChannel("地支")
+        press(stem)
+        screen("04-流年天干")
+        press(branch)
+        screen("05-流年地支")
+        press(skyControl("shape.sky.natal", ["本命", "只看本命"]))
+        XCTAssertTrue(core.exists || core.waitForExistence(timeout: 10))
+    }
+
+    func testPausedAnnualCoreAndElementRespondToYearChanges() throws {
+        launchStreamFixture(birthMode: "known")
+        tap(app.buttons["home.shape"])
+        let core = skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"])
+        XCTAssertTrue(core.waitForExistence(timeout: 65))
+        tap(skyControl("shape.sky.year", ["流年"]))
+        XCTAssertTrue(nativeChannel("天干").waitForExistence(timeout: 45))
+        tap(skyControl("motion", ["暂停动画"]))
+        let resume = skyControl("motion", ["继续动画"])
+        XCTAssertTrue(resume.exists)
+        let slider = app.sliders["shape.year"]
+        let clock = app.staticTexts["shape.time"]
+        let plot = app.webViews.images.firstMatch
+        let back = skyControl("shape.natal.overview", ["返回总览"])
+
+        // Only compare rendered particles: exclude glyphs near the canvas edges,
+        // the clock, accessibility text and the rest of the native inspector.
+        func pixels() throws -> [UInt8] {
+            let image = try XCTUnwrap(plot.screenshot().image.cgImage)
+            let rect = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+                .insetBy(dx: CGFloat(image.width) * 0.09, dy: CGFloat(image.height) * 0.16)
+            let center = try XCTUnwrap(image.cropping(to: rect.integral))
+            let side = 112
+            var data = [UInt8](repeating: 0, count: side * side * 4)
+            try data.withUnsafeMutableBytes { buffer in
+                let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: side, height: side,
+                                                     bitsPerComponent: 8, bytesPerRow: side * 4,
+                                                     space: CGColorSpaceCreateDeviceRGB(),
+                                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.interpolationQuality = .high
+                context.draw(center, in: CGRect(x: 0, y: 0, width: side, height: side))
+            }
+            return data
+        }
+        func pixelDifference(_ a: [UInt8], _ b: [UInt8]) -> Double {
+            var changed = 0
+            for i in stride(from: 0, to: a.count, by: 4) {
+                if (0..<3).contains(where: { abs(Int(a[i + $0]) - Int(b[i + $0])) > 12 }) { changed += 1 }
+            }
+            return Double(changed) / Double(a.count / 4)
+        }
+        let birth = try XCTUnwrap(ISO8601DateFormatter().date(from: "2000-12-22T01:36:00Z"))
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd  HH:mm:ss"
+        let birthTime = formatter.string(from: birth)
+        func waitForReading(_ dateMatches: @escaping (String) -> Bool) {
+            let sought = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                dateMatches(clock.label) && self.app.buttons["shape.ask"].isEnabled
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [sought], timeout: 25), .completed)
+        }
+        func returnToBirth() {
+            // The saved birth instant is an exact bookmark across repeated visits, in any observation timezone.
+            revealYearSlider()
+            tap(app.buttons["shape.locate"])
+            tap(app.buttons["shape.birthTime"])
+            tap(app.buttons["shape.apply"])
+            waitForReading { $0 == birthTime }
+        }
+        func seekOtherYear() {
+            revealYearSlider()
+            slider.adjust(toNormalizedSliderPosition: 0.72)
+            waitForReading { $0.contains("-01-01") && $0.prefix(4) != birthTime.prefix(4) }
+        }
+        func waitForPixels(_ accepts: ([UInt8]) -> Bool) throws -> [UInt8] {
+            let limit = Date().addingTimeInterval(14)
+            var latest = try pixels()
+            while !accepts(latest) && Date() < limit {
+                Thread.sleep(forTimeInterval: 0.20)
+                latest = try pixels()
+            }
+            return latest
+        }
+
+        returnToBirth()
+        for (name, entry, title) in [("中央", core, "核"), ("木行", skyControl("shape.natal.wood", ["木，查看三维分轨"]), "木")] {
+            tap(entry)
+            XCTAssertTrue(back.waitForExistence(timeout: 12))
+            tap(skyControl("shape.natal.zoomIn", ["放大轨迹"]))
+            let from = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.51))
+            let to = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.56, dy: 0.48))
+            from.press(forDuration: 0.12, thenDragTo: to)
+            let a = try pixels()
+            Thread.sleep(forTimeInterval: 0.65)
+            XCTAssertLessThan(try pixelDifference(a, pixels()), 0.002, "暂停后的画布应稳定")
+            let clockA = clock.label
+            snapshot("11-" + name + "-时刻A")
+            seekOtherYear()
+            let b = try waitForPixels { pixelDifference(a, $0) > 0.008 }
+            let change = pixelDifference(a, b)
+            print("FlowDetailPixels \(name) \(clockA) / \(clock.label) changed=\(change)")
+            XCTAssertGreaterThan(change, 0.008, name + "的流年粒子应随跨年调时改变")
+            XCTAssertTrue(back.exists && resume.exists)
+            XCTAssertTrue(app.staticTexts["shape.reading.title"].label.contains(title), "保留所选详情")
+            snapshot("12-" + name + "-时刻B")
+            returnToBirth()
+            XCTAssertEqual(clock.label, clockA)
+            let restored = try waitForPixels { pixelDifference(a, $0) < 0.003 }
+            XCTAssertLessThan(pixelDifference(a, restored), 0.003, "同一时刻应恢复原图和手动相机角度")
+            tap(back)
+        }
+    }
+
+    func testShapeFlowDateAndProfileStates() {
+        launchStreamFixture(birthMode: "known")
+        let entry = app.buttons["home.shape"]
+        XCTAssertLessThan(entry.frame.midX, app.buttons["home.birth"].frame.midX)
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        input.tap(); input.typeText("keep this draft")
+        tap(entry)
+        let natal = skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"])
+        let annual = skyControl("shape.sky.year", ["流年"])
+        let inspector = app.scrollViews["shape.inspector"]
+        let chart = app.staticTexts["shape.natal.chart.title"]
+        let clock = app.staticTexts["shape.time"]
+        let year = app.sliders["shape.year"]
+        let present = app.buttons["shape.present"]
+        let locate = app.buttons["shape.locate"]
+        let reading = app.staticTexts["shape.reading.title"]
+        XCTAssertTrue(natal.waitForExistence(timeout: 65))
+        XCTAssertTrue(chart.waitForExistence(timeout: 30))
+        XCTAssertTrue(inspector.exists)
+        for (position, pair) in [("年柱", "庚辰"), ("月柱", "戊子"), ("日柱", "甲寅"), ("时柱", "己巳")] {
+            for (field, glyph) in zip(["天干", "地支"], pair) {
+                let cell = birthCell(position + field)
+                XCTAssertTrue(cell.exists || cell.waitForExistence(timeout: 30))
+                XCTAssertTrue((cell.value as? String)?.hasPrefix(String(glyph)) == true, position + field)
+            }
+        }
+        XCTAssertFalse(app.buttons["shape.mode.natal"].exists)
+        XCTAssertFalse(app.buttons["shape.mode.flow"].exists)
+        let corePoint = natal.frame
+        let webFrame = app.webViews.firstMatch.frame
+        func assertPinned(file: StaticString = #filePath, line: UInt = #line) {
+            XCTAssertEqual(natal.frame.midY, corePoint.midY, accuracy: 1.5, "中央核固定", file: file, line: line)
+            XCTAssertEqual(natal.frame.midX, corePoint.midX, accuracy: 1.5, file: file, line: line)
+            let currentWeb = app.webViews.firstMatch.frame
+            XCTAssertEqual(currentWeb.minY, webFrame.minY, accuracy: 1.5, "上方图起点固定", file: file, line: line)
+            XCTAssertEqual(currentWeb.height, webFrame.height, accuracy: 1.5, "上方图高度固定", file: file, line: line)
+        }
+        func swipeInspector(up: Bool) {
+            let start = inspector.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: up ? 0.84 : 0.19))
+            let end = inspector.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: up ? 0.20 : 0.82))
+            start.press(forDuration: 0.10, thenDragTo: end)
+        }
+        let titleY = chart.frame.midY
+        snapshot("06-本命排盘")
+        swipeInspector(up: true)
+        XCTAssertTrue(!chart.isHittable || abs(titleY - chart.frame.midY) > 8, "下方排盘可以独立滚动")
+        assertPinned()
+        checkSkyHeight("排盘滚动后")
+        snapshot("10-排盘向下滚动后")
+        tap(annual)
+        XCTAssertTrue(clock.waitForExistence(timeout: 30))
+        XCTAssertTrue(nativeChannel("天干").waitForExistence(timeout: 45))
+        XCTAssertTrue(reading.exists)
+        let caption = inspector.staticTexts["shape.reading.caption"]
+        XCTAssertTrue(caption.isHittable, "首次看到流年应能直接读到五行核及作用关系")
+        XCTAssertTrue(caption.label.contains("核亮起"))
+        XCTAssertLessThan(caption.frame.midY, clock.frame.midY)
+        revealYearSlider()
+        XCTAssertTrue(year.isHittable)
+        assertPinned()
+        let timeY = clock.frame.midY
+        let yearY = year.frame.midY
+        func assertTimeRowsStable(file: StaticString = #filePath, line: UInt = #line) {
+            assertPinned(file: file, line: line)
+            XCTAssertEqual(clock.frame.midY, timeY, accuracy: 1.5, "观测时刻位置稳定", file: file, line: line)
+            XCTAssertEqual(year.frame.midY, yearY, accuracy: 1.5, "年份滑块位置稳定", file: file, line: line)
+            let selectedYear = String(clock.label.prefix(4))
+            XCTAssertEqual(year.value as? String, selectedYear + "年", "滑块与观测时刻一致", file: file, line: line)
+            XCTAssertEqual(app.staticTexts["shape.year.value"].label, selectedYear, "可见年份与观测时刻一致", file: file, line: line)
+        }
+        tap(locate)
+        XCTAssertTrue(app.buttons["shape.apply"].waitForExistence(timeout: 10))
+        snapshot("07-定位日期")
+        tap(app.buttons["shape.birthTime"]); tap(app.buttons["shape.apply"])
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd  HH:mm:ss"
+        let birth = ISO8601DateFormatter().date(from: "2000-12-22T01:36:00Z")!
+        func waitUI(_ description: String, timeout: TimeInterval = 30, _ condition: @escaping () -> Bool) {
+            let observed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [observed], timeout: timeout), .completed, description)
+        }
+        waitUI("出生时间应与账号保存的上海时钟换算一致") {
+            clock.label == formatter.string(from: birth) && reading.label.contains("庚辰") && present.isEnabled
+        }
+        assertTimeRowsStable()
+        let birthYearTitle = reading.label
+        for position in [0.16, 0.71] {
+            revealYearSlider()
+            let oldClock = clock.label, oldTitle = reading.label
+            year.adjust(toNormalizedSliderPosition: CGFloat(position))
+            waitUI("调年后应定位到一月一日，并刷新实际流年干支", timeout: 75) {
+                guard clock.label != oldClock, clock.label.contains("-01-01"),
+                      let y = Int(clock.label.prefix(4)), reading.label != oldTitle else { return false }
+                // January 1 precedes 立春. 1984 is the 甲子 year.
+                let index = (y - 1 - 1984) % 60
+                let pair = String(Array("甲乙丙丁戊己庚辛壬癸")[index % 10]) + String(Array("子丑寅卯辰巳午未申酉戌亥")[index % 12])
+                return reading.label.contains(pair) && self.nativeChannel("天干").exists && self.nativeChannel("地支").exists
+            }
+            assertTimeRowsStable()
+        }
+        XCTAssertNotEqual(birthYearTitle, reading.label)
+        tap(present)
+        waitUI("到此刻后年份和干支应刷新") {
+            clock.label.hasPrefix(String(Calendar.current.component(.year, from: Date()))) &&
+            self.nativeChannel("天干").exists
+        }
+        assertTimeRowsStable()
+        snapshot("08-当前流年")
+        swipeInspector(up: false)
+        XCTAssertTrue(caption.isHittable)
+        let captionY = caption.frame.minY
+        swipeInspector(up: false)
+        XCTAssertEqual(caption.frame.minY, captionY, accuracy: 1.5, "关系始终在详情顶端")
+        XCTAssertTrue(nativeChannel("天干").isHittable && nativeChannel("地支").isHittable)
+        XCTAssertFalse(caption.label.isEmpty)
+        let removed = NSPredicate(format: "identifier IN %@ OR identifier BEGINSWITH %@ OR label IN %@",
+                                  ["shape.continuous", "shape.play"], "shape.speed.",
+                                  ["连续演化", "连续演化轨迹", "演化速度", "大运速", "年速", "月速", "日速", "时速"])
+        XCTAssertFalse(inspector.descendants(matching: .any).matching(removed).firstMatch.exists)
+        assertPinned()
+        snapshot("09-流年首屏干支说明")
+        tap(app.buttons["shape.back"])
+        XCTAssertTrue(input.waitForExistence(timeout: 6))
+        XCTAssertEqual(input.value as? String, "keep this draft")
+
+        for mode in ["empty", "unknown"] {
+            app.terminate()
+            launchStreamFixture(birthMode: mode)
+            tap(entry)
+            let edit = app.buttons["shape.edit"]
+            XCTAssertTrue(edit.waitForExistence(timeout: 12))
+            XCTAssertFalse(natal.exists)
+            XCTAssertFalse(annual.exists)
+            tap(edit)
+            XCTAssertTrue(app.buttons["profile.save"].waitForExistence(timeout: 10))
+            tap(app.navigationBars.buttons.element(boundBy: 0))
+            XCTAssertTrue(edit.waitForExistence(timeout: 8))
+            tap(app.buttons["shape.back"])
+            XCTAssertTrue(input.waitForExistence(timeout: 8))
+        }
+    }
+
+    func testBirthWindowShowsSourceFieldsAndReturnsToSameChat() {
+        launchStreamFixture(birthMode: "known")
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        input.tap(); input.typeText("chart visit")
+        tap(app.buttons["chat.send"])
+        let reply = app.staticTexts.containing(NSPredicate(format: "label == %@", "收到完整回答：chart visit")).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 12))
+        input.tap(); input.typeText("keep my draft")
+        tap(app.buttons["home.birth"])
+        XCTAssertTrue(app.buttons["birth.info"].waitForExistence(timeout: 8))
+        let date = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "公历", "09:36")).firstMatch
+        XCTAssertTrue(date.waitForExistence(timeout: 12))
+        snapshot("命盘-基本信息")
+        let birthPlace = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "出生地", "上海")).firstMatch
+        XCTAssertTrue(birthPlace.exists)
+        tap(app.buttons["birth.pillars"])
+        for (label, value) in [("年柱天干","庚金"),("月柱地支","子水"),("日柱主星","元男"),("时柱藏干","丙火、庚金、戊土")] {
+            let cell = birthCell(label)
+            XCTAssertTrue(cell.waitForExistence(timeout: 6))
+            XCTAssertEqual(cell.value as? String, value)
+        }
+        snapshot("命盘-基本排盘")
+        let hourSpirits = birthCell("时柱神煞")
+        showBirthItem(hourSpirits)
+        XCTAssertTrue((hourSpirits.value as? String)?.contains("天厨贵人") == true)
+        let avatar = app.buttons["birth.chat"].firstMatch
+        showBirthItem(avatar)
+        snapshot("命盘-癸癸返回入口")
+        tap(avatar)
+        XCTAssertTrue(input.waitForExistence(timeout: 8))
+        XCTAssertEqual(input.value as? String, "keep my draft")
+        XCTAssertTrue(reply.exists)
+        XCTAssertFalse(app.buttons["birth.pillars"].exists)
+        signalFixture("birth/check-single-turn")
+    }
+
+    func testBirthInfoAvatarReturnsToChatAndEditedHourRefreshesChart() {
+        launchStreamFixture(birthMode: "editable")
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        input.tap(); input.typeText("chart visit")
+        tap(app.buttons["chat.send"])
+        let reply = app.staticTexts.containing(NSPredicate(format: "label == %@", "收到完整回答：chart visit")).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 10))
+        tap(app.buttons["home.birth"])
+        let date = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "公历", "09:36")).firstMatch
+        XCTAssertTrue(date.waitForExistence(timeout: 12))
+        let avatar = app.buttons["birth.chat"].firstMatch
+        showBirthItem(avatar)
+        // Scroll to the page end so the reference fields below the character are visible as well.
+        app.swipeUp()
+        showBirthItem(avatar)
+        snapshot("命盘-基本信息与癸癸")
+        tap(avatar)
+        XCTAssertTrue(reply.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["birth.info"].exists)
+        signalFixture("birth/check-single-turn")
+
+        tap(app.buttons["home.birth"])
+        tap(app.buttons["birth.edit"])
+        setSwitch("profile.hourKnown", enabled: false)
+        tap(app.buttons["profile.save"])
+        XCTAssertTrue(app.staticTexts["birth.unknownHour"].waitForExistence(timeout: 15))
+        tap(app.buttons["birth.pillars"])
+        let hour = birthCell("时柱天干")
+        XCTAssertTrue(hour.waitForExistence(timeout: 6))
+        XCTAssertEqual(hour.value as? String, "待定")
+        XCTAssertEqual(birthCell("日柱天干").value as? String, "甲木")
+        signalFixture("birth/check-edited-hour")
+    }
+
+    func testBirthWindowShowsUnknownHourAndEmptyProfile() {
+        launchStreamFixture(birthMode: "unknown")
+        tap(app.buttons["home.birth"])
+        XCTAssertTrue(app.staticTexts["birth.unknownHour"].waitForExistence(timeout: 12))
+        tap(app.buttons["birth.pillars"])
+        XCTAssertEqual(birthCell("时柱天干").value as? String, "待定")
+        XCTAssertEqual(birthCell("日柱天干").value as? String, "甲木")
+        snapshot("命盘-时辰未知")
+        app.terminate()
+        launchStreamFixture(birthMode: "empty")
+        tap(app.buttons["home.birth"])
+        XCTAssertTrue(app.buttons["填写生辰资料"].waitForExistence(timeout: 12))
+        tap(app.buttons["birth.chat"].firstMatch)
+        XCTAssertTrue(app.buttons["home.birth"].waitForExistence(timeout: 8))
+    }
+
+    func testImmediateFollowupsAfterLongStreamingAnswersWithKeyboard() {
+        exerciseImmediateFollowups(composeDuringStreaming: true)
+    }
+
+    func testFollowupsTypedAfterCompletedLongAnswer() {
+        exerciseImmediateFollowups(composeDuringStreaming: false)
+    }
+
+    func testReopenLongHistoryLoadEarlierAndFollowUp() {
+        launchStreamFixture(birthMode: "known")
+        signalFixture("history/seed")
+        tap(app.buttons["home.history"])
+        tap(app.buttons["history.open.older"])
+        let area = app.scrollViews.firstMatch
+        let last = app.staticTexts["chat.answer.old-44"]
+        XCTAssertTrue(last.waitForExistence(timeout: 8))
+        let oldest = app.staticTexts["chat.answer.old-2"]
+        let earlier = app.buttons["chat.earlier"]
+        XCTAssertFalse(oldest.exists)
+        for _ in 0..<10 where !earlier.isHittable { area.swipeDown() }
+        XCTAssertTrue(earlier.isHittable)
+        tap(earlier)
+        for _ in 0..<5 where !oldest.isHittable { area.swipeDown() }
+        XCTAssertTrue(oldest.isHittable)
+        XCTAssertEqual(oldest.label, "历史第2条")
+        XCTAssertFalse(earlier.exists)
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        input.tap(); input.typeText("history followup")
+        tap(app.buttons["chat.send"])
+        let answer = app.staticTexts.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label == %@", "chat.answer.", "收到完整回答：history followup")).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 8))
+        XCTAssertTrue(answer.isHittable)
+        snapshot("连续追问-载入历史后回复")
+    }
+
+    private func exerciseImmediateFollowups(composeDuringStreaming: Bool) {
+        launchStreamFixture(birthMode: "known")
+        if !composeDuringStreaming { signalFixture("followup/large") }
+        let questions = ["Tell me about my chart.", "What about this year?", "And this month?", "Can you summarize?"]
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        let send = app.buttons["chat.send"]
+        let partial = app.staticTexts["chat.partial"]
+        input.tap(); input.typeText(questions[0])
+        tap(send)
+        for index in questions.indices {
+            let prefix = "第\(index + 1)轮正文。"
+            let streamed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                partial.exists && partial.label.hasPrefix(prefix) && partial.label.count >= 250
+            }, object: nil)
+            assertStreamTransition(streamed, timeout: 12, stage: "第\(index + 1)轮正文")
+            // Have the next question composed while waiting for the first answer's
+            // done event. This exercises send at the completion/keyboard boundary.
+            if composeDuringStreaming && index + 1 < questions.count {
+                input.tap(); input.typeText(questions[index + 1])
+            }
+            signalFixture("followup/release/" + String(index + 1))
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in send.exists }, object: nil)
+            assertStreamTransition(ready, timeout: 8, stage: "第\(index + 1)轮输入恢复")
+            if index == 0 {
+                if !composeDuringStreaming {
+                    let full = app.staticTexts.matching(NSPredicate(
+                        format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@", "chat.answer.", prefix)).firstMatch
+                    XCTAssertTrue(full.waitForExistence(timeout: 3))
+                    XCTAssertTrue(full.label.contains("78. "))
+                }
+                snapshot(composeDuringStreaming ? "连续追问-键盘已就绪" : "连续追问-完整长文")
+            }
+            if index + 1 < questions.count {
+                if !composeDuringStreaming { input.tap(); input.typeText(questions[index + 1]) }
+                send.tap()
+            }
+        }
+        let final = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@",
+                                                         "chat.answer.", "第4轮正文。")).firstMatch
+        XCTAssertTrue(final.waitForExistence(timeout: 8))
+        XCTAssertGreaterThan(final.label.count, 700)
+        snapshot("连续追问-第四轮完成")
+        signalFixture("followup/check")
+        tap(app.buttons["home.history"])
+        XCTAssertTrue(app.buttons["history.new"].waitForExistence(timeout: 8))
+    }
+
+    private func assertStreamTransition(_ expectation: XCTestExpectation, timeout: TimeInterval, stage: String,
+                                        file: StaticString = #filePath, line: UInt = #line) {
+        let result = XCTWaiter.wait(for: [expectation], timeout: timeout)
+        if result != .completed {
+            snapshot("连续追问-超时-" + stage)
+            let hierarchy = XCTAttachment(string: app.debugDescription)
+            hierarchy.name = "连续追问-超时的界面元素-" + stage
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
+        }
+        XCTAssertEqual(result, .completed, stage, file: file, line: line)
+    }
+
+    func testThinkingStageRotatesReturnsOnFirstTextAndStops() {
+        launchStreamFixture()
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        let status = app.staticTexts["chat.thinking.status"]
+        let character = app.buttons["guigui.character"].firstMatch
+        let partial = app.staticTexts["chat.partial"]
+        let stop = app.buttons["chat.stop"]
+        let citations = app.buttons["chat.citations"]
+
+        input.tap(); input.typeText("winter earth")
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(status.waitForExistence(timeout: 8))
+        XCTAssertFalse(status.label.contains("《"))
+        XCTAssertTrue(character.isHittable)
+        XCTAssertTrue(stop.isHittable)
+        XCTAssertFalse(partial.exists)
+        signalFixture("thinking/reading")
+        func waitForBook(_ name: String) {
+            let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", name), object: status)
+            XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 22), .completed)
+        }
+        waitForBook("穷通宝鉴")
+        func waitForThinkingClip(_ playing: Bool, timeout: TimeInterval = 12) {
+            let playState = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                (character.value as? String == "正在思考") == playing
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [playState], timeout: timeout), .completed)
+        }
+        waitForThinkingClip(true)
+        let expanded = character.frame
+        XCTAssertGreaterThan(status.frame.midY, expanded.midY)
+        snapshot("思考中-核对书章")
+        waitForBook("滴天髓")
+        XCTAssertFalse(partial.exists)
+        tap(character)
+        XCTAssertTrue(status.exists, "点触互动保留当前思考状态")
+        waitForThinkingClip(false)
+        waitForThinkingClip(true)
+
+        signalFixture("thinking/text")
+        XCTAssertTrue(partial.waitForExistence(timeout: 8))
+        XCTAssertTrue(partial.label.contains("先辨寒暖"))
+        XCTAssertFalse(status.exists)
+        waitForThinkingClip(false)
+        let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let compact = character.frame
+            return compact.height < expanded.height * 0.8 && compact.midY < expanded.midY
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 4), .completed)
+        XCTAssertTrue(stop.exists, "首段出现时服务端仍未发完")
+        XCTAssertFalse(citations.exists)
+        snapshot("首段正文-回到顶部")
+
+        signalFixture("thinking/done")
+        let full = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.answer.")).firstMatch
+        XCTAssertTrue(full.waitForExistence(timeout: 8))
+        XCTAssertTrue(full.label.contains("有无根气"))
+        XCTAssertTrue(citations.exists)
+        XCTAssertFalse(stop.exists)
+        input.tap(); input.typeText("stopthinking")
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertFalse(status.label.contains("《"), "上一轮的书章不能带到下一次等待")
+        tap(stop)
+        let issue = app.staticTexts["chat.issue"]
+        XCTAssertTrue(issue.waitForExistence(timeout: 5))
+        XCTAssertTrue(issue.label.contains("已停止"))
+        XCTAssertFalse(status.exists)
+        signalFixture("thinking/stopped")
+    }
+
+    /// Run with stream_fixture.py listening locally and GUIGUI_STREAM_TEST compiled into both targets.
+    func testIncrementalTextScrollStopRetryAndTruncatedStream() throws {
+        launchStreamFixture()
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        let partial = app.staticTexts["chat.partial"]
+        let citations = app.buttons["chat.citations"]
+        func ask(_ question: String) {
+            input.tap(); input.typeText(question); tap(app.buttons["chat.send"])
+        }
+        func hasText(_ element: XCUIElement, _ text: String, _ timeout: TimeInterval = 6) -> Bool {
+            let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", text), object: element)
+            return XCTWaiter.wait(for: [match], timeout: timeout) == .completed
+        }
+
+        ask("scroll")
+        XCTAssertTrue(hasText(partial, "第一段到了🌧️")); XCTAssertFalse(citations.exists)
+        snapshot("01-首段抵达")
+        XCTAssertTrue(hasText(partial, "第35行"))
+        let area = app.scrollViews.firstMatch
+        let start = area.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.26))
+        start.press(forDuration: 0.05, thenDragTo: area.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.82)))
+        let latest = app.buttons["chat.latest"]
+        XCTAssertTrue(latest.waitForExistence(timeout: 3))
+        XCTAssertTrue(hasText(partial, "后续还在继续。", 10))
+        XCTAssertTrue(latest.exists, "有新文字时保留用户的阅读位置")
+        tap(latest)
+        XCTAssertTrue(citations.firstMatch.waitForExistence(timeout: 12))
+        tap(citations.firstMatch)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "测试章节")).firstMatch.exists)
+        snapshot("02-回答完成和出处")
+        for (question, issue) in [("cancel", "已停止生成"), ("broken", "回答传输中断"), ("failed", "测试服务暂忙")] {
+            ask(question)
+            if question == "cancel" {
+                XCTAssertTrue(partial.waitForExistence(timeout: 5)); tap(app.buttons["chat.stop"])
+            }
+            XCTAssertTrue(hasText(app.staticTexts["chat.issue"], issue))
+            if question == "cancel" { snapshot("03-主动停止") }
+            tap(app.buttons["重试"])
+            let answer = app.staticTexts.containing(NSPredicate(format: "label == %@", "收到完整回答：" + question)).firstMatch
+            XCTAssertTrue(answer.waitForExistence(timeout: 10))
+            XCTAssertFalse(app.staticTexts["chat.issue"].exists)
+        }
+        ask("interrupt")
+        XCTAssertTrue(hasText(app.staticTexts["chat.issue"], "回答传输中断"))
+        ask("next")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label == %@", "收到完整回答：next")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["chat.issue"].exists)
+    }
+    #endif
+
+    #if GUIGUI_LIVE_STREAM_TEST && targetEnvironment(simulator)
+    /// A separate opt-in run against the actual service, using a fresh short-lived QA account.
+    func testLiveModelStreamsBeforeTheFinalAnswer() throws {
+        let account = try fixture()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let username = app.textFields["login.username"]
+        guard username.waitForExistence(timeout: 8) else { throw XCTSkip("需使用空白模拟器中的专用测试账号。") }
+        paste(account.phone, into: app.textFields["login.phone"])
+        paste(account.username, into: username)
+        paste(account.password, into: app.secureTextFields["login.password"])
+        tap(app.buttons["login.submit"]); waitForHome()
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        paste("癸癸，请用四段话写一个雨停后去菜场的小故事，每段约八十个字。", into: input)
+        let begin = Date()
+        tap(app.buttons["chat.send"])
+        let partial = app.staticTexts["chat.partial"]
+        XCTAssertTrue(partial.waitForExistence(timeout: 110))
+        let first = partial.label
+        let elapsed = Date().timeIntervalSince(begin)
+        XCTAssertFalse(first.isEmpty)
+        XCTAssertTrue(app.buttons["chat.stop"].exists, "模型输出已可见时生成仍在进行")
+        snapshot("公网-生成中")
+        let completed = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.answer.")).firstMatch
+        XCTAssertTrue(completed.waitForExistence(timeout: 150))
+        XCTAssertTrue(completed.label.count > first.count)
+        XCTAssertFalse(app.buttons["chat.stop"].exists)
+        let note = XCTAttachment(string: "首段可见 \(String(format: "%.2f", elapsed)) s / \(first.count) 字符；完成 \(String(format: "%.2f", Date().timeIntervalSince(begin))) s / \(completed.label.count) 字符。")
+        note.name = "公网流式延迟"; note.lifetime = .keepAlways; add(note)
+        snapshot("公网-完成")
+        tap(app.buttons["home.settings"]); tap(app.buttons["settings.logout"])
+    }
+    #endif
+
+    func testLiveRankingsForSavedProfile() throws {
+        guard ProcessInfo.processInfo.environment["GUIGUI_GX_SAMPLE"] == "1" else {
+            throw XCTSkip("仅使用已保存戊日子月样例的独立验收账号。")
+        }
+        let account = try fixture()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let username = app.textFields["login.username"]
+        defer { board.items = [] }
+        if username.waitForExistence(timeout: 4) {
+            paste(account.phone, into: app.textFields["login.phone"])
+            paste(account.username, into: username)
+            paste(account.password, into: app.secureTextFields["login.password"])
+            tap(app.buttons["login.submit"])
+        }
+        waitForHome()
+        let settings = app.buttons["home.settings"]
+        tap(settings)
+        if !app.buttons["settings.favorable"].waitForExistence(timeout: 3), settings.isHittable {
+            settings.tap()
+        }
+        let signedIn = app.descendants(matching: .any).matching(identifier: "settings.account").firstMatch
+        XCTAssertTrue(signedIn.waitForExistence(timeout: 10))
+        XCTAssertEqual(signedIn.value as? String, account.username)
+        tap(app.buttons["settings.favorable"])
+
+        func openList(_ id: String) {
+            let list = app.buttons["favorable." + id].firstMatch
+            for _ in 0..<5 {
+                if list.exists && list.isHittable { break }
+                app.swipeUp()
+            }
+            tap(list, 12)
+        }
+        func contains(_ label: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
+        }
+        XCTAssertTrue(app.buttons["favorable.current.directions"].firstMatch.waitForExistence(timeout: 100))
+        openList("current.directions")
+        XCTAssertTrue(contains("第1名").waitForExistence(timeout: 10))
+        snapshot("此刻五行方向榜")
+        openList("current.directions")
+        openList("natal.actions")
+        let firstAction = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "第1名", "明甲")
+        ).firstMatch
+        for _ in 0..<4 {
+            if firstAction.exists && firstAction.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(firstAction.waitForExistence(timeout: 10))
+        snapshot("本命单动作榜")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        tap(app.buttons["settings.logout"])
+    }
+
+    func testAccountCharacterChatCitationsProfileAndHistory() throws {
+        let account = try fixture()
+        app.launchArguments += ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+
+        // A prior successful run always signs out. Never modify a session that
+        // is already open, because the simulator may belong to someone else.
+        if !app.textFields["login.username"].waitForExistence(timeout: 4) {
+            guard app.buttons["home.settings"].waitForExistence(timeout: 20) else { throw XCTSkip("未能确认当前账号。") }
+            tap(app.buttons["home.settings"])
+            let current = app.descendants(matching: .any).matching(identifier: "settings.account").firstMatch
+            guard current.waitForExistence(timeout: 8), current.value as? String == account.username else {
+                throw XCTSkip("模拟器已有其他登录会话，保留原状态。")
+            }
+            tap(app.buttons["settings.logout"])
+        }
+        XCTAssertTrue(app.textFields["login.username"].waitForExistence(timeout: 20))
+        defer { board.items = []; leaveLoggedOut() }
+        paste(account.phone, into: app.textFields["login.phone"])
+        paste(account.username, into: app.textFields["login.username"])
+        paste(account.password, into: app.secureTextFields["login.password"])
+        tap(app.buttons["login.submit"])
+        board.items = []
+        waitForHome()
+        let character = app.buttons["guigui.character"].firstMatch
+        XCTAssertTrue(character.waitForExistence(timeout: 10))
+        let first = character.screenshot().pngRepresentation
+        character.tap()
+        Thread.sleep(forTimeInterval: 0.45)
+        XCTAssertNotEqual(first, character.screenshot().pngRepresentation, "触摸前后角色应持续绘制")
+
+        tap(app.buttons["home.settings"])
+        tap(app.buttons["settings.profile"])
+        tap(app.buttons["农历"])
+        if app.switches["闰月"].exists, app.switches["闰月"].value as? String == "1" { app.switches["闰月"].tap() }
+        setSwitch("profile.hourKnown", enabled: false)
+        tap(app.buttons["profile.cities"]); tap(app.buttons["北京"])
+        tap(app.buttons["女"])
+        tap(app.buttons["profile.save"])
+        tap(app.buttons["settings.favorable"], 40)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "出生时辰未知")).firstMatch.waitForExistence(timeout: 12))
+        snapshot("02-时辰未知")
+        tap(app.navigationBars.buttons.element(boundBy: 0))
+        tap(app.buttons["settings.profile"])
+        let city = app.textFields["profile.city"]
+        XCTAssertEqual(city.value as? String, "北京")
+        setSwitch("profile.hourKnown", enabled: true)
+        tap(app.buttons["profile.save"])
+        tap(app.buttons["settings.favorable"], 180)
+        XCTAssertTrue(app.staticTexts["出生四柱"].waitForExistence(timeout: 15))
+        snapshot("03-当前分析")
+        tap(app.navigationBars.buttons.element(boundBy: 0))
+        setSwitch("settings.haptics", enabled: false)
+        setSwitch("settings.haptics", enabled: true)
+        setSwitch("settings.island", enabled: true)
+        setSwitch("settings.island", enabled: false)
+        closeSettings()
+        snapshot("01-登录后首页")
+
+        let q = "辛金生在夏天，就一定喜己土吗？"
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        paste(q, into: input)
+        tap(app.buttons["chat.send"])
+        let evidence = app.buttons["chat.citations"].firstMatch
+        tap(evidence, 215)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "滴天髓")).firstMatch.waitForExistence(timeout: 10))
+        snapshot("04-专业回答与展开依据")
+        tap(character)
+        tap(app.buttons["home.history"])
+        tap(app.buttons["history.new"])
+        tap(app.buttons["home.history"])
+        let archived = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "history.open.", "辛金")).firstMatch
+        tap(archived)
+        XCTAssertTrue(evidence.waitForExistence(timeout: 15))
+        tap(app.buttons["home.settings"])
+        tap(app.buttons["settings.memory"])
+        let search = app.searchFields.firstMatch
+        paste("辛金", into: search)
+        let results = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "memory.hit."))
+        XCTAssertTrue(results.firstMatch.waitForExistence(timeout: 15))
+        tap(results.firstMatch)
+        XCTAssertTrue(evidence.waitForExistence(timeout: 15))
+        tap(app.buttons["home.settings"])
+        tap(app.buttons["settings.logout"])
+        XCTAssertTrue(app.textFields["login.username"].waitForExistence(timeout: 20))
+    }
+}
+
+#if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
+extension GuiguiFlowUITests {
+    func testFreshProfileRequiresBirthdayAndReportsCityAtItsField() {
+        launchStreamFixture(birthMode: "empty")
+        tap(app.buttons["home.birth"])
+        tap(app.buttons["填写生辰资料"])
+        let save = app.buttons["profile.save"]
+        tap(save)
+        let dateError = app.descendants(matching: .any).matching(identifier: "profile.error.date").firstMatch
+        XCTAssertTrue(dateError.waitForExistence(timeout: 5))
+        XCTAssertTrue(dateError.isHittable)
+        tap(app.buttons["profile.confirmDate"])
+        tap(save)
+        let cityError = app.descendants(matching: .any).matching(identifier: "profile.error.city").firstMatch
+        XCTAssertTrue(cityError.waitForExistence(timeout: 5))
+        XCTAssertTrue(cityError.isHittable)
+        XCTAssertTrue(app.textFields["profile.city"].isHittable)
+        snapshot("建盘-出生城市就地提示")
+
+        signalFixture("birth/editable")
+        tap(app.buttons["profile.cities"])
+        tap(app.buttons["上海"])
+        tap(save)
+        XCTAssertTrue(app.staticTexts["birth.unknownHour"].waitForExistence(timeout: 12))
+        signalFixture("birth/check-edited-hour")
+        tap(app.buttons["birth.edit"])
+        XCTAssertTrue(app.buttons["profile.save"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["profile.confirmDate"].exists)
+    }
+
+    func testDayMasterExplainsActualDayThenOffersQuestion() {
+        launchStreamFixture(birthMode: "known")
+        tap(app.buttons["home.birth"])
+        tap(app.buttons["birth.pillars"])
+        let day = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "birth.dayMaster", "日柱天干")).firstMatch
+        tap(day)
+        let title = app.staticTexts["birth.dayMaster.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        XCTAssertEqual(title.label, "日主 · 甲木")
+        XCTAssertTrue(app.buttons["birth.dayMaster.ask"].isHittable)
+        snapshot("排盘-实际日主释义")
+        tap(app.buttons["birth.dayMaster.ask"])
+        let question = "我的日主是甲木，请结合我的月柱，讲讲这张命盘可以怎样从日主开始读。"
+        XCTAssertTrue(app.staticTexts[question].firstMatch.waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["收到完整回答：" + question].firstMatch.waitForExistence(timeout: 15))
+    }
+}
+#endif
+
+#if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
+extension GuiguiFlowUITests {
+    private struct SkyRaster {
+        let rgba: [UInt8]
+        let radius: Double
+        let angular: [Double]
+
+        init(_ plot: XCUIElement) throws {
+            let image = try XCTUnwrap(plot.screenshot().image.cgImage)
+            let width = 140, height = max(1, image.height * width / image.width)
+            var buffer = [UInt8](repeating: 0, count: width * height * 4)
+            try buffer.withUnsafeMutableBytes { bytes in
+                let ctx = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: width, height: height,
+                    bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                ctx.interpolationQuality = .high
+                ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            }
+            rgba = buffer
+            var radii = [Double](), angles = Array(repeating: 0.0, count: 18)
+            for y in 0..<height {
+                for x in 0..<width {
+                    let i = 4 * (y * width + x)
+                    let hi = max(buffer[i], buffer[i + 1], buffer[i + 2])
+                    let lo = min(buffer[i], buffer[i + 1], buffer[i + 2])
+                    guard hi > 80, hi - lo > 35 else { continue }
+                    let dx = Double(x) + 0.5 - Double(width) / 2, dy = Double(y) + 0.5 - Double(height) / 2
+                    let angle = atan2(dy, dx) + .pi
+                    angles[min(17, Int(angle * 18 / (2 * .pi)))] += 1
+                    radii.append(hypot(dx, dy))
+                }
+            }
+            XCTAssertGreaterThan(radii.count, 80, "应采到实际彩色粒子")
+            radii.sort()
+            radius = radii.isEmpty ? 0 : radii[(radii.count - 1) * 7 / 10]
+            angular = angles.map { $0 / Double(max(1, radii.count)) }
+        }
+
+        func difference(from other: Self) -> Double {
+            guard rgba.count == other.rgba.count else { return 1 }
+            var changed = 0
+            for i in stride(from: 0, to: rgba.count, by: 4) {
+                if (0..<3).contains(where: { abs(Int(rgba[i+$0]) - Int(other.rgba[i+$0])) > 12 }) { changed += 1 }
+            }
+            return Double(changed * 4) / Double(rgba.count)
+        }
+        func angularDifference(from other: Self) -> Double {
+            zip(angular, other.angular).reduce(0) { $0 + abs($1.0 - $1.1) } / 2
+        }
+    }
+
+    private func openWoodProfile(_ mode: String) {
+        launchStreamFixture(birthMode: mode)
+        let entry = app.buttons["home.shape"]
+        tap(entry)
+        if !app.buttons["shape.back"].waitForExistence(timeout: 4), entry.exists {
+            entry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        tap(skyControl("motion", ["暂停动画"]), 70)
+        tap(skyControl("shape.natal.wood", ["木，查看三维分轨"]))
+        XCTAssertTrue(app.staticTexts["shape.reading.detail"].waitForExistence(timeout: 10))
+    }
+
+    private func greenParticleFraction(_ element: XCUIElement) throws -> Double {
+        let screenshot = try XCTUnwrap(element.screenshot().image.cgImage)
+        // The particle-font element name remains at the bottom even for zero-weight elements.
+        // Measure the orbital view only so the green character cannot masquerade as a green orbit.
+        let visibleOrbit = CGRect(x: 0, y: 0, width: screenshot.width, height: Int(Double(screenshot.height) * 0.82))
+        let image = try XCTUnwrap(screenshot.cropping(to: visibleOrbit))
+        let width = 300, height = image.height * width / image.width
+        var buffer = [UInt8](repeating: 0, count: width * height * 4)
+        try buffer.withUnsafeMutableBytes { bytes in
+            let ctx = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        var green = 0
+        for i in stride(from: 0, to: buffer.count, by: 4) {
+            let r = Int(buffer[i]), g = Int(buffer[i+1]), b = Int(buffer[i+2])
+            if g > 72 && g - r > 28 && g - b > 12 { green += 1 }
+        }
+        return Double(green) / Double(width * height)
+    }
+
+    func testHiddenWoodContributesVisibleParticlesAndMergedOrbit() throws {
+        openWoodProfile("hidden-wood")
+        let caption = app.staticTexts["shape.reading.detail"].label
+        XCTAssertTrue(caption.contains("年支辰藏乙木") && caption.contains("时支亥藏甲木"), caption)
+        XCTAssertFalse(caption.contains("%"))
+        let plot = app.webViews.images.firstMatch
+        let wood = try greenParticleFraction(plot)
+        XCTAssertGreaterThan(wood, 0.001, "应渲染实际的绿色分轨，颜色覆盖率 \(wood)")
+        snapshot("16-藏木分轨及来源")
+
+        let base = try SkyRaster(plot)
+        let finger = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.45))
+        finger.press(forDuration: 0.1, thenDragTo: finger.withOffset(CGVector(dx: 75, dy: -30)))
+        let turned = try SkyRaster(plot)
+        XCTAssertGreaterThan(turned.difference(from: base), 0.004, "拖动应改变木粒子投影")
+        plot.pinch(withScale: 1.4, velocity: 1.4)
+        let enlarged = try SkyRaster(plot)
+        XCTAssertGreaterThan(enlarged.difference(from: turned), 0.004, "双指放大应改变木粒子投影")
+        checkSkyHeight("藏干木轨缩放后")
+        tap(skyControl("shape.natal.overview", ["返回总览"]))
+        XCTAssertTrue(skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"]).waitForExistence(timeout: 8))
+        snapshot("16-五行粒子字总览")
+        tap(skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"]))
+        XCTAssertTrue(app.staticTexts["shape.reading.title"].label.contains("合核"))
+        // Pausing the orbit preserves the split/merge transition. Wait for its rendered end.
+        var prior = try SkyRaster(plot), stableFrames = 0
+        let deadline = Date().addingTimeInterval(8)
+        while stableFrames < 2 && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.22)
+            let next = try SkyRaster(plot)
+            stableFrames = next.difference(from: prior) < 0.0006 ? stableFrames + 1 : 0
+            prior = next
+        }
+        XCTAssertEqual(stableFrames, 2)
+        let merged = try greenParticleFraction(plot)
+        XCTAssertGreaterThan(merged, 0.0005, "合核应包含来自木的粒子")
+        snapshot("16-五行合核")
+        tap(skyControl("split", ["分开五行"]))
+        XCTAssertTrue(app.staticTexts["shape.reading.title"].label.contains("分轨"))
+        tap(skyControl("split", ["合为一核"]))
+        XCTAssertTrue(app.staticTexts["shape.reading.title"].label.contains("合核"))
+        print("WoodOrbit hidden=\(wood) merged=\(merged)")
+    }
+
+    func testVisibleWoodReportsItsPillar() throws {
+        openWoodProfile("known")
+        let caption = app.staticTexts["shape.reading.detail"].label
+        XCTAssertTrue(caption.contains("日干甲木"), caption)
+        XCTAssertGreaterThan(try greenParticleFraction(app.webViews.images.firstMatch), 0.001)
+        snapshot("16-显木分轨及来源")
+    }
+
+    func testAbsentNatalWoodStaysAbsentWithWoodInFlow() throws {
+        openWoodProfile("no-wood")
+        let plot = app.webViews.images.firstMatch
+        let caption = app.staticTexts["shape.reading.detail"]
+        XCTAssertTrue(caption.label.contains("本命四柱及藏干均未见木"), caption.label)
+        XCTAssertLessThan(try greenParticleFraction(plot), 0.0001, "本命缺木时不能产生绿色木轨")
+        snapshot("16-本命木为空")
+        tap(skyControl("shape.sky.year", ["流年"]))
+        XCTAssertTrue(nativeChannel("天干").waitForExistence(timeout: 40))
+        revealYearSlider()
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        let clock = app.staticTexts["shape.time"]
+        let span = CGFloat(year - 1990)
+        var position = CGFloat(2005.5 - 1990) / span
+        // UISlider's physical thumb occupies part of the track. Correct using the displayed civil year.
+        for _ in 0..<3 {
+            let before = String(clock.label.prefix(4))
+            app.sliders["shape.year"].adjust(toNormalizedSliderPosition: position)
+            let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                String(clock.label.prefix(4)) != before && self.app.buttons["shape.ask"].isEnabled
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 25), .completed)
+            let actual = try XCTUnwrap(Int(clock.label.prefix(4)))
+            if (2005...2006).contains(actual) { break }
+            position += (2005.5 - CGFloat(actual)) / span
+        }
+        let woodFlow = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.nativeChannel("天干").label.contains("木") && self.app.buttons["shape.ask"].isEnabled
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [woodFlow], timeout: 35), .completed)
+        tap(nativeChannel("天干"))
+        XCTAssertTrue(caption.label.contains("本命四柱及藏干均未见木"), caption.label)
+        snapshot("16-真缺木与木流年")
+        tap(skyControl("shape.sky.natal", ["本命","只看本命"]))
+        XCTAssertTrue(caption.label.contains("本命四柱及藏干均未见木"), caption.label)
+        XCTAssertLessThan(try greenParticleFraction(plot), 0.0001)
+    }
+
+    private func startPausedSky() {
+        launchStreamFixture(birthMode: "known")
+        tap(app.buttons["home.shape"])
+        tap(skyControl("motion", ["暂停动画"]), 70)
+        XCTAssertTrue(skyControl("motion", ["继续动画"]).exists)
+    }
+
+    private func assertSkyFrames(_ elements: [XCUIElement], _ frames: [CGRect],
+                                 file: StaticString = #filePath, line: UInt = #line) {
+        for (element, frame) in zip(elements, frames) {
+            let current = element.frame
+            for (actual, expected) in [(current.minX,frame.minX),(current.minY,frame.minY),
+                                       (current.width,frame.width),(current.height,frame.height)] {
+                XCTAssertEqual(actual, expected, accuracy: 1.5, element.label, file: file, line: line)
+            }
+        }
+    }
+
+    func testSkyOverviewDraggingAndReadingInspector() throws {
+        startPausedSky()
+        tap(skyControl("shape.sky.year", ["流年"]))
+        XCTAssertTrue(nativeChannel("地支").waitForExistence(timeout: 40))
+        tap(nativeChannel("地支"))
+        let wood = skyControl("shape.natal.wood", ["木，查看三维分轨"])
+        let core = skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"])
+        let plot = app.webViews.images.firstMatch
+        let toolbar = skyControl("motion", ["继续动画"])
+        let fixed = [app.webViews.firstMatch, plot, toolbar, app.buttons["shape.back"]]
+        let geometry = fixed.map(\.frame)
+        let outer = [wood, skyControl("shape.natal.fire", ["火，查看三维分轨"]),
+                     skyControl("shape.natal.water", ["水，查看三维分轨"])]
+        let starts = outer.map(\.frame)
+        let center = wood.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = center.withOffset(CGVector(dx: 64, dy: -74))
+        center.press(forDuration: 0.08, thenDragTo: end)
+        XCTAssertTrue(wood.exists && core.exists, "从五行节点起拖应留在总览")
+        let shifted = zip(outer, starts).map { item, start in
+            hypot(item.frame.midX - start.midX, item.frame.midY - start.midY)
+        }
+        XCTAssertTrue(shifted.allSatisfy { $0 > 4 }, "木、火、水三个不同节点应随整张星图转动：\(shifted)")
+        XCTAssertTrue(app.staticTexts["shape.reading.title"].label.contains("流年"))
+        snapshot("手势-流年地支总览已旋转")
+        assertSkyFrames(fixed, geometry)
+        let beforeBackgroundDrag = try SkyRaster(plot)
+        let blank = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.12))
+        blank.press(forDuration: 0.08, thenDragTo: blank.withOffset(CGVector(dx: 23, dy: 96)))
+        let afterBackgroundDrag = try SkyRaster(plot)
+        XCTAssertGreaterThan(afterBackgroundDrag.difference(from: beforeBackgroundDrag), 0.012)
+        assertSkyFrames(fixed, geometry)
+
+        func meanOrbitRadius() -> CGFloat {
+            let c = core.frame
+            return outer.reduce(0) { $0 + hypot($1.frame.midX-c.midX, $1.frame.midY-c.midY) } / CGFloat(outer.count)
+        }
+        let radius = meanOrbitRadius()
+        plot.pinch(withScale: 1.35, velocity: 1.2)
+        let expanded = meanOrbitRadius()
+        XCTAssertGreaterThan(expanded, 1.08 * radius, "总览缩放应改变五行节点到中央核的距离")
+        assertSkyFrames(fixed, geometry)
+        plot.pinch(withScale: 0.72, velocity: -1.2)
+        let contracted = meanOrbitRadius()
+        XCTAssertLessThan(contracted, 0.93 * expanded)
+        XCTAssertTrue(nativeChannel("地支").isSelected)
+        assertSkyFrames(fixed, geometry)
+        print("SkyOverviewRadius \(radius) \(expanded) \(contracted)")
+
+        let inspector = app.scrollViews["shape.inspector"]
+        let heading = app.staticTexts["shape.reading.caption"]
+        let oldY = heading.frame.midY
+        inspector.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.76)).press(forDuration: 0.10,
+            thenDragTo: inspector.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.24)))
+        XCTAssertTrue(!heading.isHittable || abs(heading.frame.midY - oldY) > 8, "下方排盘应可独立滚动")
+        assertSkyFrames(fixed, geometry)
+        tap(wood)
+        XCTAssertTrue(skyControl("shape.natal.overview", ["返回总览"]).waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["shape.reading.title"].label.contains("木"))
+        tap(app.buttons["shape.ask"])
+        let cardText = app.staticTexts.matching(NSPredicate(format:
+            "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@", "chat.shape.attachment", "流年", "地支")).firstMatch
+        XCTAssertTrue(cardText.waitForExistence(timeout: 8), "选中流年地支的图仍可带入聊天")
+        XCTAssertTrue(app.buttons["移除星图引用"].exists)
+        print("SkyOverview nodeMovement=\(shifted) backgroundPixelChange=\(afterBackgroundDrag.difference(from: beforeBackgroundDrag))")
+    }
+
+    func testSkyDetailPinchRotateAndResumeAfterInterruption() throws {
+        startPausedSky()
+        tap(skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"]))
+        let plot = app.webViews.images.firstMatch
+        let reset = skyControl("shape.natal.reset", ["复位视角","重置视角"])
+        let fixed = [app.webViews.firstMatch, plot, skyControl("shape.sky.year", ["流年"]), reset, app.buttons["shape.back"]]
+        let frames = fixed.map(\.frame)
+        tap(reset)
+        let zoomOut = skyControl("shape.natal.zoomOut", ["缩小轨迹"])
+        for _ in 0..<4 { tap(zoomOut) }
+        Thread.sleep(forTimeInterval: 1.5)
+        let seed = try SkyRaster(plot)
+        let stable = try SkyRaster(plot)
+        XCTAssertLessThan(stable.difference(from: seed), 0.002)
+        plot.pinch(withScale: 1.6, velocity: 1.4)
+        assertSkyFrames(fixed, frames)
+        let larger = try SkyRaster(plot)
+        print("SkyPinch before=\(seed.radius) larger=\(larger.radius) angle=\(larger.angularDifference(from: seed))")
+        XCTAssertGreaterThan(larger.radius, seed.radius * 1.10, "张开双指应放大粒子轨迹")
+        plot.pinch(withScale: 0.40, velocity: -1.6)
+        assertSkyFrames(fixed, frames)
+        var smaller = try SkyRaster(plot)
+        XCTAssertLessThan(smaller.radius, larger.radius * 0.90, "合拢双指应缩小粒子轨迹")
+        // At the same zoom limit the paused projections should coincide. At different scales
+        // the screen clips different outer particles, which biases an angular histogram.
+        for _ in 0..<2 where abs(smaller.radius-seed.radius) > 0.5 {
+            plot.pinch(withScale: 0.40, velocity: -1.6)
+            smaller = try SkyRaster(plot)
+        }
+        let roundTrip = smaller.difference(from: seed)
+        print("SkyRoundTrip before=\(seed.radius) returned=\(smaller.radius) changed=\(roundTrip) angle=\(smaller.angularDifference(from: seed))")
+        XCTAssertEqual(smaller.radius, seed.radius, accuracy: 0.75)
+        XCTAssertLessThan(roundTrip, 0.003, "缩放回同一尺度时，暂停的轨迹应仍是原视角")
+        let finger = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.32, dy: 0.43))
+        finger.press(forDuration: 0.08, thenDragTo: finger.withOffset(CGVector(dx: 100, dy: 82)))
+        let rotated = try SkyRaster(plot)
+        XCTAssertGreaterThan(rotated.difference(from: smaller), 0.016, "双指结束后应可直接单指旋转")
+        assertSkyFrames(fixed, frames)
+        snapshot("手势-双指缩放后单指旋转")
+
+        let port = ProcessInfo.processInfo.environment["GUIGUI_SIMULATOR_CONTACT_PORT"].flatMap(UInt16.init)
+        func signalContact(_ path: String) {
+            guard let port else { return }
+            var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/\(path)")!)
+            request.httpMethod = "POST"
+            let confirmed = expectation(description: "Simulator contact " + path)
+            URLSession.shared.dataTask(with: request) { _, response, error in
+                XCTAssertNil(error)
+                XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+                confirmed.fulfill()
+            }.resume()
+            wait(for: [confirmed], timeout: 10)
+        }
+        // When a contact fixture is attached, it holds and moves a real touch until the app is in the background.
+        signalContact("hold/\(Int(plot.frame.midX))/\(Int(plot.frame.midY))")
+        XCUIDevice.shared.press(.home)
+        let background = app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended
+        signalContact("release")
+        XCTAssertTrue(background, "系统 Home 手势应令星图离开前台")
+        app.activate()
+        XCTAssertTrue(reset.waitForExistence(timeout: 12))
+        let returned = try SkyRaster(plot)
+        assertSkyFrames(fixed, frames)
+        let next = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.60, dy: 0.56))
+        next.press(forDuration: 0.08, thenDragTo: next.withOffset(CGVector(dx: -86, dy: 52)))
+        let resumed = try SkyRaster(plot)
+        XCTAssertGreaterThan(resumed.difference(from: returned), 0.016, "中断返回后第一个单指手势应立即生效")
+        assertSkyFrames(fixed, frames)
+        print("SkyGesture smaller=\(smaller.radius) rotation=\(rotated.difference(from: smaller)) resume=\(resumed.difference(from: returned))")
+        snapshot("手势-中断恢复后可旋转")
+    }
+}
+#endif
+
+#if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
+extension GuiguiFlowUITests {
+    func testPullCompanionFromConversationAndReturn() {
+        launchStreamFixture(birthMode: "empty", observeCompanion: true)
+        signalFixture("history/seed")
+        tap(app.buttons["home.history"])
+        tap(app.buttons["history.open.older"])
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        input.tap(); input.typeText("history followup")
+        tap(app.buttons["chat.send"])
+        let reply = app.staticTexts["收到完整回答：history followup"].firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 15))
+
+        let role = app.buttons["guigui.character"].firstMatch
+        let compact = role.frame
+        let open = app.buttons["home.companion.expand"], close = app.buttons["home.companion.close"]
+        XCTAssertTrue(open.isHittable)
+        input.tap(); input.typeText("keep my draft")
+        let grip = role.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        grip.press(forDuration: 0.10, thenDragTo: grip.withOffset(CGVector(dx: 4, dy: 230)))
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        let expanded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in role.frame.height > compact.height * 1.8 }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [expanded], timeout: 5), .completed)
+        // Tap the part of the screen occupied by the composer when collapsed.
+        // The keyboard must remain dismissed and the interaction stage stay open.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.26, dy: 0.94)).tap()
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        XCTAssertTrue(close.isHittable)
+        tap(role)
+        XCTAssertTrue(close.isHittable)
+        snapshot("问答后下拉-人物互动大屏")
+        tap(close)
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        XCTAssertEqual(input.value as? String, "keep my draft")
+        XCTAssertTrue(reply.exists)
+
+        let transcript = app.scrollViews.firstMatch
+        XCTAssertTrue(transcript.exists)
+        transcript.swipeDown()
+        XCTAssertTrue(open.exists && !close.exists, "正文下滑应只滚动原对话")
+        let answers = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.answer."))
+        let anchor = answers.allElementsBoundByIndex.first { $0.isHittable && $0.frame.midY < transcript.frame.maxY - 40 }
+        XCTAssertNotNil(anchor)
+        guard let anchor else { return }
+        let oldY = anchor.frame.midY
+        let pull = role.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.58))
+        pull.press(forDuration: 0.12, thenDragTo: pull.withOffset(CGVector(dx: 0, dy: 210)))
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        let push = role.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+        push.press(forDuration: 0.12, thenDragTo: push.withOffset(CGVector(dx: 0, dy: -216)))
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        XCTAssertEqual(anchor.frame.midY, oldY, accuracy: 2, "返回后保留阅读位置")
+        signalFixture("companion/check")
+        XCTAssertEqual(input.value as? String, "keep my draft")
+        snapshot("收回人物大屏-保留原对话和草稿")
+        tap(app.buttons["home.settings"])
+        XCTAssertTrue(app.buttons["完成"].firstMatch.waitForExistence(timeout: 5))
+    }
+}
+#endif

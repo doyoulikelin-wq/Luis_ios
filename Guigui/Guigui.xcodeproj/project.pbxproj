@@ -1,0 +1,1038 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		15A94142583BA661FC09D602 /* PillarTableTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD1BF183145D1958F53AB5DC /* PillarTableTests.swift */; };
+		1E5EE3618F823CF9B555B86D /* birth-longitudes.json in Resources */ = {isa = PBXBuildFile; fileRef = E5684B3F5E2F9E10B49CAA0E /* birth-longitudes.json */; };
+		1F54E6F6BF364A5F1565622D /* EvolutionSpeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40A7E332540B7353E3EB1DB3 /* EvolutionSpeed.swift */; };
+		20220B488D41F00E0CEF2473 /* GuiguiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EDBA70294AFB729DDC7862E /* GuiguiApp.swift */; };
+		3524ECDE6341AF8E3AC1AEDE /* GuiguiAdminView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C283C6216EA49439B5CC7D19 /* GuiguiAdminView.swift */; };
+		AB050A2CC84F3DECC303B8D9 /* GuiguiUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82A63FCE45A2DECD26F6A1AE /* GuiguiUsage.swift */; };
+		2AABC1C3214C2DD93506464F /* GuiguiActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83AC60799931E4780E407A1F /* GuiguiActivityAttributes.swift */; };
+		2DBDB963354EB4B3454862EA /* GuiguiCharacter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2261B143BF1A5A825C4D096D /* GuiguiCharacter.swift */; };
+		2FA2132E7ECF67825C7164FB /* GuiguiShapeWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EAF6122F2CB120673C9833F /* GuiguiShapeWindow.swift */; };
+		3E63A1E35EA102503130A161 /* ShapeEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB13F108AF87CE35E5C0C4D2 /* ShapeEngineTests.swift */; };
+		3E7C50B4C4CF429C56A931F7 /* guigui-calendar.js in Resources */ = {isa = PBXBuildFile; fileRef = F2C1AC7CE7DA7F03D3AF41D7 /* guigui-calendar.js */; };
+		3FC9BFA34E2016ABFB926229 /* taoniq-engine.js in Resources */ = {isa = PBXBuildFile; fileRef = 5ECDF579394A1F6E5B7140C8 /* taoniq-engine.js */; };
+		453E3A4E8DF2BB0410C4F7C4 /* birth-overview.cjs in Resources */ = {isa = PBXBuildFile; fileRef = E65CC392EC7CF068CFC5E79D /* birth-overview.cjs */; };
+		47D7D6289F1ABEC50BB18162 /* GeoNames-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 76876A1DF57BB2908F2D248B /* GeoNames-LICENSE.txt */; };
+		5401AE60A2CE4B4BE055A149 /* GuiguiCharacterAssets in Resources */ = {isa = PBXBuildFile; fileRef = FD6E7F47A2EE92261F5597A1 /* GuiguiCharacterAssets */; };
+		5A50FDF5A4316FD6E4ED534B /* OrbitEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2153169C0B8315E312222ACD /* OrbitEngine.swift */; };
+		5B100097FC53764CD74DE210 /* lunar-MIT-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 47FF0A671DEBA24046C95178 /* lunar-MIT-LICENSE.txt */; };
+		5ED190DF2EC7EEEBE8756858 /* GuiguiBirthWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C57E742E778C217B98F11D71 /* GuiguiBirthWindow.swift */; };
+		6561B75A57F9ABB45CD84516 /* GuiguiSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C3190D9E98C801BD034AE13 /* GuiguiSettings.swift */; };
+		7EEE518E58351C69BEB8929F /* stream_fixture.py in Resources */ = {isa = PBXBuildFile; fileRef = 2DA24160DFDEF1E7520E1317 /* stream_fixture.py */; };
+		885F9E6F427D43B48CFD26AF /* GuiguiBirthDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9741F9F62F84B897BCDA1871 /* GuiguiBirthDetails.swift */; };
+		8DBA1FA2929C2546420310B2 /* GuiguiIslandController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6D7F551008889743781F93 /* GuiguiIslandController.swift */; };
+		9C495A814ECD4FB361D3D8B4 /* GuiguiActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83AC60799931E4780E407A1F /* GuiguiActivityAttributes.swift */; };
+		9CE391FEC789361D3B3A0E6B /* GuiguiIsland.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0F8913D125AD86E71FEF8D4D /* GuiguiIsland.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A178EFA7B53240D038D877D7 /* GuiguiStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07C246D214D6CE22A0E8C97A /* GuiguiStore.swift */; };
+		ACA13E20573D92CC89661F10 /* GuiguiFlowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5C567107BBFB1D44DA4D76E /* GuiguiFlowUITests.swift */; };
+		7922A30CFAECC5C85C71C0CB /* GuiguiAccountUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71C81A5163E4062D05A27BEC /* GuiguiAccountUITests.swift */; };
+		B2D0D1E93EAF3A2F0CA779FC /* guigui-birth-overview.js in Resources */ = {isa = PBXBuildFile; fileRef = 73B3679DEBFE701B8A223A66 /* guigui-birth-overview.js */; };
+		C03DFBBD116042D9D7C123E1 /* IslandSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48D19517E66699BD50A4E810 /* IslandSync.swift */; };
+		CC7BDB0AEC1988AE42622B37 /* guigui-orbit-bridge.js in Resources */ = {isa = PBXBuildFile; fileRef = 8CE1B07A0089A4772A596FC6 /* guigui-orbit-bridge.js */; };
+		36D73EE3F76C11038D1D33D1 /* natal-sky-type.css in Resources */ = {isa = PBXBuildFile; fileRef = FE5AB9586A05F557D49E3A01 /* natal-sky-type.css */; };
+		0D8DA9D8C05FB638A978C856 /* natal-sky-type-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 73CA663088FB00CC0CE16915 /* natal-sky-type-LICENSE.txt */; };
+		79FCE025CD2FDE814ABF82CD /* constellation.js in Resources */ = {isa = PBXBuildFile; fileRef = C7A831873EA8EE38F734443D /* constellation.js */; };
+		2D8073AA93F578BC3DF81EEC /* influence.js in Resources */ = {isa = PBXBuildFile; fileRef = DAFB392E5BF6048EFEBD1689 /* influence.js */; };
+		E60017A493F1F40A2D4A0215 /* volume.js in Resources */ = {isa = PBXBuildFile; fileRef = 2E696A521EDEA02E8A27AFD2 /* volume.js */; };
+		DEBB05DA7EA049C1C301B797 /* renderer.js in Resources */ = {isa = PBXBuildFile; fileRef = 28A53F80E4901E4288C044B1 /* renderer.js */; };
+		186B3907DD6BE0BEA0FAFCD6 /* natal-sky.html in Resources */ = {isa = PBXBuildFile; fileRef = EFEF4E6EAC42977867C692F5 /* natal-sky.html */; };
+		36A9239D3D397AB32FAA07A8 /* natal-sky.css in Resources */ = {isa = PBXBuildFile; fileRef = 60681C3CEDB969C0449D739E /* natal-sky.css */; };
+		88C30EF695FA479C842B6E20 /* natal-particles.js in Resources */ = {isa = PBXBuildFile; fileRef = 7B85886541F44866B19639A7 /* natal-particles.js */; };
+		05F4F3182366DAB181A3FD98 /* natal-sky.js in Resources */ = {isa = PBXBuildFile; fileRef = CD9EABF7A21ACAFC7F839DBD /* natal-sky.js */; };
+		CCE1207B9173508B4CE54F7F /* GuiguiLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AB26B78BAFCD3DB6BE56CCE /* GuiguiLiveActivity.swift */; };
+		CDDB52720AA358A760CDAD80 /* guigui-pillar-table.js in Resources */ = {isa = PBXBuildFile; fileRef = 8FC05CB1CC66974EC04B3C41 /* guigui-pillar-table.js */; };
+		D30A89F7F737DF6FF1A55D6F /* CalendarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53514BB9092B758474EEB27E /* CalendarEngine.swift */; };
+		D69D6BB442882EC6E5C492F7 /* OrbitModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03B002ECC15909EBCCFFC099 /* OrbitModels.swift */; };
+		EB06AC808F623B348A07C575 /* lunar-1.7.7.js in Resources */ = {isa = PBXBuildFile; fileRef = 936E36337DBA735BD6A68F37 /* lunar-1.7.7.js */; };
+		EBEDB240F26C79D2ED25FD31 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 087E6611E5E7A95CABF0D4BE /* Assets.xcassets */; };
+		F5105B37B784507D577050E0 /* FlowStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB27B8939C1A0DD371008941 /* FlowStore.swift */; };
+		F5D9F2D94A27896B3A4F3625 /* CalendarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 718A9FD3D485E7EB8ABAC87C /* CalendarTests.swift */; };
+		8E15F839DAB141B2939CD281 /* CharacterPlaybackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7CECAA9A8CD473180D2895F /* CharacterPlaybackTests.swift */; };
+		FB872B9EC11AA0E66DA8A571 /* OrbitStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9003B0C3A15358AA353262A /* OrbitStage.swift */; };
+		D4D8B8889662045F04993D73 /* FlowLayerStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F968B9F6B0F863730CC6E067 /* FlowLayerStage.swift */; };
+		D7845BD7A15599E2361C4E1E /* NatalElementStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 032DE1420369D8EE5AF75650 /* NatalElementStage.swift */; };
+		FC9EADE41501E95AEFFC5DDF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F594D6871453565CADCCBD8D /* Assets.xcassets */; };
+		FDE3F12381F5BF6543525DCA /* GuiguiAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5947E817614AE64546D68B3 /* GuiguiAPI.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		792E40ABD6F355B68815325D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A243CE225A17571E60E2D2D9 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B71AB66C6EA525D93733BAA7;
+			remoteInfo = GuiguiIsland;
+		};
+		BA6C4FC1F1564ED8B483A00F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A243CE225A17571E60E2D2D9 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 93FD1C29A38A06E948D6B075;
+			remoteInfo = Guigui;
+		};
+		F600019D21CD1E31061C7E79 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A243CE225A17571E60E2D2D9 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 93FD1C29A38A06E948D6B075;
+			remoteInfo = Guigui;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		41A5C77927A9063C31B3E0E0 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				9CE391FEC789361D3B3A0E6B /* GuiguiIsland.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		03B002ECC15909EBCCFFC099 /* OrbitModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitModels.swift; sourceTree = "<group>"; };
+		07C246D214D6CE22A0E8C97A /* GuiguiStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiStore.swift; sourceTree = "<group>"; };
+		087E6611E5E7A95CABF0D4BE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		0F8913D125AD86E71FEF8D4D /* GuiguiIsland.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = GuiguiIsland.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		2153169C0B8315E312222ACD /* OrbitEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitEngine.swift; sourceTree = "<group>"; };
+		2261B143BF1A5A825C4D096D /* GuiguiCharacter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiCharacter.swift; sourceTree = "<group>"; };
+		2DA24160DFDEF1E7520E1317 /* stream_fixture.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = stream_fixture.py; sourceTree = "<group>"; };
+		2EDBA70294AFB729DDC7862E /* GuiguiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiApp.swift; sourceTree = "<group>"; };
+		C283C6216EA49439B5CC7D19 /* GuiguiAdminView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiAdminView.swift; sourceTree = "<group>"; };
+		82A63FCE45A2DECD26F6A1AE /* GuiguiUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiUsage.swift; sourceTree = "<group>"; };
+		40A7E332540B7353E3EB1DB3 /* EvolutionSpeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvolutionSpeed.swift; sourceTree = "<group>"; };
+		47FF0A671DEBA24046C95178 /* lunar-MIT-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "lunar-MIT-LICENSE.txt"; sourceTree = "<group>"; };
+		48442EAF7DF51B26C28C2757 /* GuiguiUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GuiguiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		48D19517E66699BD50A4E810 /* IslandSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandSync.swift; sourceTree = "<group>"; };
+		53514BB9092B758474EEB27E /* CalendarEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarEngine.swift; sourceTree = "<group>"; };
+		535740BB3706BFEBDCDB9D13 /* GuiguiTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GuiguiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5ECDF579394A1F6E5B7140C8 /* taoniq-engine.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "taoniq-engine.js"; sourceTree = "<group>"; };
+		6AB26B78BAFCD3DB6BE56CCE /* GuiguiLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiLiveActivity.swift; sourceTree = "<group>"; };
+		718A9FD3D485E7EB8ABAC87C /* CalendarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarTests.swift; sourceTree = "<group>"; };
+		C7CECAA9A8CD473180D2895F /* CharacterPlaybackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharacterPlaybackTests.swift; sourceTree = "<group>"; };
+		73B3679DEBFE701B8A223A66 /* guigui-birth-overview.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "guigui-birth-overview.js"; sourceTree = "<group>"; };
+		76876A1DF57BB2908F2D248B /* GeoNames-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "GeoNames-LICENSE.txt"; sourceTree = "<group>"; };
+		7C3190D9E98C801BD034AE13 /* GuiguiSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiSettings.swift; sourceTree = "<group>"; };
+		83AC60799931E4780E407A1F /* GuiguiActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiActivityAttributes.swift; sourceTree = "<group>"; };
+		8CE1B07A0089A4772A596FC6 /* guigui-orbit-bridge.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "guigui-orbit-bridge.js"; sourceTree = "<group>"; };
+		FE5AB9586A05F557D49E3A01 /* natal-sky-type.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "natal-sky-type.css"; sourceTree = "<group>"; };
+		73CA663088FB00CC0CE16915 /* natal-sky-type-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "natal-sky-type-LICENSE.txt"; sourceTree = "<group>"; };
+		C7A831873EA8EE38F734443D /* constellation.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "constellation.js"; sourceTree = "<group>"; };
+		DAFB392E5BF6048EFEBD1689 /* influence.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "influence.js"; sourceTree = "<group>"; };
+		2E696A521EDEA02E8A27AFD2 /* volume.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "volume.js"; sourceTree = "<group>"; };
+		28A53F80E4901E4288C044B1 /* renderer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "renderer.js"; sourceTree = "<group>"; };
+		EFEF4E6EAC42977867C692F5 /* natal-sky.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "natal-sky.html"; sourceTree = "<group>"; };
+		60681C3CEDB969C0449D739E /* natal-sky.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "natal-sky.css"; sourceTree = "<group>"; };
+		7B85886541F44866B19639A7 /* natal-particles.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "natal-particles.js"; sourceTree = "<group>"; };
+		CD9EABF7A21ACAFC7F839DBD /* natal-sky.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "natal-sky.js"; sourceTree = "<group>"; };
+		8FC05CB1CC66974EC04B3C41 /* guigui-pillar-table.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "guigui-pillar-table.js"; sourceTree = "<group>"; };
+		936E36337DBA735BD6A68F37 /* lunar-1.7.7.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "lunar-1.7.7.js"; sourceTree = "<group>"; };
+		9741F9F62F84B897BCDA1871 /* GuiguiBirthDetails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiBirthDetails.swift; sourceTree = "<group>"; };
+		9EAF6122F2CB120673C9833F /* GuiguiShapeWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiShapeWindow.swift; sourceTree = "<group>"; };
+		B5C567107BBFB1D44DA4D76E /* GuiguiFlowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiFlowUITests.swift; sourceTree = "<group>"; };
+		71C81A5163E4062D05A27BEC /* GuiguiAccountUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiAccountUITests.swift; sourceTree = "<group>"; };
+		BB13F108AF87CE35E5C0C4D2 /* ShapeEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShapeEngineTests.swift; sourceTree = "<group>"; };
+		BD1BF183145D1958F53AB5DC /* PillarTableTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PillarTableTests.swift; sourceTree = "<group>"; };
+		C57E742E778C217B98F11D71 /* GuiguiBirthWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiBirthWindow.swift; sourceTree = "<group>"; };
+		C9003B0C3A15358AA353262A /* OrbitStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitStage.swift; sourceTree = "<group>"; };
+		F968B9F6B0F863730CC6E067 /* FlowLayerStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowLayerStage.swift; sourceTree = "<group>"; };
+		032DE1420369D8EE5AF75650 /* NatalElementStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NatalElementStage.swift; sourceTree = "<group>"; };
+		CB6D7F551008889743781F93 /* GuiguiIslandController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiIslandController.swift; sourceTree = "<group>"; };
+		E4C8587915395102EAA5A45A /* Guigui.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Guigui.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E5684B3F5E2F9E10B49CAA0E /* birth-longitudes.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "birth-longitudes.json"; sourceTree = "<group>"; };
+		E65CC392EC7CF068CFC5E79D /* birth-overview.cjs */ = {isa = PBXFileReference; path = "birth-overview.cjs"; sourceTree = "<group>"; };
+		F2C1AC7CE7DA7F03D3AF41D7 /* guigui-calendar.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "guigui-calendar.js"; sourceTree = "<group>"; };
+		F5947E817614AE64546D68B3 /* GuiguiAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiAPI.swift; sourceTree = "<group>"; };
+		F594D6871453565CADCCBD8D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		FB27B8939C1A0DD371008941 /* FlowStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowStore.swift; sourceTree = "<group>"; };
+		FD6E7F47A2EE92261F5597A1 /* GuiguiCharacterAssets */ = {isa = PBXFileReference; lastKnownFileType = folder; name = GuiguiCharacterAssets; path = Character/GuiguiCharacterAssets; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		04E1885DDFCB7E1795B67EEB /* Island */ = {
+			isa = PBXGroup;
+			children = (
+				F594D6871453565CADCCBD8D /* Assets.xcassets */,
+				6AB26B78BAFCD3DB6BE56CCE /* GuiguiLiveActivity.swift */,
+			);
+			path = Island;
+			sourceTree = "<group>";
+		};
+		12CC42CB451B6C6385C09B88 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				E65CC392EC7CF068CFC5E79D /* birth-overview.cjs */,
+				718A9FD3D485E7EB8ABAC87C /* CalendarTests.swift */,
+				C7CECAA9A8CD473180D2895F /* CharacterPlaybackTests.swift */,
+				BD1BF183145D1958F53AB5DC /* PillarTableTests.swift */,
+				BB13F108AF87CE35E5C0C4D2 /* ShapeEngineTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		12EF5A07B5E961FE8243DE37 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				B5C567107BBFB1D44DA4D76E /* GuiguiFlowUITests.swift */,
+				71C81A5163E4062D05A27BEC /* GuiguiAccountUITests.swift */,
+				2DA24160DFDEF1E7520E1317 /* stream_fixture.py */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		3BB53E6C186E4FDC64B4DD69 /* Shape */ = {
+			isa = PBXGroup;
+			children = (
+				40A7E332540B7353E3EB1DB3 /* EvolutionSpeed.swift */,
+				FB27B8939C1A0DD371008941 /* FlowStore.swift */,
+				9EAF6122F2CB120673C9833F /* GuiguiShapeWindow.swift */,
+				2153169C0B8315E312222ACD /* OrbitEngine.swift */,
+				03B002ECC15909EBCCFFC099 /* OrbitModels.swift */,
+				C9003B0C3A15358AA353262A /* OrbitStage.swift */,
+				F968B9F6B0F863730CC6E067 /* FlowLayerStage.swift */,
+				032DE1420369D8EE5AF75650 /* NatalElementStage.swift */,
+				4E4C0571E35BE171AC39435F /* Resources */,
+			);
+			path = Shape;
+			sourceTree = "<group>";
+		};
+		4E4C0571E35BE171AC39435F /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				8CE1B07A0089A4772A596FC6 /* guigui-orbit-bridge.js */,
+				FE5AB9586A05F557D49E3A01 /* natal-sky-type.css */,
+				73CA663088FB00CC0CE16915 /* natal-sky-type-LICENSE.txt */,
+				C7A831873EA8EE38F734443D /* constellation.js */,
+				DAFB392E5BF6048EFEBD1689 /* influence.js */,
+				2E696A521EDEA02E8A27AFD2 /* volume.js */,
+				28A53F80E4901E4288C044B1 /* renderer.js */,
+				EFEF4E6EAC42977867C692F5 /* natal-sky.html */,
+				60681C3CEDB969C0449D739E /* natal-sky.css */,
+				7B85886541F44866B19639A7 /* natal-particles.js */,
+				CD9EABF7A21ACAFC7F839DBD /* natal-sky.js */,
+				5ECDF579394A1F6E5B7140C8 /* taoniq-engine.js */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		67FC4300B64678E836D79F96 /* Calendar */ = {
+			isa = PBXGroup;
+			children = (
+				53514BB9092B758474EEB27E /* CalendarEngine.swift */,
+				9741F9F62F84B897BCDA1871 /* GuiguiBirthDetails.swift */,
+				48D19517E66699BD50A4E810 /* IslandSync.swift */,
+			);
+			path = Calendar;
+			sourceTree = "<group>";
+		};
+		73AA9C23756EB092F4611D85 = {
+			isa = PBXGroup;
+			children = (
+				FD6E7F47A2EE92261F5597A1 /* GuiguiCharacterAssets */,
+				95A669B116B195451A4B5C78 /* App */,
+				FCD83268D9870D7D82329222 /* Artwork */,
+				67FC4300B64678E836D79F96 /* Calendar */,
+				F1A1E44539224205155BEA1F /* CalendarResources */,
+				AD322088C8AE35C43A6B89FE /* Character */,
+				04E1885DDFCB7E1795B67EEB /* Island */,
+				3BB53E6C186E4FDC64B4DD69 /* Shape */,
+				F5B127F26D0CB8618C849BEE /* Shared */,
+				12CC42CB451B6C6385C09B88 /* Tests */,
+				12EF5A07B5E961FE8243DE37 /* UITests */,
+				F706A148113084677A51A3D0 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		95A669B116B195451A4B5C78 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				F5947E817614AE64546D68B3 /* GuiguiAPI.swift */,
+				2EDBA70294AFB729DDC7862E /* GuiguiApp.swift */,
+				C283C6216EA49439B5CC7D19 /* GuiguiAdminView.swift */,
+				82A63FCE45A2DECD26F6A1AE /* GuiguiUsage.swift */,
+				C57E742E778C217B98F11D71 /* GuiguiBirthWindow.swift */,
+				7C3190D9E98C801BD034AE13 /* GuiguiSettings.swift */,
+				07C246D214D6CE22A0E8C97A /* GuiguiStore.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		AD322088C8AE35C43A6B89FE /* Character */ = {
+			isa = PBXGroup;
+			children = (
+				2261B143BF1A5A825C4D096D /* GuiguiCharacter.swift */,
+				CB6D7F551008889743781F93 /* GuiguiIslandController.swift */,
+			);
+			path = Character;
+			sourceTree = "<group>";
+		};
+		F1A1E44539224205155BEA1F /* CalendarResources */ = {
+			isa = PBXGroup;
+			children = (
+				E5684B3F5E2F9E10B49CAA0E /* birth-longitudes.json */,
+				76876A1DF57BB2908F2D248B /* GeoNames-LICENSE.txt */,
+				73B3679DEBFE701B8A223A66 /* guigui-birth-overview.js */,
+				F2C1AC7CE7DA7F03D3AF41D7 /* guigui-calendar.js */,
+				8FC05CB1CC66974EC04B3C41 /* guigui-pillar-table.js */,
+				936E36337DBA735BD6A68F37 /* lunar-1.7.7.js */,
+				47FF0A671DEBA24046C95178 /* lunar-MIT-LICENSE.txt */,
+			);
+			path = CalendarResources;
+			sourceTree = "<group>";
+		};
+		F5B127F26D0CB8618C849BEE /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				83AC60799931E4780E407A1F /* GuiguiActivityAttributes.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		F706A148113084677A51A3D0 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E4C8587915395102EAA5A45A /* Guigui.app */,
+				0F8913D125AD86E71FEF8D4D /* GuiguiIsland.appex */,
+				535740BB3706BFEBDCDB9D13 /* GuiguiTests.xctest */,
+				48442EAF7DF51B26C28C2757 /* GuiguiUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		FCD83268D9870D7D82329222 /* Artwork */ = {
+			isa = PBXGroup;
+			children = (
+				087E6611E5E7A95CABF0D4BE /* Assets.xcassets */,
+			);
+			path = Artwork;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1FD32F039C5916F3F1CA46CC /* GuiguiTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 013818F894C80E81E0DD0D27 /* Build configuration list for PBXNativeTarget "GuiguiTests" */;
+			buildPhases = (
+				92E954B47F0AAB325D971634 /* Sources */,
+				6B49C9C6E3AB8671E1FF4DE2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5561FCA5C75FA17CE5E0A433 /* PBXTargetDependency */,
+			);
+			name = GuiguiTests;
+			packageProductDependencies = (
+			);
+			productName = GuiguiTests;
+			productReference = 535740BB3706BFEBDCDB9D13 /* GuiguiTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		37A4BD414CFF8EF94D554775 /* GuiguiUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3E17EFE3612DCCEE00F0E2E3 /* Build configuration list for PBXNativeTarget "GuiguiUITests" */;
+			buildPhases = (
+				1B20D70EA29DD2CCA27ED104 /* Sources */,
+				B5E5A27630C2EC4B84222F1E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				765D2340D3FAB8B9F70975C7 /* PBXTargetDependency */,
+			);
+			name = GuiguiUITests;
+			packageProductDependencies = (
+			);
+			productName = GuiguiUITests;
+			productReference = 48442EAF7DF51B26C28C2757 /* GuiguiUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		93FD1C29A38A06E948D6B075 /* Guigui */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8D5C2B37421FE97085ED6B34 /* Build configuration list for PBXNativeTarget "Guigui" */;
+			buildPhases = (
+				B60DF9F41148D2FF8BA7B5D6 /* Sources */,
+				BC8F4CDF342F7A9184504441 /* Resources */,
+				41A5C77927A9063C31B3E0E0 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BD71C5EF6B5FB0FF586C8CA4 /* PBXTargetDependency */,
+			);
+			name = Guigui;
+			packageProductDependencies = (
+			);
+			productName = Guigui;
+			productReference = E4C8587915395102EAA5A45A /* Guigui.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B71AB66C6EA525D93733BAA7 /* GuiguiIsland */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0E8054A76A4FB5B6405DAA2 /* Build configuration list for PBXNativeTarget "GuiguiIsland" */;
+			buildPhases = (
+				32AD0B14E8A7FEACFDD8756E /* Sources */,
+				A6ED859EE95D09D9966C1E7C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GuiguiIsland;
+			packageProductDependencies = (
+			);
+			productName = GuiguiIsland;
+			productReference = 0F8913D125AD86E71FEF8D4D /* GuiguiIsland.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A243CE225A17571E60E2D2D9 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					1FD32F039C5916F3F1CA46CC = {
+						DevelopmentTeam = 52BRF299Y7;
+						ProvisioningStyle = Automatic;
+					};
+					37A4BD414CFF8EF94D554775 = {
+						DevelopmentTeam = 52BRF299Y7;
+						ProvisioningStyle = Automatic;
+						TestTargetID = 93FD1C29A38A06E948D6B075;
+					};
+					93FD1C29A38A06E948D6B075 = {
+						DevelopmentTeam = 52BRF299Y7;
+						ProvisioningStyle = Automatic;
+					};
+					B71AB66C6EA525D93733BAA7 = {
+						DevelopmentTeam = 52BRF299Y7;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 37E886B85B86A4D2A9E7E3C5 /* Build configuration list for PBXProject "Guigui" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 73AA9C23756EB092F4611D85;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F706A148113084677A51A3D0 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				93FD1C29A38A06E948D6B075 /* Guigui */,
+				B71AB66C6EA525D93733BAA7 /* GuiguiIsland */,
+				1FD32F039C5916F3F1CA46CC /* GuiguiTests */,
+				37A4BD414CFF8EF94D554775 /* GuiguiUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		6B49C9C6E3AB8671E1FF4DE2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				453E3A4E8DF2BB0410C4F7C4 /* birth-overview.cjs in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A6ED859EE95D09D9966C1E7C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FC9EADE41501E95AEFFC5DDF /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B5E5A27630C2EC4B84222F1E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7EEE518E58351C69BEB8929F /* stream_fixture.py in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BC8F4CDF342F7A9184504441 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EBEDB240F26C79D2ED25FD31 /* Assets.xcassets in Resources */,
+				47D7D6289F1ABEC50BB18162 /* GeoNames-LICENSE.txt in Resources */,
+				5401AE60A2CE4B4BE055A149 /* GuiguiCharacterAssets in Resources */,
+				1E5EE3618F823CF9B555B86D /* birth-longitudes.json in Resources */,
+				B2D0D1E93EAF3A2F0CA779FC /* guigui-birth-overview.js in Resources */,
+				3E7C50B4C4CF429C56A931F7 /* guigui-calendar.js in Resources */,
+				CC7BDB0AEC1988AE42622B37 /* guigui-orbit-bridge.js in Resources */,
+				36D73EE3F76C11038D1D33D1 /* natal-sky-type.css in Resources */,
+				0D8DA9D8C05FB638A978C856 /* natal-sky-type-LICENSE.txt in Resources */,
+				79FCE025CD2FDE814ABF82CD /* constellation.js in Resources */,
+				2D8073AA93F578BC3DF81EEC /* influence.js in Resources */,
+				E60017A493F1F40A2D4A0215 /* volume.js in Resources */,
+				DEBB05DA7EA049C1C301B797 /* renderer.js in Resources */,
+				186B3907DD6BE0BEA0FAFCD6 /* natal-sky.html in Resources */,
+				36A9239D3D397AB32FAA07A8 /* natal-sky.css in Resources */,
+				88C30EF695FA479C842B6E20 /* natal-particles.js in Resources */,
+				05F4F3182366DAB181A3FD98 /* natal-sky.js in Resources */,
+				CDDB52720AA358A760CDAD80 /* guigui-pillar-table.js in Resources */,
+				EB06AC808F623B348A07C575 /* lunar-1.7.7.js in Resources */,
+				5B100097FC53764CD74DE210 /* lunar-MIT-LICENSE.txt in Resources */,
+				3FC9BFA34E2016ABFB926229 /* taoniq-engine.js in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1B20D70EA29DD2CCA27ED104 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				ACA13E20573D92CC89661F10 /* GuiguiFlowUITests.swift in Sources */,
+				7922A30CFAECC5C85C71C0CB /* GuiguiAccountUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		32AD0B14E8A7FEACFDD8756E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9C495A814ECD4FB361D3D8B4 /* GuiguiActivityAttributes.swift in Sources */,
+				CCE1207B9173508B4CE54F7F /* GuiguiLiveActivity.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		92E954B47F0AAB325D971634 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F5D9F2D94A27896B3A4F3625 /* CalendarTests.swift in Sources */,
+				8E15F839DAB141B2939CD281 /* CharacterPlaybackTests.swift in Sources */,
+				15A94142583BA661FC09D602 /* PillarTableTests.swift in Sources */,
+				3E63A1E35EA102503130A161 /* ShapeEngineTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B60DF9F41148D2FF8BA7B5D6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D30A89F7F737DF6FF1A55D6F /* CalendarEngine.swift in Sources */,
+				1F54E6F6BF364A5F1565622D /* EvolutionSpeed.swift in Sources */,
+				F5105B37B784507D577050E0 /* FlowStore.swift in Sources */,
+				FDE3F12381F5BF6543525DCA /* GuiguiAPI.swift in Sources */,
+				2AABC1C3214C2DD93506464F /* GuiguiActivityAttributes.swift in Sources */,
+				20220B488D41F00E0CEF2473 /* GuiguiApp.swift in Sources */,
+				3524ECDE6341AF8E3AC1AEDE /* GuiguiAdminView.swift in Sources */,
+				AB050A2CC84F3DECC303B8D9 /* GuiguiUsage.swift in Sources */,
+				885F9E6F427D43B48CFD26AF /* GuiguiBirthDetails.swift in Sources */,
+				5ED190DF2EC7EEEBE8756858 /* GuiguiBirthWindow.swift in Sources */,
+				2DBDB963354EB4B3454862EA /* GuiguiCharacter.swift in Sources */,
+				8DBA1FA2929C2546420310B2 /* GuiguiIslandController.swift in Sources */,
+				6561B75A57F9ABB45CD84516 /* GuiguiSettings.swift in Sources */,
+				2FA2132E7ECF67825C7164FB /* GuiguiShapeWindow.swift in Sources */,
+				A178EFA7B53240D038D877D7 /* GuiguiStore.swift in Sources */,
+				C03DFBBD116042D9D7C123E1 /* IslandSync.swift in Sources */,
+				5A50FDF5A4316FD6E4ED534B /* OrbitEngine.swift in Sources */,
+				D69D6BB442882EC6E5C492F7 /* OrbitModels.swift in Sources */,
+				FB872B9EC11AA0E66DA8A571 /* OrbitStage.swift in Sources */,
+				D4D8B8889662045F04993D73 /* FlowLayerStage.swift in Sources */,
+				D7845BD7A15599E2361C4E1E /* NatalElementStage.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5561FCA5C75FA17CE5E0A433 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 93FD1C29A38A06E948D6B075 /* Guigui */;
+			targetProxy = BA6C4FC1F1564ED8B483A00F /* PBXContainerItemProxy */;
+		};
+		765D2340D3FAB8B9F70975C7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 93FD1C29A38A06E948D6B075 /* Guigui */;
+			targetProxy = F600019D21CD1E31061C7E79 /* PBXContainerItemProxy */;
+		};
+		BD71C5EF6B5FB0FF586C8CA4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B71AB66C6EA525D93733BAA7 /* GuiguiIsland */;
+			targetProxy = 792E40ABD6F355B68815325D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1366E5F06BA7F8B724BF0EB3 /* LocalDevice */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = "Config/Island-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.guoxue.guigui.island;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = LocalDevice;
+		};
+		146CCFB978862456F22D5CDE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/Guigui.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "Config/App-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.guoxue.guigui;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		23F6AEFB65F4EF24DA8E3D00 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.guoxue.guigui.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Guigui;
+			};
+			name = Release;
+		};
+		27A84B4F74B3DEC527CE5691 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.guoxue.guigui.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Guigui;
+			};
+			name = Debug;
+		};
+		2C4DE3FE4A51276895B31ECC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.guoxue.guigui.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Guigui.app/Guigui";
+			};
+			name = Debug;
+		};
+		33C7826183A7C61C42D7A35A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/Guigui.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "Config/App-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.guoxue.guigui;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		375FE1BE27975A791B66D2D3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.guoxue.guigui.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Guigui.app/Guigui";
+			};
+			name = Release;
+		};
+		3A04F8C7AC07E4707AA927F5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = "Config/Island-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.guoxue.guigui.island;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		72333141B070375B2F51D57A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 16;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_LANGUAGE = "zh-Hans";
+				DEVELOPMENT_TEAM = 52BRF299Y7;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		84D3F629935068B776FF9108 /* LocalDevice */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "Config/App-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.guoxue.guigui;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = LocalDevice;
+		};
+		AA7D22AE099CECD93858BAAF /* LocalDevice */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.guoxue.guigui.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Guigui;
+			};
+			name = LocalDevice;
+		};
+		AC682E10791BB7DDAA2E2858 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = "Config/Island-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.guoxue.guigui.island;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		C6B96F5970BB5D088D344A70 /* LocalDevice */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.guoxue.guigui.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Guigui.app/Guigui";
+			};
+			name = LocalDevice;
+		};
+		E7404ECA85DACCEA8718B619 /* LocalDevice */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 16;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_LANGUAGE = "zh-Hans";
+				DEVELOPMENT_TEAM = 52BRF299Y7;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = LocalDevice;
+		};
+		F1FCD668212215E72C335A73 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 16;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_LANGUAGE = "zh-Hans";
+				DEVELOPMENT_TEAM = 52BRF299Y7;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		013818F894C80E81E0DD0D27 /* Build configuration list for PBXNativeTarget "GuiguiTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2C4DE3FE4A51276895B31ECC /* Debug */,
+				C6B96F5970BB5D088D344A70 /* LocalDevice */,
+				375FE1BE27975A791B66D2D3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		37E886B85B86A4D2A9E7E3C5 /* Build configuration list for PBXProject "Guigui" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F1FCD668212215E72C335A73 /* Debug */,
+				E7404ECA85DACCEA8718B619 /* LocalDevice */,
+				72333141B070375B2F51D57A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		3E17EFE3612DCCEE00F0E2E3 /* Build configuration list for PBXNativeTarget "GuiguiUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				27A84B4F74B3DEC527CE5691 /* Debug */,
+				AA7D22AE099CECD93858BAAF /* LocalDevice */,
+				23F6AEFB65F4EF24DA8E3D00 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8D5C2B37421FE97085ED6B34 /* Build configuration list for PBXNativeTarget "Guigui" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				146CCFB978862456F22D5CDE /* Debug */,
+				84D3F629935068B776FF9108 /* LocalDevice */,
+				33C7826183A7C61C42D7A35A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B0E8054A76A4FB5B6405DAA2 /* Build configuration list for PBXNativeTarget "GuiguiIsland" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3A04F8C7AC07E4707AA927F5 /* Debug */,
+				1366E5F06BA7F8B724BF0EB3 /* LocalDevice */,
+				AC682E10791BB7DDAA2E2858 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A243CE225A17571E60E2D2D9 /* Project object */;
+}

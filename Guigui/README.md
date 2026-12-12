@@ -1,0 +1,48 @@
+# 癸癸 iPhone 应用
+
+当前工程为 1.0（16），支持 iOS 17 及以上。用 Xcode 26.3 打开 [Guigui.xcodeproj](Guigui.xcodeproj)，选择 `Guigui` 和 iPhone 模拟器。工程已生成，修改目标、版本号或资源配置时同步更新 [project.yml](project.yml) 和 Xcode 工程。开发设备如仅需本地实时活动，可用 `Guigui-LocalDevice` 方案。
+
+[仓库更改日志](../README.md) · [后端与算法](https://github.com/doyoulikelin-wq/Luis_alg) · [原问道示例](../ios/README.md)
+
+## 按功能找代码
+
+| 要查什么 | 从这里开始 |
+| --- | --- |
+| 登录、首页、对话、出处展开 | [界面与入口](App/GuiguiApp.swift) → [会话、档案和发送逻辑](App/GuiguiStore.swift) → [API 与流式事件解析](App/GuiguiAPI.swift) |
+| 账号、喜用排名、用户管理 | [设置](App/GuiguiSettings.swift)、[管理员界面](App/GuiguiAdminView.swift)、[使用统计](App/GuiguiUsage.swift) |
+| 出生信息与排盘 | [命盘页面](App/GuiguiBirthWindow.swift)、[历法计算](Calendar/CalendarEngine.swift)、[历法资源](CalendarResources/) |
+| 命的形状与五层流盘 | [交互入口](Shape/GuiguiShapeWindow.swift)、[轨迹计算](Shape/OrbitEngine.swift)、[本命粒子分配](Shape/Resources/natal-particles.js)、[算法说明](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/shape) |
+| 角色、灵动岛与锁屏 | [动作播放](Character/GuiguiCharacter.swift)、[实时活动控制](Character/GuiguiIslandController.swift)、[时段同步](Calendar/IslandSync.swift)、[共享数据](Shared/)、[小组件](Island/) |
+
+## 从 App 追到服务器
+
+常规构建使用 `/guigui/api/v1` 的线上服务。登录和完整聊天需要账号与网络。排盘后，客户端按可用信息附带 `profile_revision`、`analysis_input`、`observation_context` 和 `shape_context`。喜用排名请求 `POST /analysis`，对话请求 `POST /conversations/{id}/messages`。
+
+排查一条回答的出处时，先查看流式 `progress.sources` 和最终 `done.message.citations`。客户端的 `GuiguiCitation` 显示 `book` 和 `chapter`。模型测试、资料评注及索引核对在 [Luis_alg 的服务端](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/server) 进行，可对照 [LLM 说明](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/llm) 与 [资料目录](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/materials)。更改服务端引用结构时需兼容已保存的历史对话。
+
+## 本地检查
+
+在本目录执行以下命令。Node 测试覆盖历法信息与本命粒子。Xcode 命令仅编译 App、扩展和测试目标，不安装应用。
+
+```sh
+node --test Tests/*.cjs
+xcodebuild -project Guigui.xcodeproj -scheme Guigui -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath "$(mktemp -d)" CODE_SIGNING_ALLOWED=NO build-for-testing
+```
+
+- 在 Xcode 选择具体模拟器，通过测试导航器运行 [GuiguiTests](Tests/)。正常运行需保留默认签名以访问钥匙串。
+- [流式测试](UITests/stream_fixture.py) 与 [账号测试](UITests/account_service_fixture.py) 分别使用本地服务。隔离测试需给 App 和 UI 测试目标同时添加 Swift 编译条件 `GUIGUI_STREAM_TEST`，并在测试进程设置 `GUIGUI_STREAM_TEST_PORT`。仅设置端口不会切换常规构建的服务地址。
+- 账号测试使用临时数据库。将两个仓库放在同一父目录，夹具会加载 `Luis_alg/server`。自定义位置可设置 `GUIGUI_BACKEND` 指向含 `server.py` 的目录。按以下命令显示的文件路径读取测试进程环境变量，运行 [GuiguiAccountUITests](UITests/GuiguiAccountUITests.swift)。文件包含临时登录信息，停止夹具后用 `rm "$runner_env"` 删除。
+
+```sh
+runner_env="$(mktemp)"
+printf '%s\n' "$runner_env"
+python3 UITests/account_service_fixture.py --port 19738 --runner-env "$runner_env"
+```
+
+## 随包资源
+
+[动作清单](Character/GuiguiCharacterAssets/animations.json) 对应 [114 个离线 WebP](Character/GuiguiCharacterAssets/clips/)，共约 630 MiB。动画按编号读取，待机使用 01，思考使用 74。保留文件夹结构和[角色素材署名与许可](Character/GuiguiCharacterAssets/ASSET-LICENSE.md)。历法、地理资料和字体分别见 [lunar](CalendarResources/lunar-MIT-LICENSE.txt)、[GeoNames](CalendarResources/GeoNames-LICENSE.txt) 和 [字体许可](Shape/Resources/natal-sky-type-LICENSE.txt)。
+
+App 的 [taoniq-engine.js](Shape/Resources/taoniq-engine.js) 内嵌参数，Luis_alg 的形状引擎从单独的 JSON 加载参数。修改两端共用算法时，请分别运行本目录测试与 Luis_alg 的形状测试。

@@ -1,0 +1,300 @@
+"""Local SSE regression fixture for the isolated GUIGUI_STREAM_TEST simulator build."""
+import argparse
+import json
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Event
+
+
+FOLLOWUPS = ("Tell me about my chart.", "What about this year?", "And this month?", "Can you summarize?")
+FOLLOWUP_SECTIONS = (
+    "先把日柱分成上下两部分。上面的天干是日主，下面的地支代表它所坐的位置；其余各柱再与日主对照。",
+    "再看月令。它说明出生时的季节与气候，能帮我们辨认某个五行是否当令。同一个字换到另一个月份，所处的条件就不同。",
+    "接着找根气，看看地支藏干怎样承接天干，原局中哪一柱能够扶助或制约日主。不能因为少见一个字，就直接断为缺少某一行。",
+    "回到你当前问的时间范围。传统取法把原局、大运、流年、流月分层看，同一种干支关系，在不同时间尺度上会有不同的侧重。",
+)
+SUGGESTIONS = ("八字里的日主怎么看？", "大运和流年有什么区别？")
+
+
+class ChatFixture(BaseHTTPRequestHandler):
+    # Requests in this fixture only use synthetic text and accounts.
+    def log_message(self, *args):
+        pass
+
+    def json_reply(self, value, status=200):
+        raw = json.dumps(value, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def trace_followup(self, stage, ordinal):
+        if self.server.followup_log is not None:
+            with open(self.server.followup_log, "a", encoding="utf8") as trace:
+                trace.write(json.dumps(dict(t=time.monotonic(), turn=ordinal + 1, stage=stage)) + "\n")
+
+    def do_GET(self):
+        if self.path.endswith("/profile"):
+            # Valid civil date and known hour but incomplete luck-cycle settings.
+            p = dict(calendar="solar", year=2001, month=1, day=3, leap_month=False,
+                     hour_known=True, hour=10, minute=0, birthplace="上海", gender="",
+                     birth_timezone="Asia/Shanghai")
+            birth_mode = self.server.birth_mode
+            if birth_mode == "editable" and self.server.saved_birth is not None:
+                return self.json_reply(dict(profile=self.server.saved_birth, profile_revision="edited"))
+            if birth_mode in ("known", "editable", "unknown"):
+                known = birth_mode != "unknown"
+                p.update(calendar="solar", year=2000, month=12, day=22, gender="male",
+                         hour_known=known, hour=9 if known else None, minute=36 if known else None)
+            elif birth_mode == "hidden-wood":
+                p.update(year=2000, month=6, day=19, hour=21, minute=24, gender="male")
+            elif birth_mode == "no-wood":
+                p.update(year=1990, month=1, day=4, hour=10, minute=15, gender="male")
+            elif birth_mode == "empty":
+                return self.json_reply(dict(profile=None, profile_revision="empty"))
+            if "interrupt" in self.server.counts:
+                return self.json_reply({"error": {"code": "read_failed", "message": "辅助读取失败"}}, 503)
+            if self.server.counts.get("failed", 0) >= 2:
+                p.update(month=2, day=30)  # Historical malformed date cannot produce a local chart.
+            self.json_reply(dict(profile=p, profile_revision="fixture"))
+        elif self.server.seeded_history and self.path.endswith("/conversations"):
+            self.json_reply(dict(conversations=[dict(id="older", title="验收历史对话", created_at="", updated_at="")]))
+        elif self.server.seeded_history and self.path.endswith("/conversations/older/messages"):
+            rows = [dict(id=f"old-{i}", role="user" if i % 2 else "assistant", content=f"历史第{i}条",
+                         citations=[], created_at="") for i in range(1, 45)]
+            self.json_reply(dict(messages=rows))
+        elif self.path.endswith("/analytics/consent"):
+            build = self.headers.get("X-Guigui-Build", "")
+            if build.isdigit() and int(build) >= 15:
+                self.server.usage_default = True
+            choice = getattr(self.server, "usage_choice", None)
+            self.json_reply(dict(enabled=choice if choice is not None else getattr(self.server, "usage_default", False)))
+        elif self.path.endswith("/me"):
+            self.json_reply(dict(username="streamQA", phone="+8613900000001", role="user", expires_at="2050-01-01T00:00:00Z"))
+        else:
+            self.json_reply(dict(conversations=[]))
+
+    def do_PUT(self):
+        if self.path.endswith("/analytics/consent"):
+            data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+            self.server.usage_choice = data["enabled"]
+            return self.json_reply(dict(enabled=self.server.usage_choice))
+        if self.server.birth_mode != "editable" or not self.path.endswith("/profile"):
+            return self.json_reply({"error": {"code": "unavailable", "message": "测试档案只读"}}, 405)
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+        self.server.saved_birth = body["profile"]
+        self.json_reply(dict(profile=self.server.saved_birth, profile_revision="edited"))
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))) or "{}")
+        if self.path.endswith("/reset"):
+            for gate in self.server.thinking_gates.values():
+                gate.set()
+            self.server.thinking_gates = {name: Event() for name in ("reading", "text", "done", "stopped")}
+            self.server.turn_ids.clear()
+            self.server.counts.clear()
+            for gate in self.server.followup_gates:
+                gate.set()
+            self.server.followup_gates = [Event() for _ in FOLLOWUPS]
+            self.server.followup_large = False
+            self.server.seeded_history = False
+            self.server.usage_default = False
+            self.server.usage_choice = None
+            self.server.character_events = {}
+            self.server.chat_count = 0
+            self.server.suggestions.clear()
+            self.server.birth_mode = None
+            self.server.saved_birth = None
+            self.json_reply(dict(ok=True))
+        elif self.path in ("/birth/known", "/birth/unknown", "/birth/empty", "/birth/editable",
+                           "/birth/hidden-wood", "/birth/no-wood"):
+            self.server.birth_mode = self.path.split("/")[-1]
+            self.json_reply(dict(ok=True))
+        elif self.path == "/birth/check-edited-hour":
+            profile = self.server.saved_birth or {}
+            ok = profile.get("hour_known") is False and profile.get("hour") is None and profile.get("minute") is None
+            self.json_reply(dict(ok=ok), 200 if ok else 409)
+        elif self.path.startswith("/followup/release/"):
+            n = int(self.path.rsplit("/", 1)[1])
+            self.server.followup_gates[n - 1].set()
+            self.json_reply(dict(ok=True))
+        elif self.path == "/companion/start":
+            self.server.usage_choice = True
+            self.json_reply(dict(ok=True))
+        elif self.path.endswith("/analytics/events"):
+            for item in body.get("events", []):
+                code = item["code"]
+                if code.startswith("character."):
+                    counts = self.server.character_events
+                    counts[code] = counts.get(code, 0) + item["count"]
+            self.json_reply(dict(ok=True))
+        elif self.path == "/companion/check":
+            expected = {"character.expand":2, "character.collapse":2, "character.tap":1}
+            deadline = time.monotonic() + 4
+            while self.server.character_events != expected and time.monotonic() < deadline:
+                time.sleep(0.05)
+            ok = self.server.character_events == expected
+            self.json_reply(dict(ok=ok, counts=self.server.character_events), 200 if ok else 409)
+        elif self.path == "/history/seed":
+            self.server.seeded_history = True
+            self.json_reply(dict(ok=True))
+        elif self.path == "/followup/large":
+            self.server.followup_large = True
+            self.json_reply(dict(ok=True))
+        elif self.path == "/followup/check":
+            ok = self.server.chat_count == 1 and self.server.counts == {question: 1 for question in FOLLOWUPS}
+            self.json_reply(dict(ok=ok), 200 if ok else 409)
+        elif self.path == "/suggestions/check":
+            turns = self.server.suggestions
+            ok = ([content for content, _ in turns] == list(SUGGESTIONS)
+                  and turns[0][1] != turns[1][1]
+                  and all(self.server.counts.get(q) == 1 for q in SUGGESTIONS))
+            self.json_reply(dict(ok=ok), 200 if ok else 409)
+        elif self.path == "/birth/check-single-turn":
+            ok = self.server.counts == {"chart visit": 1}
+            self.json_reply(dict(ok=ok), 200 if ok else 409)
+        elif self.path.startswith("/thinking/") and self.path[10:] in self.server.thinking_gates:
+            self.server.thinking_gates[self.path[10:]].set()
+            self.json_reply(dict(ok=True))
+        elif self.path.endswith("/login"):
+            if (body.get("phone"), body.get("username"), body.get("password")) != ("13900000001", "streamQA", "StreamFixture720!"):
+                return self.json_reply({"error": {"code": "invalid_login", "message": "测试账号凭据有误"}}, 401)
+            self.json_reply(dict(username="streamQA", token="test-only", phone="+8613900000001", role="user", expires_at="2050-01-01T00:00:00Z"))
+        elif self.path.endswith("/conversations"):
+            self.server.chat_count += 1
+            self.json_reply(dict(conversation=dict(id=f"fixture-{self.server.chat_count}", title="对话",
+                                                   updated_at="", created_at="")))
+        elif self.path.endswith("/analysis"):
+            self.json_reply(dict(status="unavailable", citations=[]))
+        elif self.path.endswith("/messages"):
+            self.answer(body)
+        else:
+            self.json_reply(dict(ok=True))
+
+    def answer(self, body):
+        content, key = body["content"], body["client_id"]
+        if "text/event-stream" not in self.headers.get("Accept", ""):
+            return self.json_reply({}, 406)
+        if self.server.turn_ids.setdefault(content, key) != key:
+            return self.json_reply({"error": {"code": "wrong_id", "message": "重试更换了消息 ID"}}, 409)
+        if content in ("interrupt", "next") and "analysis_input" in body:
+            return self.json_reply({"error": {"code": "stale", "message": "携带了不适用的排盘"}}, 409)
+        if content == "next" and "profile_revision" in body:
+            return self.json_reply({"error": {"code": "stale", "message": "档案读取失败后携带了旧版本"}}, 409)
+        count = self.server.counts.get(content, 0) + 1
+        self.server.counts[content] = count
+        user = dict(id="u-" + key, role="user", content=content, citations=[], created_at="")
+        assistant = dict(id="a-" + key, role="assistant", content="收到完整回答：" + content,
+                         citations=[dict(book="测试典籍", chapter="测试章节")], created_at="")
+        reply = dict(user_message=user, message=assistant)
+        if count > 1 or content in ("next", "chart visit"):
+            return self.json_reply(reply)  # Legacy content negotiation + same-ID replay.
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+
+        def event(name, value):
+            raw = ("event: " + name + "\r\ndata: " + json.dumps(value, ensure_ascii=False) + "\r\n\r\n").encode()
+            # Split a Chinese scalar's UTF-8 encoding across actual transport writes.
+            first = next((i + 1 for i, byte in enumerate(raw) if byte >= 128), 1)
+            self.wfile.write(raw[:first]); self.wfile.flush()
+            time.sleep(.02)
+            self.wfile.write(raw[first:]); self.wfile.flush()
+
+        try:
+            self.wfile.write(b": heartbeat\r\n\r\n")
+            event("start", {"client_id": key})
+            if content in FOLLOWUPS:
+                ordinal = FOLLOWUPS.index(content)
+                self.trace_followup("request", ordinal)
+                event("progress", {"phase": "composing"})
+                time.sleep(0.55)
+                paragraphs = ([f"第{ordinal+1}轮正文。"] +
+                              [f"{n+1}. " + FOLLOWUP_SECTIONS[(ordinal+n) % len(FOLLOWUP_SECTIONS)]
+                               for n in range(78 if self.server.followup_large and ordinal == 0 else 16)])
+                answer = "\n\n".join(paragraphs)
+                assistant.update(content=answer, citations=[])
+                width = 75 if self.server.followup_large and ordinal == 0 else 34
+                for offset in range(0, len(answer), width):
+                    event("delta", {"text": answer[offset:offset+width]})
+                    if offset == 0:
+                        self.trace_followup("first_delta", ordinal)
+                    time.sleep(0.045)
+                if self.server.followup_gates[ordinal].wait(40):
+                    event("done", reply)
+                    self.trace_followup("done", ordinal)
+                return
+            if content == "history followup":
+                if not self.path.endswith("/conversations/older/messages"):
+                    return
+                event("delta", {"text": assistant["content"]})
+                event("done", reply)
+                return
+            if content in SUGGESTIONS:
+                self.server.suggestions.append((content, self.path))
+                event("delta", {"text": assistant["content"]})
+                event("done", reply)
+                return
+            if content in ("winter earth", "子月的戊土怎么调候？"):
+                gates = self.server.thinking_gates
+                event("progress", {"phase": "understanding"})
+                event("delta", {"text": " \n"})
+                if not gates["reading"].wait(90):
+                    return
+                sources = [dict(book="穷通宝鉴", chapter="三冬戊土"), dict(book="滴天髓", chapter="寒暖")]
+                event("progress", {"phase": "reading", "sources": sources})
+                if not gates["text"].wait(90):
+                    return
+                first = "子月看戊土，先辨寒暖。"
+                last = "还要结合原局看火有无根气。"
+                assistant.update(content=first + last, citations=[sources[0]])
+                event("delta", {"text": first})
+                # A stale status must never re-expand the character over visible text.
+                event("progress", {"phase": "composing"})
+                if gates["done"].wait(90):
+                    event("delta", {"text": last})
+                    event("done", reply)
+                return
+            if content == "stopthinking":
+                # A slow older server may never supply a progress event.
+                if self.server.thinking_gates["stopped"].wait(90):
+                    event("done", reply)
+                return
+            event("delta", {"text": "第一段到了🌧️"})
+            if content in ("broken", "interrupt"):
+                return  # EOF without a done event.
+            if content == "failed":
+                event("error", {"status": 503, "error": {"code": "busy", "message": "测试服务暂忙"}})
+                return
+            if content == "cancel":
+                time.sleep(12)
+                event("done", reply)
+                return
+            time.sleep(3)
+            event("delta", {"text": "\n" + "\n".join(f"这是第{i}行，用于验证长回答的滚动。" for i in range(1, 36))})
+            time.sleep(6)
+            event("delta", {"text": "\n后续还在继续。"})
+            time.sleep(4)
+            event("done", reply)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=19737)
+    parser.add_argument("--followup-log")
+    args = parser.parse_args()
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), ChatFixture)
+    server.followup_log = args.followup_log
+    server.followup_gates = []
+    server.seeded_history = False
+    server.turn_ids, server.counts = {}, {}
+    server.chat_count = 0
+    server.suggestions = []
+    server.thinking_gates = {}
+    server.birth_mode = None
+    server.saved_birth = None
+    server.serve_forever()

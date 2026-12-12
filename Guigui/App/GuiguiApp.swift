@@ -1,0 +1,984 @@
+import SwiftUI
+
+@main
+struct GuiguiApp: App {
+    @StateObject private var store = GuiguiStore()
+    @StateObject private var character = GuiguiCharacterController()
+    @Environment(\.scenePhase) private var scene
+
+    var body: some Scene {
+        WindowGroup {
+            Group {
+                if store.checking {
+                    VStack(spacing: 24) {
+                        GuiguiCharacterView(controller: character).frame(width: 110, height: 125)
+                        ProgressView()
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity).background(GuiguiStyle.stage)
+                }
+                else if let session = store.session {
+                    GuiguiSignedIn().id(session.token)
+                }
+                else { GuiguiLogin() }
+            }
+            .environmentObject(store)
+            .environmentObject(character)
+            .onReceive(store.$hapticsEnabled) { character.hapticsEnabled = $0 }
+            .tint(GuiguiStyle.ivory)
+            .preferredColorScheme(.dark)
+            .task { await store.start() }
+            .onChange(of: scene) { _, phase in
+                if phase == .active { Task { await store.onForeground() } }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+                if scene == .active { Task { await store.onForeground() } }
+            }
+            .alert("提示", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
+                Button("好") { store.error = nil }
+            } message: { Text(store.error ?? "") }
+        }
+    }
+}
+
+enum GuiguiStyle {
+    static let stage = Color.black
+    static let surface = Color(red: 0.058, green: 0.058, blue: 0.054)
+    static let field = Color(red: 0.103, green: 0.103, blue: 0.096)
+    static let bubble = Color(red: 0.191, green: 0.185, blue: 0.167)
+    static let line = Color(red: 0.42, green: 0.41, blue: 0.37)
+    static let ivory = Color(red: 0.938, green: 0.925, blue: 0.873)
+    static let secondary = Color(red: 0.72, green: 0.70, blue: 0.65)
+    static let switchOn = Color(red: 0.42, green: 0.40, blue: 0.34)
+}
+
+private struct GuiguiTaiji: View {
+    var body: some View {
+        Canvas { context, size in
+            let diameter = min(size.width, size.height) - 1.5
+            let disc = CGRect(x: (size.width - diameter) / 2, y: (size.height - diameter) / 2,
+                              width: diameter, height: diameter)
+            let outline = Path(ellipseIn: disc)
+            let radius = diameter / 2
+            let light = GraphicsContext.Shading.color(GuiguiStyle.ivory)
+            let dark = GraphicsContext.Shading.color(GuiguiStyle.surface)
+            context.fill(outline, with: light)
+            var half = context
+            half.clip(to: outline)
+            half.fill(Path(CGRect(x: disc.minX, y: disc.minY, width: radius, height: diameter)), with: dark)
+            for (centerY, lobe, eye) in [(disc.minY + radius / 2, light, dark), (disc.maxY - radius / 2, dark, light)] {
+                let circle = CGRect(x: disc.midX - radius / 2, y: centerY - radius / 2, width: radius, height: radius)
+                context.fill(Path(ellipseIn: circle), with: lobe)
+                let dot = radius * 0.32
+                context.fill(Path(ellipseIn: CGRect(x: disc.midX - dot / 2, y: centerY - dot / 2,
+                                                     width: dot, height: dot)), with: eye)
+            }
+            context.stroke(outline, with: .color(GuiguiStyle.secondary.opacity(0.65)), lineWidth: 0.7)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+}
+
+private struct GuiguiLogin: View {
+    @EnvironmentObject var character: GuiguiCharacterController
+    @EnvironmentObject var store: GuiguiStore
+    private enum Mode { case login, register, recover }
+    private enum Field { case phone, name, password, message }
+    @State private var mode = Mode.login
+    @State private var phone = ""
+    @State private var username = ""
+    @State private var password = ""
+    @State private var message = ""
+    @State private var receipt = false
+    @State private var submitting = false
+    @State private var issue: String?
+    @FocusState private var field: Field?
+
+    private var cleanPhone: String { phone.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var cleanName: String { username.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var title: String {
+        switch mode {
+        case .login: "登录"
+        case .register: "注册账号"
+        case .recover: "找回密码"
+        }
+    }
+    private var canSubmit: Bool {
+        guard !submitting, !cleanPhone.isEmpty, !cleanName.isEmpty else { return false }
+        switch mode {
+        case .login: return !password.isEmpty
+        case .register: return !password.isEmpty
+        case .recover: return !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && message.count <= 500 && !receipt
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 17) {
+                HStack(spacing: 14) {
+                    GuiguiCharacterView(controller: character).frame(width: 64, height: 75)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("癸癸").font(.subheadline.weight(.semibold)).foregroundStyle(GuiguiStyle.secondary)
+                        Text(title).font(.title.bold())
+                    }
+                }.padding(.bottom, 4)
+                if mode == .login || mode == .register {
+                    Picker("账号操作", selection: Binding(get: { mode }, set: { switchMode($0) })) {
+                        Text("登录").tag(Mode.login)
+                        Text("注册").tag(Mode.register)
+                    }.pickerStyle(.segmented).disabled(submitting)
+                } else {
+                    Button("返回登录", systemImage: "chevron.left") { switchMode(.login) }.disabled(submitting)
+                }
+                if mode == .recover {
+                    Text("填写手机号和用户名，给管理员留个言。管理员会核实账号，并与你联系设置新密码。")
+                        .font(.footnote).foregroundStyle(GuiguiStyle.secondary)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    TextField("手机号（国际号码请加区号）", text: $phone)
+                        .textContentType(.telephoneNumber).keyboardType(.phonePad)
+                        .focused($field, equals: .phone).accessibilityIdentifier("login.phone")
+                    entryDivider
+                    TextField("用户名", text: $username)
+                        .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .focused($field, equals: .name).submitLabel(.next)
+                        .onSubmit { field = mode == .recover ? .message : .password }
+                        .accessibilityIdentifier("login.username")
+                    if mode != .recover {
+                        entryDivider
+                        SecureField(mode == .register ? "设置密码（至少 8 位）" : "密码", text: $password)
+                            .textContentType(mode == .register ? .newPassword : .password)
+                            .focused($field, equals: .password).submitLabel(.done).onSubmit { field = nil }
+                            .accessibilityIdentifier("login.password")
+                    } else {
+                        entryDivider
+                        Text("给管理员留言").font(.subheadline.weight(.semibold))
+                        TextField("简述遇到的问题和方便联系的方式，请勿填写密码", text: $message, axis: .vertical)
+                            .lineLimit(3...6).focused($field, equals: .message)
+                            .accessibilityIdentifier("recovery.message")
+                            .padding(.top, 6)
+                        if message.count > 500 {
+                            Text("留言最多 500 字").font(.caption).foregroundStyle(.red)
+                        }
+                    }
+                }
+                .padding(18).background(GuiguiStyle.field, in: RoundedRectangle(cornerRadius: 16))
+                .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(GuiguiStyle.line, lineWidth: 0.7).allowsHitTesting(false) }
+                .disabled(submitting || receipt)
+                if receipt {
+                    Label("留言已收到。管理员会核实你的申请，你可以返回登录页。", systemImage: "checkmark.circle")
+                        .font(.subheadline).accessibilityIdentifier("recovery.receipt")
+                }
+                if let issue { Text(issue).font(.footnote).foregroundStyle(.red).accessibilityIdentifier("login.error") }
+                Button(action: submit) {
+                    Group {
+                        if submitting { ProgressView() }
+                        else { Text(mode == .recover ? (receipt ? "已提交" : "提交留言") : title).fontWeight(.semibold) }
+                    }
+                    .foregroundStyle(canSubmit ? GuiguiStyle.stage : GuiguiStyle.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(canSubmit ? GuiguiStyle.ivory : GuiguiStyle.bubble, in: RoundedRectangle(cornerRadius: 14))
+                }
+                .buttonStyle(.plain).disabled(!canSubmit).accessibilityIdentifier("login.submit")
+                if mode == .login {
+                    Button("忘记密码？") { switchMode(.recover) }
+                        .font(.subheadline).foregroundStyle(GuiguiStyle.secondary)
+                        .disabled(submitting).accessibilityIdentifier("login.recover")
+                }
+                if store.canRetryRestore {
+                    Button("重试已有登录") { Task { await store.start() } }.disabled(submitting)
+                }
+            }.padding(.horizontal, 25).padding(.vertical, 26).frame(maxWidth: 500)
+            .frame(maxWidth: .infinity)
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("收起键盘") { field = nil }.accessibilityIdentifier("login.hideKeyboard")
+            }
+        }
+        .scrollDismissesKeyboard(.interactively).background(GuiguiStyle.stage.ignoresSafeArea())
+        .onAppear { GuiguiIslandController().stop() }
+    }
+
+    private var entryDivider: some View { Divider().padding(.vertical, 14) }
+
+    private func switchMode(_ next: Mode) {
+        guard !submitting, next != mode else { return }
+        field = nil; issue = nil; password = ""; message = ""; receipt = false
+        mode = next
+    }
+
+    private func submit() {
+        guard canSubmit else { return }
+        field = nil; issue = nil
+        var body: [String: Any] = ["phone": cleanPhone, "username": cleanName]
+        let path: [String]
+        switch mode {
+        case .login:
+            path = ["login"]; body["password"] = password
+        case .register:
+            path = ["register"]; body["password"] = password
+        case .recover:
+            path = ["account", "recovery-requests"]; body["message"] = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        submitting = true
+        Task {
+            defer { submitting = false }
+            do {
+                if mode == .recover {
+                    _ = try await GuiguiAPI.request(GuiguiAPI.OK.self, "POST", path, body: body)
+                    receipt = true
+                } else {
+                    try await store.authenticate(path, body: body)
+                }
+            }
+            catch { issue = error.localizedDescription }
+        }
+    }
+}
+
+private struct GuiguiSignedIn: View {
+    @EnvironmentObject private var store: GuiguiStore
+    @StateObject private var island = GuiguiIslandController()
+    @State private var managing = false
+
+    var body: some View {
+        Group {
+            if managing, store.session?.role == "admin" {
+                GuiguiManagerHome(island: island, returnHome: { managing = false })
+            } else {
+                GuiguiHome(island: island, enterManagement: {
+                    if store.session?.role == "admin" { managing = true }
+                })
+            }
+        }
+        .onChange(of: store.session?.role) { _, role in
+            if role != "admin" { managing = false }
+        }
+    }
+}
+
+private struct GuiguiManagerHome: View {
+    @ObservedObject var island: GuiguiIslandController
+    let returnHome: () -> Void
+    @State private var settings = false
+
+    var body: some View {
+        NavigationStack {
+            GuiguiAdminView()
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("返回首页", systemImage: "house", action: returnHome)
+                            .accessibilityIdentifier("admin.exit")
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("设置", systemImage: "gearshape") { settings = true }
+                            .accessibilityIdentifier("admin.settings")
+                    }
+                }
+        }
+        .sheet(isPresented: $settings) { GuiguiSettings(island: island) }
+    }
+}
+
+private enum GuiguiSheet: String, Identifiable {
+    case settings, history, birth, createProfile, dayMaster
+    var id: Self { self }
+}
+
+private struct GuiguiHome: View {
+    @EnvironmentObject var store: GuiguiStore
+    @Environment(\.scenePhase) private var scene
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject var character: GuiguiCharacterController
+    @ObservedObject var island: GuiguiIslandController
+    let enterManagement: () -> Void
+    @ScaledMetric(relativeTo: .footnote) private var captionSpace: CGFloat = 49
+    @State private var sheet: GuiguiSheet?
+    @State private var showingShape = false
+    @State private var openManagementAfterSettings = false
+    @State private var editingBirth = false
+    @State private var shapeRestoration: GuiguiShapeContext?
+    @State private var focusAfterShape = false
+    @State private var companionExpanded = false
+    @GestureState(resetTransaction: Transaction(animation: .easeOut(duration: 0.20)))
+    private var companionDrag: CGFloat = 0
+    @State private var favorableSeen: String?
+    @ScaledMetric(relativeTo: .body) private var homeFieldHeight: CGFloat = 88
+    @ScaledMetric(relativeTo: .subheadline) private var suggestionHeight: CGFloat = 44
+    private static let suggestions = ["八字里的日主怎么看？", "大运和流年有什么区别？"]
+    @State private var askIsland = false
+    @State private var boundToken: String?
+    @State private var boundProfile: GuiguiProfile?
+    @State private var boundCutover: Date?
+    @FocusState private var focused: Bool
+
+    private var favorable: String {
+        if store.profile == nil { return store.profileLoaded ? "生辰未填" : "待更新" }
+        if store.profile?.hour_known == false { return "时辰未填" }
+        if store.analysisBusy { return "更新中" }
+        guard let current = store.analysis?.current else { return "未定" }
+        return GuiguiFavorable.compact(current)
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let w = geometry.size.width
+            let h = geometry.size.height
+            let chat = store.chatStarted
+            let thinking = store.thinkingProgress != nil
+            let attached = store.shapeCandidate?.mode == "explicit"
+            let showSuggestions = !chat && !focused && store.draft.isEmpty && !attached
+            let lineHeight = max(44, suggestionHeight)
+            let inputHeight = min(h * 0.39, max(84, homeFieldHeight + (focused ? 26 : 0)))
+            let homePanelHeight = inputHeight + 24 + (attached ? 36 : 0) + (showSuggestions ? 3 * lineHeight + 6 : 0)
+            let headerH = thinking ? min(450, h * 0.51) : chat ? min(114, h * 0.22) : max(54, h - homePanelHeight)
+            let captionH = min(captionSpace, headerH * 0.30)
+            let roleH = thinking ? max(1, headerH - captionH - 14)
+                : chat ? min(109, headerH - 4) : max(100, min(headerH * 0.83, 400))
+            let roleWidth = chat && !thinking ? 125.0 : 300.0
+            let canExpand = chat && !store.sending && !thinking
+            let travel = max(1, h - headerH)
+            let reveal = canExpand ? min(1, max(0, (companionExpanded ? 1 : 0) + companionDrag / travel)) : 0
+            let stageHeight = headerH + travel * reveal
+            let largeHeight = min(h * 0.83, 400)
+            let characterHeight = roleH + (largeHeight - roleH) * reveal
+            let characterWidth = min(w - 92, roleWidth + (300 - roleWidth) * reveal)
+            let compactY = thinking ? (headerH - captionH) / 2 + 4 : chat ? headerH / 2 : headerH * 0.51
+            ZStack(alignment: .topLeading) {
+                GuiguiStyle.stage.ignoresSafeArea()
+                VStack(spacing: 0) {
+                    // Keep the transcript's layout and scroll anchor intact beneath the expanding stage.
+                    Color.clear.frame(height: headerH)
+                    if chat {
+                        GuiguiTranscript { saved in
+                            guard store.accepts(saved) else { return }
+                            openShape(restoring: saved)
+                        }.layoutPriority(1)
+                    }
+                    if showSuggestions { suggestions(rowHeight: lineHeight) }
+                    composer(expanded: !chat, homeHeight: inputHeight)
+                }
+                .opacity(companionExpanded ? 0 : 1)
+                .disabled(companionExpanded)
+                .accessibilityHidden(companionExpanded)
+                .allowsHitTesting(!companionExpanded)
+                ZStack(alignment: .topLeading) {
+                    GuiguiStyle.stage.allowsHitTesting(false)
+                    if canExpand {
+                        Color.clear.contentShape(Rectangle())
+                            .gesture(companionPan(travel: travel))
+                            .padding(.top, 44)
+                            .accessibilityHidden(true)
+                    }
+                    if sheet == nil && !showingShape {
+                        GuiguiCharacterView(controller: character)
+                            .frame(width: characterWidth, height: characterHeight)
+                            .simultaneousGesture(companionPan(travel: travel), including: canExpand ? .all : .subviews)
+                            .accessibilityIdentifier("guigui.character")
+                            .position(x: w / 2, y: compactY + (h * 0.5 - compactY) * reveal)
+                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.32), value: thinking)
+                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: chat)
+                    }
+                    if let progress = store.thinkingProgress {
+                        GuiguiThinkingCaption(progress: progress)
+                            .padding(.horizontal, 20)
+                            .frame(maxWidth: .infinity, minHeight: captionH)
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                    }
+                }
+                .frame(width: w, height: stageHeight)
+                .transaction { if reduceMotion { $0.animation = nil } }
+                .overlay(alignment: .bottomTrailing) {
+                    if canExpand {
+                        Button { setCompanionExpanded(!companionExpanded) } label: {
+                            if companionExpanded {
+                                Label("返回对话", systemImage: "chevron.up").font(.subheadline.weight(.medium))
+                                    .padding(.horizontal, 14).frame(minHeight: 44)
+                            } else {
+                                Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
+                                    .frame(width: 44, height: 44)
+                            }
+                        }
+                        .buttonStyle(.plain).foregroundStyle(GuiguiStyle.secondary)
+                        .padding(.trailing, 12)
+                        .accessibilityLabel(companionExpanded ? "返回对话" : "展开癸癸")
+                        .accessibilityHint(companionExpanded ? "也可以从角色区域上滑" : "也可以从角色区域下拉")
+                        .accessibilityIdentifier(companionExpanded ? "home.companion.close" : "home.companion.expand")
+                    }
+                }
+                HStack(spacing: 4) {
+                    Button { GuiguiUsage.shared.record("history.open"); focused = false; sheet = .history } label: {
+                        Image(systemName: "text.bubble").frame(width: 44, height: 44)
+                    }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history")
+                    Spacer()
+                    Button("命的形状") {
+                        openShape()
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("home.shape")
+                    Button("命盘") {
+                        focused = false
+                        editingBirth = false
+                        GuiguiUsage.shared.record("birth.open")
+                        sheet = .birth
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .accessibilityLabel("基本信息与排盘").accessibilityIdentifier("home.birth")
+                    Button { GuiguiUsage.shared.record("settings.open"); focused = false; sheet = .settings } label: {
+                        Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
+                    }.accessibilityLabel("设置").accessibilityIdentifier("home.settings")
+                }
+                .font(.system(size: 18, weight: .regular)).foregroundStyle(GuiguiStyle.ivory)
+                .padding(.horizontal, 9)
+            }
+        }
+        .sheet(item: $sheet, onDismiss: {
+            if openManagementAfterSettings {
+                openManagementAfterSettings = false
+                enterManagement()
+                return
+            }
+            if favorableSeen == store.session?.username, let name = favorableSeen,
+               UserDefaults.standard.object(forKey: "guigui.islandEnabled." + name) == nil { askIsland = true }
+            favorableSeen = nil
+        }) { which in
+            switch which {
+            case .history: GuiguiHistory()
+            case .settings:
+                GuiguiSettings(island: island, enterManagement: {
+                    guard store.session?.role == "admin" else { return }
+                    openManagementAfterSettings = true
+                    sheet = nil
+                })
+            case .createProfile:
+                NavigationStack {
+                    GuiguiProfileEditor(initial: nil)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { sheet = nil } } }
+                }
+            case .birth, .dayMaster:
+                NavigationStack {
+                    GuiguiBirthWindow(onChat: { sheet = nil }, onEdit: { editingBirth = true },
+                                      opensDayMaster: which == .dayMaster, onAsk: { question in
+                        guard !store.sending, !store.loadingMessages else { return }
+                        sheet = nil
+                        Task { await store.send(question: question) }
+                    })
+                        .navigationDestination(isPresented: $editingBirth) {
+                            GuiguiProfileEditor(initial: store.profile)
+                        }
+                }.presentationDragIndicator(.hidden)
+            }
+        }
+        .fullScreenCover(isPresented: $showingShape, onDismiss: {
+            if focusAfterShape { focusAfterShape = false; focused = true }
+        }) {
+            NavigationStack {
+                GuiguiShapeWindow(onChat: { showingShape = false }, onEdit: { editingBirth = true },
+                                  restoring: shapeRestoration, onAsk: {
+                    focusAfterShape = true
+                    showingShape = false
+                })
+                    .navigationDestination(isPresented: $editingBirth) {
+                        GuiguiProfileEditor(initial: store.profile)
+                    }
+            }
+        }
+        .onChange(of: store.thinkingProgress != nil, initial: true) { _, waiting in
+            character.setThinking(waiting)
+            syncIsland()
+        }
+        .onChange(of: store.thread?.id) { _, _ in companionExpanded = false }
+        .onChange(of: store.sending) { _, busy in
+            if busy { companionExpanded = false }
+            if !busy, store.failedDraft == nil, store.messages.last?.role == "assistant" { character.perform(.recording) }
+        }
+        .onChange(of: store.profile) { _, _ in syncIsland() }
+        .onChange(of: store.session?.token) { _, _ in syncIsland() }
+        .onChange(of: store.chart?.validUntil) { _, _ in syncIsland() }
+        .onChange(of: favorable) { _, _ in syncIsland() }
+        .onChange(of: store.islandEnabled) { _, _ in syncIsland() }
+        .onChange(of: scene) { _, phase in
+            if phase == .active { syncIsland() }
+            else if phase == .background, store.islandEnabled { island.showCompanionPose() }
+        }
+        .onAppear { syncIsland() }
+        .onChange(of: store.usageConsent) { _, permitted in
+            if permitted && sheet == nil && !showingShape { GuiguiUsage.shared.record("home.open") }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .guiguiDidSeeCurrentFavorable)) { note in
+            if let name = note.object as? String, name == store.session?.username { favorableSeen = name }
+        }
+        .onDisappear { character.setThinking(false); island.stop() }
+        .alert("在灵动岛显示癸癸和此刻喜用？", isPresented: $askIsland) {
+            Button("开启") { store.chooseIsland(true) }
+            Button("暂不开启", role: .cancel) { store.chooseIsland(false) }
+        } message: { Text("离开 App 后，可在灵动岛和锁屏上查看。") }
+    }
+
+    private func companionPan(travel: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
+            .updating($companionDrag) { value, offset, transaction in
+                let dy = value.translation.height
+                guard abs(dy) > abs(value.translation.width) else { return }
+                transaction.animation = nil
+                offset = dy
+            }
+            .onEnded { value in
+                let dy = value.translation.height
+                guard abs(dy) > abs(value.translation.width) else { return }
+                let distance = companionExpanded ? -dy : dy
+                let projected = (companionExpanded ? -1.0 : 1.0) * value.predictedEndTranslation.height
+                if distance >= min(84, travel * 0.20) || (distance >= 20 && projected > 120) {
+                    setCompanionExpanded(!companionExpanded)
+                }
+            }
+    }
+
+    private func setCompanionExpanded(_ expanded: Bool) {
+        guard expanded != companionExpanded else { return }
+        GuiguiUsage.shared.record(expanded ? "character.expand" : "character.collapse")
+        if expanded { focused = false }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.90)) {
+            companionExpanded = expanded
+        }
+    }
+
+    private func openShape(restoring saved: GuiguiShapeContext? = nil) {
+        GuiguiUsage.shared.record("shape.open")
+        focused = false
+        editingBirth = false
+        shapeRestoration = saved
+        showingShape = true
+    }
+
+    private func syncIsland() {
+        guard let session = store.session else { island.stop(); return }
+        if boundToken != session.token || boundProfile != store.profile || boundCutover != store.chart?.validUntil {
+            IslandSync.bind(controller: island, session: session, profile: store.profile)
+            boundToken = session.token; boundProfile = store.profile; boundCutover = store.chart?.validUntil
+        }
+        island.refresh(enabled: store.islandEnabled, phase: store.thinkingProgress != nil ? .thinking : .idle, favorable: favorable, validUntil: [store.chart?.validUntil, session.deadline].compactMap { $0 }.min())
+    }
+
+    private var canSend: Bool {
+        !store.sending && !store.loadingMessages &&
+            !store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func suggestions(rowHeight: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if store.profileLoaded {
+                Button {
+                    editingBirth = false
+                    sheet = store.profile == nil ? .createProfile : .dayMaster
+                } label: {
+                    HStack {
+                        Image(systemName: "square.grid.2x2")
+                        Text(store.profile == nil ? "排我的八字" : "从日主读我的盘").fontWeight(.semibold)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption)
+                    }
+                    .padding(.horizontal, 5).frame(minHeight: rowHeight).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier("home.chartAction")
+                Divider().overlay(GuiguiStyle.line.opacity(0.35))
+            }
+            ForEach(Self.suggestions.indices, id: \.self) { index in
+                Button {
+                    guard !store.sending, !store.loadingMessages, store.draft.isEmpty else { return }
+                    store.draft = Self.suggestions[index]
+                    Task { await store.send() }
+                } label: {
+                    HStack {
+                        Text(Self.suggestions[index])
+                            .font(.subheadline)
+                            .foregroundStyle(GuiguiStyle.ivory)
+                        Spacer()
+                        Image(systemName: "arrow.up.right")
+                            .font(.caption).foregroundStyle(GuiguiStyle.secondary)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, 5)
+                    .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home.question." + String(index))
+                if index == 0 { Divider().overlay(GuiguiStyle.line.opacity(0.35)) }
+            }
+        }
+        .padding(.top, 5).padding(.horizontal, 20)
+        .background(GuiguiStyle.surface)
+    }
+
+    private func composer(expanded: Bool, homeHeight: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            if !store.sending, let ref = store.shapeCandidate, ref.mode == "explicit" {
+                HStack {
+                    Label(ref.label, systemImage: "sparkles").font(.footnote)
+                    Spacer()
+                    Button { store.removeShape() } label: {
+                        Image(systemName: "xmark.circle").frame(width: 44, height: 36)
+                    }.accessibilityLabel("移除星图引用").accessibilityIdentifier("chat.shape.remove")
+                }
+                .padding(.horizontal, 20).accessibilityIdentifier("chat.shape.attachment")
+            }
+            if let _ = store.failedDraft {
+                HStack {
+                    Text(store.turnIssue ?? "上一条消息未完成").font(.footnote)
+                        .accessibilityIdentifier("chat.issue")
+                    Spacer()
+                    Button("重试") { Task { await store.send(retrying: true) } }.font(.footnote.weight(.medium))
+                    Button("重新编辑") { store.editFailed(); focused = true }.font(.footnote)
+                }.padding(.horizontal, 20).padding(.vertical, 7)
+            }
+            ZStack(alignment: expanded ? .topLeading : .leading) {
+                RoundedRectangle(cornerRadius: expanded ? 22 : 24)
+                    .fill(GuiguiStyle.field)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: expanded ? 22 : 24)
+                            .strokeBorder(GuiguiStyle.line, lineWidth: 0.75)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { focused = true }
+                    .accessibilityHidden(true)
+                TextField("和癸癸聊聊…", text: $store.draft,
+                          prompt: Text("和癸癸聊聊…").foregroundColor(GuiguiStyle.secondary), axis: .vertical)
+                    .focused($focused).lineLimit(1...3)
+                    .foregroundStyle(GuiguiStyle.ivory)
+                    .padding(.leading, expanded ? 18 : 47).padding(.trailing, expanded ? 18 : 53)
+                    .padding(.top, expanded ? 11 : 0).padding(.bottom, expanded ? 39 : 0)
+                    .accessibilityIdentifier("chat.input")
+            }
+            .overlay(alignment: expanded ? .bottomLeading : .leading) {
+                GuiguiTaiji().frame(width: expanded ? 24 : 22, height: expanded ? 24 : 22)
+                    .padding(.leading, expanded ? 18 : 15).padding(.bottom, expanded ? 10 : 0)
+            }
+            .overlay(alignment: expanded ? .bottomTrailing : .trailing) {
+                Button {
+                    if store.sending { store.stopAnswer() }
+                    else { focused = false; Task { await store.send() } }
+                } label: {
+                    Image(systemName: store.sending ? "stop.fill" : "arrow.up").font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(canSend || store.sending ? GuiguiStyle.stage : GuiguiStyle.secondary)
+                        .frame(width: 34, height: 34)
+                        .background(canSend || store.sending ? GuiguiStyle.ivory : GuiguiStyle.bubble, in: Circle())
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).disabled(!canSend && !store.sending)
+                .padding(.trailing, 6).padding(.bottom, expanded ? 2 : 0)
+                .accessibilityLabel(store.sending ? "停止生成" : "发送")
+                .accessibilityIdentifier(store.sending ? "chat.stop" : "chat.send")
+            }
+            .frame(minHeight: expanded ? homeHeight : 48, maxHeight: expanded ? homeHeight : (store.draft.count > 30 ? 80 : 50))
+            .padding(.horizontal, 16).padding(.top, expanded ? 8 : 7).padding(.bottom, expanded ? 16 : 4)
+        }
+        .background(GuiguiStyle.surface.ignoresSafeArea(edges: .bottom))
+    }
+}
+
+private struct GuiguiTranscript: View {
+    let onShape: (GuiguiShapeContext) -> Void
+    @EnvironmentObject var store: GuiguiStore
+    @State private var followsBottom = true
+    @State private var nearBottom = true
+
+    private static let historyPageSize = 40
+    @State private var firstVisibleIndex: Int?
+    @State private var scrollRequest: UInt = 0
+
+    var body: some View {
+        let recentStart = max(0, store.messages.count - Self.historyPageSize)
+        let start = min(firstVisibleIndex ?? recentStart, store.messages.count)
+        GeometryReader { viewport in
+            ScrollView {
+                // A completed answer can span many screens. Its real height must survive
+                // the handoff from the streaming row and the next keyboard transition.
+                VStack(alignment: .leading, spacing: 19) {
+                    if start > 0 {
+                        Button("查看更早的消息") {
+                            firstVisibleIndex = max(0, start - Self.historyPageSize)
+                        }
+                        .font(.footnote).foregroundStyle(GuiguiStyle.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .accessibilityIdentifier("chat.earlier")
+                    }
+                    ForEach(store.messages[start...]) { message in
+                        if message.role == "user" {
+                            HStack {
+                                Spacer(minLength: 29)
+                                VStack(alignment: .trailing, spacing: 4) {
+                                Text(verbatim: message.content).textSelection(.enabled).padding(.vertical, 10).padding(.horizontal, 14)
+                                    .background(GuiguiStyle.bubble, in: RoundedRectangle(cornerRadius: 17))
+                                    if let ref = message.shape_context {
+                                        Button { onShape(ref) } label: {
+                                            Label(store.accepts(ref) ? ref.label : ref.label + " · 资料已更改", systemImage: "sparkles")
+                                                .font(.footnote).frame(minHeight: 38)
+                                        }
+                                        .disabled(!store.accepts(ref))
+                                        .accessibilityIdentifier("chat.shape.open." + message.id)
+                                    }
+                                }
+                            }
+                        } else if message.role == "assistant" {
+                            VStack(alignment: .leading, spacing: 7) {
+                                GuiguiAnswerText(text: message.content, streaming: false)
+                                    .accessibilityIdentifier("chat.answer." + message.id)
+                                GuiguiCitations(citations: message.citations)
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    if store.thinkingProgress == nil && (store.sending || store.failedDraft != nil) {
+                        GuiguiPendingAnswer(stream: store.streaming)
+                    }
+                    Color.clear.frame(height: 1).id("bottom")
+                }
+                .padding(18)
+                .background {
+                    if #unavailable(iOS 18.0) {
+                        GeometryReader { content in
+                            Color.clear.preference(key: GuiguiNearBottom.self,
+                                value: content.frame(in: .named("transcript")).maxY <= viewport.size.height + 36)
+                        }
+                    }
+                }
+            }
+            .coordinateSpace(name: "transcript")
+            .scrollDismissesKeyboard(.interactively)
+            .modifier(GuiguiFollowScroll(follows: $followsBottom, nearBottom: $nearBottom,
+                                         request: scrollRequest, stream: store.streaming))
+            .overlay(alignment: .bottomTrailing) {
+                if !followsBottom && !nearBottom {
+                    Button(action: followLatest) {
+                        Image(systemName: "arrow.down").frame(width: 38, height: 38)
+                            .background(GuiguiStyle.bubble, in: Circle())
+                    }
+                    .buttonStyle(.plain).padding(.trailing, 15).padding(.bottom, 8)
+                    .accessibilityLabel("回到最新回答").accessibilityIdentifier("chat.latest")
+                }
+            }
+            .onChange(of: store.sending) { _, sending in
+                if sending {
+                    if store.messages.count - start > Self.historyPageSize * 2 {
+                        firstVisibleIndex = recentStart
+                    }
+                    followLatest()
+                } else {
+                    requestScrollIfFollowing()
+                }
+            }
+            .onChange(of: store.thread?.id, initial: true) { _, _ in
+                firstVisibleIndex = recentStart
+                followLatest()
+            }
+            .onChange(of: store.messages.last?.id) { _, _ in
+                requestScrollIfFollowing()
+            }
+        }
+        .foregroundStyle(GuiguiStyle.ivory).background(GuiguiStyle.surface)
+    }
+
+    private func followLatest() {
+        followsBottom = true
+        requestScrollIfFollowing()
+    }
+
+    private func requestScrollIfFollowing() {
+        if followsBottom { scrollRequest &+= 1 }
+    }
+}
+
+private struct GuiguiFollowScroll: ViewModifier {
+    @Binding var follows: Bool
+    @Binding var nearBottom: Bool
+    let request: UInt
+    let stream: GuiguiStreamingText
+    @State private var legacyRevision: UInt = 0
+    @State private var userScrolling = false
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.modifier(GuiguiEdgeScroll(follows: $follows, nearBottom: $nearBottom, request: request, stream: stream))
+        } else {
+            ScrollViewReader { proxy in
+                content
+                    .onPreferenceChange(GuiguiNearBottom.self) { near in
+                        nearBottom = near
+                        if userScrolling { follows = near }
+                    }
+                    .simultaneousGesture(DragGesture(minimumDistance: 4).onChanged { value in
+                        userScrolling = true
+                        if value.translation.height > 3 { follows = false }
+                    }.onEnded { _ in
+                        userScrolling = false
+                        follows = nearBottom
+                    })
+                    .onReceive(stream.$text.dropFirst()) { _ in
+                        if follows && !userScrolling { legacyRevision &+= 1 }
+                    }
+                    .onChange(of: request) { _, _ in legacyRevision &+= 1 }
+                    .task(id: legacyRevision) {
+                        // On iOS 17 the proxy may only resolve an ID after the view update finishes.
+                        await Task.yield()
+                        guard !Task.isCancelled, follows, !userScrolling else { return }
+                        proxy.scrollTo("bottom", anchor: .bottom)
+                    }
+            }
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+private struct GuiguiEdgeScroll: ViewModifier {
+    @Binding var follows: Bool
+    @Binding var nearBottom: Bool
+    let request: UInt
+    let stream: GuiguiStreamingText
+    @State private var revision: UInt = 0
+    @State private var position = ScrollPosition(edge: .bottom)
+    @State private var userScrolling = false
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .defaultScrollAnchor(follows ? .bottom : nil, for: .sizeChanges)
+            .onScrollPhaseChange { _, phase, context in
+                let manual = phase == .interacting || phase == .decelerating
+                if userScrolling && phase == .idle {
+                    follows = context.geometry.contentSize.height - context.geometry.visibleRect.maxY <= 36
+                    if follows { position.scrollTo(edge: .bottom) }
+                }
+                userScrolling = manual
+            }
+            // Geometry can report transient sizes while the keyboard and thinking stage move.
+            // Only an intentional drag changes the user's choice to follow the conversation.
+            .onScrollGeometryChange(for: Bool.self) {
+                $0.contentSize.height - $0.visibleRect.maxY <= 36
+            } action: { _, near in
+                nearBottom = near
+                if userScrolling { follows = near }
+            }
+            .onReceive(stream.$text.dropFirst()) { _ in
+                if follows && !userScrolling { revision &+= 1 }
+            }
+            .onChange(of: request) { _, _ in revision &+= 1 }
+            .task(id: revision) {
+                // Let the committed answer replace its streaming row before following the end.
+                // Geometry only reports reading intent and never schedules a scroll.
+                try? await Task.sleep(for: .milliseconds(16))
+                guard !Task.isCancelled, follows, !userScrolling else { return }
+                position.scrollTo(edge: .bottom)
+            }
+    }
+}
+
+private struct GuiguiNearBottom: PreferenceKey {
+    static let defaultValue = true
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value && nextValue() }
+}
+
+private struct GuiguiThinkingCaption: View {
+    let progress: GuiguiThinkingProgress
+    @State private var index = 0
+
+    var body: some View {
+        let captions = progress.captions
+        Text(verbatim: captions[index % captions.count])
+            .font(.footnote)
+            .foregroundStyle(GuiguiStyle.secondary)
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .accessibilityIdentifier("chat.thinking.status")
+            .task(id: progress) {
+                index = 0
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(3.5)) } catch { return }
+                    index = (index + 1) % captions.count
+                }
+            }
+    }
+}
+
+private struct GuiguiPendingAnswer: View {
+    @ObservedObject var stream: GuiguiStreamingText
+    var body: some View {
+        if !stream.text.isEmpty {
+            GuiguiAnswerText(text: stream.text, streaming: true)
+                .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("chat.partial")
+        }
+    }
+}
+
+/// Keep finished paragraphs in independent text layouts while the last one grows.
+/// A single selectable text view for a multi-screen answer reshapes the whole answer on every delta.
+private struct GuiguiAnswerText: View {
+    let text: String
+    let streaming: Bool
+    @ScaledMetric(relativeTo: .body) private var paragraphGap: CGFloat = 24
+
+    private var blocks: [String] {
+        if text.utf8.count < 1200 { return [text] }
+        var result: [String] = []
+        var current: String?
+        for paragraph in text.components(separatedBy: "\n\n") {
+            if let previous = current, previous.utf8.count >= 900 {
+                result.append(previous)
+                current = paragraph
+            } else if current != nil {
+                current?.append("\n\n" + paragraph)
+            } else {
+                current = paragraph
+            }
+        }
+        if let current { result.append(current) }
+        return result
+    }
+
+    var body: some View {
+        let parts = blocks
+        let paragraphs = VStack(alignment: .leading, spacing: paragraphGap) {
+            ForEach(parts.indices, id: \.self) { i in
+                Text(verbatim: parts[i]).lineSpacing(4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        Group {
+            if streaming { paragraphs } else { paragraphs.textSelection(.enabled) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: text))
+        .accessibilityAddTraits(.isStaticText)
+        .contextMenu {
+            Button("复制全文") { UIPasteboard.general.string = text }
+        }
+    }
+}
+
+struct GuiguiCitations: View {
+    let citations: [GuiguiCitation]
+    @State private var expanded = false
+    var body: some View {
+        if !citations.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Button { withAnimation(.easeOut(duration: 0.16)) { expanded.toggle() } } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "book")
+                        Text("出处")
+                        Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption2)
+                    }.padding(.horizontal, 11).padding(.vertical, 6)
+                    .background(GuiguiStyle.field, in: Capsule())
+                    .overlay { Capsule().strokeBorder(GuiguiStyle.line, lineWidth: 0.65) }
+                }.accessibilityIdentifier("chat.citations")
+                if expanded {
+                    ForEach(Array(citations.enumerated()), id: \.offset) { _, entry in
+                        Text("《\(entry.book)》 · \(entry.chapter)").foregroundStyle(GuiguiStyle.secondary).textSelection(.enabled)
+                    }
+                }
+            }.font(.footnote).foregroundStyle(GuiguiStyle.ivory).buttonStyle(.plain)
+        }
+    }
+}

@@ -1,0 +1,3 @@
+Birthplace city-centre longitudes in birth-longitudes.json are adapted from GeoNames cities15000, https://download.geonames.org/export/dump/cities15000.zip
+© GeoNames contributors, https://www.geonames.org/ — Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+This extract retains Chinese-script place names with unambiguous longitude within their time zone in mainland China, Hong Kong, Macau and Taiwan. Coordinates are rounded city centres.

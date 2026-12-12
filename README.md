@@ -1,4 +1,19 @@
-# Luis_ios · 问道
+# Luis_ios · 癸癸与问道
+
+[癸癸工程导航](Guigui/README.md) · [打开 Xcode 工程](Guigui/Guigui.xcodeproj) · [服务与算法](https://github.com/doyoulikelin-wq/Luis_alg) · [资料出处索引](https://github.com/doyoulikelin-wq/Luis_alg/blob/main/materials/INDEX.md) · [问道示例](#问道离线应用)
+
+## 更改日志
+
+- 2026-12-12 · 在 [Guigui/](Guigui/) 收录癸癸 1.0（16）的 App、灵动岛、历法、形状引擎、114 个动画及测试。账号测试支持相邻的 Luis_alg/server。8 项 Node 测试、默认与流式两种模拟器无签名测试构建通过。原问道工程保留。启用逐提交日志检查和自动推送。
+- 2026-12-07 · [问道动画时长修正](https://github.com/doyoulikelin-wq/Luis_ios/commit/2d4efc87fb29cfbcc5ce7a847034e1c33867475d)，四个较短动画采用实测 WebP 时长。
+
+[完整提交历史](https://github.com/doyoulikelin-wq/Luis_ios/commits/main/) · [提交与推送规则](AGENTS.md)
+
+## 癸癸 iPhone 应用
+
+当前维护工程在 [Guigui](Guigui/README.md)，支持 iOS 17 及以上。打开 [Guigui.xcodeproj](Guigui/Guigui.xcodeproj)，选择 Guigui 方案。App 使用服务器登录、排盘上下文与流式对话。查看 [App 入口](Guigui/App/GuiguiApp.swift)、[对话请求](Guigui/App/GuiguiStore.swift)、[排盘](Guigui/Calendar/)、[形状](Guigui/Shape/) 和 [角色素材署名](Guigui/Character/GuiguiCharacterAssets/ASSET-LICENSE.md)。
+
+## 问道离线应用
 
 向大肥鱼道长提出一个问题，查看它归入哪个主题、答复依据哪条社区讨论，并听角色边做动作边回答。应用自带 20 类问题索引和全套 114 项动画。
 

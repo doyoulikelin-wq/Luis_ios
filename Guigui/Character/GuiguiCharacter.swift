@@ -1,0 +1,499 @@
+import ImageIO
+import SwiftUI
+import UIKit
+
+enum GuiguiAction: String {
+    case wave = "04", thinking = "74", recording = "113"
+}
+
+private struct AnimationCatalog: Decodable {
+    let fps: Int
+    let actions: [Clip]
+    struct Clip: Decodable {
+        let id: String
+        let file: String
+        let tapName: String
+    }
+}
+
+struct GuiguiTouchDeck {
+    private let ids: [String]
+    private var remaining: [String] = []
+    private var last: String?
+
+    init(ids: [String]) { self.ids = ids }
+
+    mutating func reserve(excluding missing: Set<String>) -> String? {
+        remaining.removeAll { missing.contains($0) }
+        if remaining.isEmpty {
+            remaining = ids.filter { !missing.contains($0) }.shuffled()
+            if remaining.count > 1 && remaining.last == last {
+                remaining.swapAt(0, remaining.count - 1)
+            }
+        }
+        return remaining.last
+    }
+
+    mutating func displayed(_ id: String) {
+        if remaining.last == id { remaining.removeLast(); last = id }
+    }
+}
+
+private struct AnimationLibrary {
+    let directory: URL
+    let catalog: AnimationCatalog
+
+    static func bundled() -> Self? {
+        guard let url = Bundle.main.url(forResource: "animations", withExtension: "json",
+                                        subdirectory: "GuiguiCharacterAssets"),
+              let data = try? Data(contentsOf: url),
+              let catalog = try? JSONDecoder().decode(AnimationCatalog.self, from: data),
+              (1...60).contains(catalog.fps) else { return nil }
+        return Self(directory: url.deletingLastPathComponent(), catalog: catalog)
+    }
+}
+
+private struct DecodedFrame {
+    let index: Int
+    let image: CGImage
+}
+
+private struct FrameBatch {
+    let frames: [DecodedFrame]
+    let total: Int
+}
+
+/// The authored WebPs clear their frame rectangles to transparent and replace them
+/// on every frame. Decode those independent subimages directly: requesting the
+/// nth animated frame through iOS ImageIO can replay frames 0...n for each request.
+struct IndependentWebPFrames {
+    private struct Frame {
+        let payload: Range<Int>
+        let x: Int, y: Int, width: Int, height: Int
+    }
+
+    private let data: Data
+    private let width: Int
+    private let height: Int
+    private let frames: [Frame]
+    var count: Int { frames.count }
+
+    init?(url: URL) {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), data.count >= 12 else { return nil }
+        func tag(_ offset: Int) -> String {
+            String(decoding: data[offset..<offset + 4], as: UTF8.self)
+        }
+        func littleEndian(_ offset: Int, _ bytes: Int) -> Int {
+            (0..<bytes).reduce(0) { $0 | (Int(data[offset + $1]) << (8 * $1)) }
+        }
+        guard tag(0) == "RIFF", tag(8) == "WEBP" else { return nil }
+        var offset = 12, width = 0, height = 0
+        var transparentBackground = false
+        var frames: [Frame] = []
+        while offset + 8 <= data.count {
+            let length = littleEndian(offset + 4, 4)
+            let start = offset + 8, end = start + length
+            guard end <= data.count else { return nil }
+            switch tag(offset) {
+            case "VP8X":
+                guard length == 10 else { return nil }
+                width = littleEndian(start + 4, 3) + 1
+                height = littleEndian(start + 7, 3) + 1
+            case "ANIM":
+                guard length >= 6 else { return nil }
+                transparentBackground = data[start + 3] == 0
+            case "ANMF":
+                // A different blend/disposal contract may rely on previous frames.
+                // Refuse this fast path and let ImageIO composite that kind of file.
+                guard length >= 24, data[start + 15] == 3 else { return nil }
+                let frame = Frame(payload: start + 16..<end, x: 2 * littleEndian(start, 3),
+                                  y: 2 * littleEndian(start + 3, 3), width: littleEndian(start + 6, 3) + 1,
+                                  height: littleEndian(start + 9, 3) + 1)
+                guard frame.x + frame.width <= width, frame.y + frame.height <= height else { return nil }
+                frames.append(frame)
+            default: break
+            }
+            offset = end + (length % 2)
+        }
+        guard transparentBackground, !frames.isEmpty else { return nil }
+        self.data = data
+        self.width = width
+        self.height = height
+        self.frames = frames
+    }
+
+    func image(at index: Int, colorSpace: CGColorSpace) -> CGImage? {
+        guard frames.indices.contains(index) else { return nil }
+        let frame = frames[index]
+        // Wrap the original compressed ALPH/VP8 payload as one extended WebP.
+        // RIFF length excludes its first eight bytes; VP8X dimensions are minus one.
+        var still = Data([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50,
+                          0x56, 0x50, 0x38, 0x58, 10, 0, 0, 0, 0x10, 0, 0, 0,
+                          0, 0, 0, 0, 0, 0])
+        func put(_ value: Int, at offset: Int, bytes: Int) {
+            for i in 0..<bytes { still[offset + i] = UInt8(truncatingIfNeeded: value >> (8 * i)) }
+        }
+        put(22 + frame.payload.count, at: 4, bytes: 4)
+        put(frame.width - 1, at: 24, bytes: 3)
+        put(frame.height - 1, at: 27, bytes: 3)
+        still.append(data[frame.payload])
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(still as CFData, options),
+              let raw = CGImageSourceCreateImageAtIndex(source, 0, options),
+              let bitmap = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                     bytesPerRow: 0, space: colorSpace,
+                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        // WebP specifies the rectangle from the top left. Quartz draws bottom up.
+        bitmap.draw(raw, in: CGRect(x: frame.x, y: height - frame.y - frame.height,
+                                    width: frame.width, height: frame.height))
+        return bitmap.makeImage()
+    }
+}
+
+/// A serial reader owns just one compressed source and hands back independent
+/// bitmaps. Core Animation never decodes a WebP in its display callback.
+private actor FrameDecoder {
+    private var currentURL: URL?
+    private var independent: IndependentWebPFrames?
+    private var source: CGImageSource?
+    private let options = [kCGImageSourceShouldCache: false] as CFDictionary
+    private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+
+    func releaseSource() { currentURL = nil; independent = nil; source = nil }
+
+    func read(_ url: URL, from index: Int, limit: Int) -> FrameBatch? {
+        if currentURL != url {
+            releaseSource()
+            independent = IndependentWebPFrames(url: url)
+            if independent == nil { source = CGImageSourceCreateWithURL(url as CFURL, options) }
+            currentURL = url
+        }
+        let total = independent?.count ?? source.map(CGImageSourceGetCount) ?? 0
+        guard total > 0 else { return nil }
+        // Negative indices select an authored ending when the answer interrupts thinking.
+        let first = index < 0 ? max(0, total + index) : index
+        guard first < total else { return FrameBatch(frames: [], total: total) }
+        var frames: [DecodedFrame] = []
+        for i in first..<min(first + limit, total) {
+            let frame: CGImage? = autoreleasepool {
+                if let independent { return independent.image(at: i, colorSpace: colorSpace) }
+                guard let source, let raw = CGImageSourceCreateImageAtIndex(source, i, options),
+                      let bitmap = CGContext(data: nil, width: raw.width, height: raw.height,
+                                             bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace,
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+                bitmap.draw(raw, in: CGRect(x: 0, y: 0, width: raw.width, height: raw.height))
+                return bitmap.makeImage()
+            }
+            guard let frame else { return nil }
+            frames.append(DecodedFrame(index: i, image: frame))
+        }
+        return FrameBatch(frames: frames, total: total)
+    }
+}
+
+@MainActor
+private final class DisplayTarget: NSObject {
+    weak var owner: GuiguiCharacterController?
+    @objc func advance(_ link: CADisplayLink) { owner?.tick(link) }
+}
+
+@MainActor
+final class GuiguiCharacterController: ObservableObject {
+    #if DEBUG
+    var frameObserver: ((String, Int, CFTimeInterval) -> Void)?
+    #endif
+    var hapticsEnabled = true
+    private let library = AnimationLibrary.bundled()
+    private let decoder = FrameDecoder()
+    private let displayTarget = DisplayTarget()
+    private let surfaces = NSHashTable<CharacterSurface>.weakObjects()
+    private var deck: GuiguiTouchDeck
+    private var unavailable: Set<String> = []
+    private var displayLink: CADisplayLink?
+    private var observers: [NSObjectProtocol] = []
+    private var foreground = UIApplication.shared.applicationState != .background
+
+    private enum Playback: Equatable {
+        case idle, thinking, finishingThought, touch(String), reaction(GuiguiAction)
+
+        var id: String {
+            switch self {
+            case .idle: return "01"
+            case .thinking, .finishingThought: return GuiguiAction.thinking.rawValue
+            case .touch(let id): return id
+            case .reaction(let action): return action.rawValue
+            }
+        }
+
+        var loops: Bool { self == .idle || self == .thinking }
+    }
+
+    private var playback = Playback.idle
+    private var thinking = false
+    private var afterThought: GuiguiAction?
+    private var generation: UInt = 0
+    private var reading = false
+    private var nextIndex = 0
+    private var frameCount: Int?
+    private var buffer: [DecodedFrame] = []
+    private var lastFrame: CGImage?
+    private var firstFrame = true
+    private var softenEntry = false
+    private var deadline: CFTimeInterval?
+
+    init() {
+        deck = GuiguiTouchDeck(ids: library?.catalog.actions.map(\.id) ?? [])
+        displayTarget.owner = self
+        let center = NotificationCenter.default
+        for (notification, visible) in [(UIApplication.didBecomeActiveNotification, true),
+                                        (UIApplication.willResignActiveNotification, false)] {
+            observers.append(center.addObserver(forName: notification, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.setForeground(visible) }
+            })
+        }
+        observers.append(center.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
+                                            object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, !self.foreground || self.surfaces.anyObject == nil else { return }
+                self.suspend()
+            }
+        })
+    }
+
+    deinit {
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        displayLink?.invalidate()
+    }
+
+    func setThinking(_ enabled: Bool) {
+        guard thinking != enabled else { return }
+        thinking = enabled
+        afterThought = nil
+        if enabled {
+            begin(.thinking, soften: true)
+        } else if playback == .thinking && !firstFrame {
+            begin(.finishingThought, soften: true)
+        } else if playback == .thinking {
+            begin(.idle, soften: true)
+        }
+    }
+
+    func perform(_ action: GuiguiAction) {
+        guard !thinking, !unavailable.contains(action.rawValue) else { return }
+        if playback == .finishingThought { afterThought = action; return }
+        if case .touch = playback { return }
+        guard playback != .reaction(action) else { return }
+        begin(.reaction(action), soften: true)
+    }
+
+    func performTouch() {
+        guard let id = deck.reserve(excluding: unavailable) else { return }
+        // Coalesce taps while the first frame is loading; after it actually plays,
+        // another tap draws the next action immediately, even in the middle of a clip.
+        if playback == .touch(id) && firstFrame { return }
+        afterThought = nil
+        begin(.touch(id), soften: true)
+    }
+
+    private func begin(_ show: Playback, soften: Bool) {
+        playback = show
+        generation &+= 1
+        buffer.removeAll(keepingCapacity: true)
+        nextIndex = show == .finishingThought ? -14 : 0
+        frameCount = nil
+        firstFrame = true
+        softenEntry = soften
+        deadline = nil
+        refill()
+    }
+
+    private func refill() {
+        guard foreground, surfaces.anyObject != nil, !reading, buffer.count <= 2,
+              let library, !unavailable.contains(playback.id),
+              let clip = library.catalog.actions.first(where: { $0.id == playback.id }) else { return }
+        if let frameCount, nextIndex >= frameCount {
+            guard playback.loops else { return }
+            nextIndex = 0
+        }
+        let ticket = generation, start = nextIndex
+        let url = library.directory.appendingPathComponent(clip.file)
+        // The first read is short to minimize touch latency. Subsequent batches
+        // keep at most six ready frames, independent of catalog and clip length.
+        let amount = buffer.isEmpty && firstFrame ? 1 : 4
+        reading = true
+        Task { [weak self, decoder] in
+            let batch = await decoder.read(url, from: start, limit: amount)
+            guard let self else { return }
+            reading = false
+            guard ticket == generation else { refill(); return }
+            guard let batch, let last = batch.frames.last else {
+                unavailable.insert(clip.id)
+                if case .touch = playback, let next = deck.reserve(excluding: unavailable) {
+                    begin(.touch(next), soften: true)
+                } else if playback != .idle {
+                    begin(.idle, soften: true)
+                }
+                return
+            }
+            frameCount = batch.total
+            nextIndex = last.index + 1
+            buffer.append(contentsOf: batch.frames)
+            refill()
+        }
+    }
+
+    fileprivate func attach(_ view: CharacterSurface) {
+        surfaces.add(view)
+        if let lastFrame { view.display(lastFrame, blend: false) }
+        else if let library,
+                let poster = UIImage(contentsOfFile: library.directory.appendingPathComponent("poster.png").path)?.cgImage {
+            view.display(poster, blend: false)
+        }
+        view.accessibilityValue = playback == .thinking && !firstFrame ? "正在思考" : nil
+        if displayLink == nil {
+            let link = CADisplayLink(target: displayTarget, selector: #selector(DisplayTarget.advance(_:)))
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 60)
+            link.add(to: .main, forMode: .common)
+            displayLink = link
+        }
+        displayLink?.isPaused = !foreground
+        refill()
+    }
+
+    fileprivate func detach(_ view: CharacterSurface) {
+        surfaces.remove(view)
+        if surfaces.anyObject == nil { displayLink?.isPaused = true; deadline = nil }
+    }
+
+    private func setForeground(_ visible: Bool) {
+        foreground = visible
+        displayLink?.isPaused = !visible || surfaces.anyObject == nil
+        if visible { deadline = nil; refill() } else { suspend() }
+    }
+
+    private func suspend() {
+        afterThought = nil
+        begin(thinking ? .thinking : .idle, soften: false)
+        Task { [decoder] in await decoder.releaseSource() }
+    }
+
+    fileprivate func tick(_ link: CADisplayLink) {
+        guard foreground, surfaces.anyObject != nil, let fps = library?.catalog.fps else { return }
+        let now = link.timestamp
+        if let deadline, now + 0.001 < deadline { return }
+        guard !buffer.isEmpty else {
+            if let frameCount, nextIndex >= frameCount, !playback.loops, !reading {
+                let next: Playback
+                if let afterThought, playback == .finishingThought { next = .reaction(afterThought) }
+                else { next = thinking ? .thinking : .idle }
+                afterThought = nil
+                begin(next, soften: false)
+            } else { refill() }
+            return
+        }
+        let frame = buffer.removeFirst()
+        lastFrame = frame.image
+        let blend = firstFrame && softenEntry && !UIAccessibility.isReduceMotionEnabled
+        let value = playback == .thinking ? "正在思考" : nil
+        for surface in surfaces.allObjects {
+            surface.display(frame.image, blend: blend)
+            if surface.accessibilityValue != value { surface.accessibilityValue = value }
+        }
+        if firstFrame, case .touch(let id) = playback { deck.displayed(id) }
+        firstFrame = false
+        #if DEBUG
+        frameObserver?(playback.id, frame.index, CACurrentMediaTime())
+        #endif
+        let period = 1.0 / Double(fps)
+        deadline = max((deadline ?? now) + period, now + 0.001)
+        refill()
+    }
+}
+
+@MainActor
+final class CharacterSurface: UIView {
+    private let sprite = CALayer()
+    weak var controller: GuiguiCharacterController?
+    private let haptic = UIImpactFeedbackGenerator(style: .light)
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false
+        backgroundColor = .clear
+        sprite.contentsGravity = .resize
+        sprite.minificationFilter = .linear
+        sprite.magnificationFilter = .linear
+        layer.addSublayer(sprite)
+        isAccessibilityElement = true
+        accessibilityIdentifier = "guigui.character"
+        accessibilityLabel = "癸癸"
+        accessibilityHint = "轻点和癸癸互动"
+        accessibilityTraits = .button
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(touch)))
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // The common canvas is 672 × 384, with the resting figure centered in
+        // its middle 352 pixels. Wide effects can extend beyond the circular hit area.
+        let scale = min(bounds.width / 352, bounds.height / 384)
+        let size = CGSize(width: 672 * scale, height: 384 * scale)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        sprite.frame = CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
+                              width: size.width, height: size.height)
+        CATransaction.commit()
+    }
+
+    fileprivate func display(_ image: CGImage, blend: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if blend, sprite.contents != nil {
+            let transition = CATransition()
+            transition.type = .fade
+            transition.duration = 0.14
+            sprite.add(transition, forKey: "entry")
+        }
+        sprite.contents = image
+        CATransaction.commit()
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        let radius = min(bounds.width, bounds.height) / 2
+        return radius > 0 && hypot(point.x - bounds.midX, point.y - bounds.midY) <= radius
+    }
+
+    @objc private func touch() {
+        GuiguiUsage.shared.record("character.tap")
+        if controller?.hapticsEnabled == true { haptic.impactOccurred() }
+        let feedback = CAKeyframeAnimation(keyPath: "transform.scale")
+        feedback.values = [1, 0.965, 1]
+        feedback.keyTimes = [0, 0.36, 1]
+        feedback.duration = UIAccessibility.isReduceMotionEnabled ? 0 : 0.18
+        sprite.add(feedback, forKey: "touch")
+        controller?.performTouch()
+    }
+
+    override func accessibilityActivate() -> Bool { touch(); return true }
+}
+
+struct GuiguiCharacterView: UIViewRepresentable {
+    let controller: GuiguiCharacterController
+    func makeUIView(context: Context) -> CharacterSurface {
+        let view = CharacterSurface()
+        view.controller = controller
+        controller.attach(view)
+        return view
+    }
+    func updateUIView(_ view: CharacterSurface, context: Context) {
+        if view.controller !== controller {
+            view.controller?.detach(view)
+            view.controller = controller
+            controller.attach(view)
+        }
+    }
+    static func dismantleUIView(_ uiView: CharacterSurface, coordinator: ()) {
+        uiView.controller?.detach(uiView)
+    }
+}

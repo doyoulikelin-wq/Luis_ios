@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:">
+<title>生辰核</title>
+<link rel="stylesheet" href="natal-sky-type.css">
+<link rel="stylesheet" href="natal-sky.css">
+<script defer src="influence.js"></script>
+<script defer src="volume.js"></script>
+<script defer src="constellation.js"></script>
+<script defer src="renderer.js"></script>
+<script defer src="natal-particles.js"></script>
+<script defer src="natal-sky.js"></script>
+</head>
+<body><main>
+<nav id="layers" aria-label="观测时间层"></nav>
+<section class="scene" aria-label="三维轨迹图">
+<canvas id="shape.natal.cloud" role="img" aria-label="生辰核粒子星图"></canvas>
+<div id="starMap" role="group" aria-label="选择五行或中央生辰核"></div>
+</section>
+<div id="tools" role="group" aria-label="星图操作">
+<button id="shape.natal.overview" type="button" aria-label="返回总览" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg><span>总览</span></button>
+<button id="split" type="button" aria-label="合为一核" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2"/><circle cx="17" cy="6" r="2"/><circle cx="17" cy="18" r="2"/><path d="m8 11 7-4m-7 6 7 4"/></svg><span>合核</span></button>
+<button id="compare" type="button" aria-label="放大中央对照" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg><span>对照</span></button>
+<button id="shape.natal.zoomOut" type="button" aria-label="缩小轨迹" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+<button id="shape.natal.zoomIn" type="button" aria-label="放大轨迹" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7v14"/></svg></button>
+<button id="shape.natal.reset" type="button" aria-label="复位视角" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 1 1-.1 4M5 4v6h6"/></svg></button>
+<button id="motion" type="button" aria-label="暂停动画" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M9 5v14m6-14v14"/><path class="play" d="m8 5 10 7-10 7z"/></svg><span>暂停</span></button>
+</div>
+</main></body></html>

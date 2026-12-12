@@ -1,0 +1,576 @@
+{
+  "fps": 24,
+  "sourceRevision": "10b95f0805eb2ace226b56bf62e66a8a8f087594",
+  "actions": [
+    {
+      "id": "01",
+      "file": "clips/01.webp",
+      "tapName": "待机呼吸休闲"
+    },
+    {
+      "id": "02",
+      "file": "clips/02.webp",
+      "tapName": "女仆屈膝礼仪"
+    },
+    {
+      "id": "03",
+      "file": "clips/03.webp",
+      "tapName": "东张西望"
+    },
+    {
+      "id": "04",
+      "file": "clips/04.webp",
+      "tapName": "点击回应-元气挥手"
+    },
+    {
+      "id": "05",
+      "file": "clips/05.webp",
+      "tapName": "原地漂浮踏步"
+    },
+    {
+      "id": "06",
+      "file": "clips/06.webp",
+      "tapName": "工作状态-原地踱步张望"
+    },
+    {
+      "id": "07",
+      "file": "clips/07.webp",
+      "tapName": "开心小跑"
+    },
+    {
+      "id": "08",
+      "file": "clips/08.webp",
+      "tapName": "小幅度原地360度旋转展示"
+    },
+    {
+      "id": "09",
+      "file": "clips/09.webp",
+      "tapName": "超大伸懒腰"
+    },
+    {
+      "id": "10",
+      "file": "clips/10.webp",
+      "tapName": "原地小憩沉眠"
+    },
+    {
+      "id": "11",
+      "file": "clips/11.webp",
+      "tapName": "用鲸鱼尾巴拍打地面"
+    },
+    {
+      "id": "12",
+      "file": "clips/12.webp",
+      "tapName": "轻快摇摆舞"
+    },
+    {
+      "id": "13",
+      "file": "clips/13.webp",
+      "tapName": "下五子棋"
+    },
+    {
+      "id": "14",
+      "file": "clips/14.webp",
+      "tapName": "吹笛子"
+    },
+    {
+      "id": "15",
+      "file": "clips/15.webp",
+      "tapName": "摇扇纳凉"
+    },
+    {
+      "id": "16",
+      "file": "clips/16.webp",
+      "tapName": "写福字"
+    },
+    {
+      "id": "17",
+      "file": "clips/17.webp",
+      "tapName": "穿针乞巧"
+    },
+    {
+      "id": "18",
+      "file": "clips/18.webp",
+      "tapName": "插茱萸赏菊"
+    },
+    {
+      "id": "19",
+      "file": "clips/19.webp",
+      "tapName": "放孔明灯"
+    },
+    {
+      "id": "20",
+      "file": "clips/20.webp",
+      "tapName": "放河灯"
+    },
+    {
+      "id": "21",
+      "file": "clips/21.webp",
+      "tapName": "放风筝"
+    },
+    {
+      "id": "22",
+      "file": "clips/22.webp",
+      "tapName": "踢毽子"
+    },
+    {
+      "id": "23",
+      "file": "clips/23.webp",
+      "tapName": "舞狮头"
+    },
+    {
+      "id": "24",
+      "file": "clips/24.webp",
+      "tapName": "中秋赏月吃月饼"
+    },
+    {
+      "id": "25",
+      "file": "clips/25.webp",
+      "tapName": "吃汤圆"
+    },
+    {
+      "id": "26",
+      "file": "clips/26.webp",
+      "tapName": "吃粽子"
+    },
+    {
+      "id": "27",
+      "file": "clips/27.webp",
+      "tapName": "凭空生花"
+    },
+    {
+      "id": "28",
+      "file": "clips/28.webp",
+      "tapName": "变鸽子"
+    },
+    {
+      "id": "29",
+      "file": "clips/29.webp",
+      "tapName": "蝴蝶蜜蜂环绕头顶开花"
+    },
+    {
+      "id": "30",
+      "file": "clips/30.webp",
+      "tapName": "蓝鲸现世"
+    },
+    {
+      "id": "31",
+      "file": "clips/31.webp",
+      "tapName": "三球抛接"
+    },
+    {
+      "id": "32",
+      "file": "clips/32.webp",
+      "tapName": "优雅女仆舞"
+    },
+    {
+      "id": "33",
+      "file": "clips/33.webp",
+      "tapName": "余额-分文不剩"
+    },
+    {
+      "id": "34",
+      "file": "clips/34.webp",
+      "tapName": "余额-数金皱眉"
+    },
+    {
+      "id": "35",
+      "file": "clips/35.webp",
+      "tapName": "余额-袋空如洗"
+    },
+    {
+      "id": "36",
+      "file": "clips/36.webp",
+      "tapName": "余额-金袋叮当"
+    },
+    {
+      "id": "37",
+      "file": "clips/37.webp",
+      "tapName": "余额-钱袋如常"
+    },
+    {
+      "id": "38",
+      "file": "clips/38.webp",
+      "tapName": "余额-钱袋满溢"
+    },
+    {
+      "id": "39",
+      "file": "clips/39.webp",
+      "tapName": "侧身急躁跑"
+    },
+    {
+      "id": "40",
+      "file": "clips/40.webp",
+      "tapName": "偷吃零食被抓住"
+    },
+    {
+      "id": "41",
+      "file": "clips/41.webp",
+      "tapName": "写代码"
+    },
+    {
+      "id": "42",
+      "file": "clips/42.webp",
+      "tapName": "动物环绕"
+    },
+    {
+      "id": "43",
+      "file": "clips/43.webp",
+      "tapName": "原地专心玩魔方"
+    },
+    {
+      "id": "44",
+      "file": "clips/44.webp",
+      "tapName": "原地左转奔跑"
+    },
+    {
+      "id": "45",
+      "file": "clips/45.webp",
+      "tapName": "原地敲击桌面互动"
+    },
+    {
+      "id": "46",
+      "file": "clips/46.webp",
+      "tapName": "原地跳跃抓碎头顶物品"
+    },
+    {
+      "id": "47",
+      "file": "clips/47.webp",
+      "tapName": "原地蹲下玩玩具汽车"
+    },
+    {
+      "id": "48",
+      "file": "clips/48.webp",
+      "tapName": "原地重力下蹲压缩"
+    },
+    {
+      "id": "49",
+      "file": "clips/49.webp",
+      "tapName": "可爱宅舞"
+    },
+    {
+      "id": "50",
+      "file": "clips/50.webp",
+      "tapName": "吃Token"
+    },
+    {
+      "id": "51",
+      "file": "clips/51.webp",
+      "tapName": "吃冰淇淋融化"
+    },
+    {
+      "id": "52",
+      "file": "clips/52.webp",
+      "tapName": "吃午餐"
+    },
+    {
+      "id": "53",
+      "file": "clips/53.webp",
+      "tapName": "吃大闸蟹"
+    },
+    {
+      "id": "54",
+      "file": "clips/54.webp",
+      "tapName": "吃年糕"
+    },
+    {
+      "id": "55",
+      "file": "clips/55.webp",
+      "tapName": "吃早餐"
+    },
+    {
+      "id": "56",
+      "file": "clips/56.webp",
+      "tapName": "吃晚餐"
+    },
+    {
+      "id": "57",
+      "file": "clips/57.webp",
+      "tapName": "吃白饭"
+    },
+    {
+      "id": "58",
+      "file": "clips/58.webp",
+      "tapName": "吃糖葫芦"
+    },
+    {
+      "id": "59",
+      "file": "clips/59.webp",
+      "tapName": "吃腊八粥"
+    },
+    {
+      "id": "60",
+      "file": "clips/60.webp",
+      "tapName": "吃西瓜"
+    },
+    {
+      "id": "61",
+      "file": "clips/61.webp",
+      "tapName": "吃重阳糕"
+    },
+    {
+      "id": "62",
+      "file": "clips/62.webp",
+      "tapName": "吃长寿面"
+    },
+    {
+      "id": "63",
+      "file": "clips/63.webp",
+      "tapName": "吃青团"
+    },
+    {
+      "id": "64",
+      "file": "clips/64.webp",
+      "tapName": "吃饭·碗饭"
+    },
+    {
+      "id": "65",
+      "file": "clips/65.webp",
+      "tapName": "吃饭团"
+    },
+    {
+      "id": "66",
+      "file": "clips/66.webp",
+      "tapName": "吃饺子"
+    },
+    {
+      "id": "67",
+      "file": "clips/67.webp",
+      "tapName": "吹气球"
+    },
+    {
+      "id": "68",
+      "file": "clips/68.webp",
+      "tapName": "哈欠连天"
+    },
+    {
+      "id": "69",
+      "file": "clips/69.webp",
+      "tapName": "堆雪人"
+    },
+    {
+      "id": "70",
+      "file": "clips/70.webp",
+      "tapName": "大口吃零食"
+    },
+    {
+      "id": "71",
+      "file": "clips/71.webp",
+      "tapName": "小提琴演奏"
+    },
+    {
+      "id": "72",
+      "file": "clips/72.webp",
+      "tapName": "工作状态-垂头叹气冒汗"
+    },
+    {
+      "id": "73",
+      "file": "clips/73.webp",
+      "tapName": "工作状态-忙碌点按"
+    },
+    {
+      "id": "74",
+      "file": "clips/74.webp",
+      "tapName": "工作状态-思考冒泡"
+    },
+    {
+      "id": "75",
+      "file": "clips/75.webp",
+      "tapName": "工作状态-清点归档"
+    },
+    {
+      "id": "76",
+      "file": "clips/76.webp",
+      "tapName": "工作状态-雀跃庆祝"
+    },
+    {
+      "id": "77",
+      "file": "clips/77.webp",
+      "tapName": "悠闲哼歌"
+    },
+    {
+      "id": "78",
+      "file": "clips/78.webp",
+      "tapName": "扑克魔术"
+    },
+    {
+      "id": "79",
+      "file": "clips/79.webp",
+      "tapName": "打瞌睡被惊醒"
+    },
+    {
+      "id": "80",
+      "file": "clips/80.webp",
+      "tapName": "抽陀螺"
+    },
+    {
+      "id": "81",
+      "file": "clips/81.webp",
+      "tapName": "拆礼物"
+    },
+    {
+      "id": "82",
+      "file": "clips/82.webp",
+      "tapName": "撸猫"
+    },
+    {
+      "id": "83",
+      "file": "clips/83.webp",
+      "tapName": "收红包"
+    },
+    {
+      "id": "84",
+      "file": "clips/84.webp",
+      "tapName": "放烟花"
+    },
+    {
+      "id": "85",
+      "file": "clips/85.webp",
+      "tapName": "整体换装试色"
+    },
+    {
+      "id": "86",
+      "file": "clips/86.webp",
+      "tapName": "是啊，吃什么"
+    },
+    {
+      "id": "87",
+      "file": "clips/87.webp",
+      "tapName": "晨间刷牙"
+    },
+    {
+      "id": "88",
+      "file": "clips/88.webp",
+      "tapName": "期待开饭"
+    },
+    {
+      "id": "89",
+      "file": "clips/89.webp",
+      "tapName": "涮火锅"
+    },
+    {
+      "id": "90",
+      "file": "clips/90.webp",
+      "tapName": "深度思考碎碎念"
+    },
+    {
+      "id": "91",
+      "file": "clips/91.webp",
+      "tapName": "点击回应-傲娇生气"
+    },
+    {
+      "id": "92",
+      "file": "clips/92.webp",
+      "tapName": "点击回应-害羞惊讶"
+    },
+    {
+      "id": "93",
+      "file": "clips/93.webp",
+      "tapName": "点击回应-开心跃动"
+    },
+    {
+      "id": "94",
+      "file": "clips/94.webp",
+      "tapName": "点击回应-挠痒咯咯笑"
+    },
+    {
+      "id": "95",
+      "file": "clips/95.webp",
+      "tapName": "照镜子"
+    },
+    {
+      "id": "96",
+      "file": "clips/96.webp",
+      "tapName": "玩水枪"
+    },
+    {
+      "id": "97",
+      "file": "clips/97.webp",
+      "tapName": "玩游戏气急败坏"
+    },
+    {
+      "id": "98",
+      "file": "clips/98.webp",
+      "tapName": "睡觉-开始"
+    },
+    {
+      "id": "99",
+      "file": "clips/99.webp",
+      "tapName": "睡觉-循环"
+    },
+    {
+      "id": "100",
+      "file": "clips/100.webp",
+      "tapName": "睡觉-起来"
+    },
+    {
+      "id": "101",
+      "file": "clips/101.webp",
+      "tapName": "碎碎念-发呆碎碎念"
+    },
+    {
+      "id": "102",
+      "file": "clips/102.webp",
+      "tapName": "碎碎念-对屏碎碎念"
+    },
+    {
+      "id": "103",
+      "file": "clips/103.webp",
+      "tapName": "碎碎念-擦桌碎碎念"
+    },
+    {
+      "id": "105",
+      "file": "clips/105.webp",
+      "tapName": "荡秋千"
+    },
+    {
+      "id": "106",
+      "file": "clips/106.webp",
+      "tapName": "萌化小幽灵"
+    },
+    {
+      "id": "107",
+      "file": "clips/107.webp",
+      "tapName": "螃蟹走路"
+    },
+    {
+      "id": "108",
+      "file": "clips/108.webp",
+      "tapName": "被吓一跳"
+    },
+    {
+      "id": "109",
+      "file": "clips/109.webp",
+      "tapName": "被落叶淹没"
+    },
+    {
+      "id": "110",
+      "file": "clips/110.webp",
+      "tapName": "被鼠标拖拽悬空反馈"
+    },
+    {
+      "id": "111",
+      "file": "clips/111.webp",
+      "tapName": "装点圣诞树"
+    },
+    {
+      "id": "112",
+      "file": "clips/112.webp",
+      "tapName": "讨糖南瓜灯"
+    },
+    {
+      "id": "113",
+      "file": "clips/113.webp",
+      "tapName": "轻快记录"
+    },
+    {
+      "id": "114",
+      "file": "clips/114.webp",
+      "tapName": "骑木马"
+    },
+    {
+      "id": "115",
+      "file": "clips/115.webp",
+      "tapName": "鲸鱼吐泡泡特效"
+    }
+  ]
+}
