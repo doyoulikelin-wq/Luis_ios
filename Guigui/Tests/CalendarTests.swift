@@ -1,7 +1,44 @@
 import XCTest
+import UIKit
 @testable import Guigui
 
 final class CalendarTests: XCTestCase {
+    func testDailyFortuneChangesAtLocalZiAndStaysThroughMidnight() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let boundary = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-12T15:00:00Z"))
+        let before = try CalendarEngine.dailyFortune(at: boundary - 1, zone: zone, natalDay: "甲子")
+        let after = try CalendarEngine.dailyFortune(at: boundary, zone: zone, natalDay: "甲子")
+        XCTAssertEqual(before.reading.day, "庚申")
+        XCTAssertEqual(before.until, boundary)
+        XCTAssertEqual(after.reading.day, "辛酉")
+        XCTAssertEqual(after.until, boundary + 86400)
+        XCTAssertEqual(try CalendarEngine.dailyFortune(at: boundary + 3600, zone: zone, natalDay: "甲子").reading, after.reading)
+        let london = try XCTUnwrap(TimeZone(identifier: "Europe/London"))
+        let other = try CalendarEngine.dailyFortune(at: boundary, zone: london, natalDay: nil)
+        XCTAssertEqual(other.reading.day, "庚申")
+        XCTAssertEqual(other.reading.timezone, london.identifier)
+        XCTAssertNotEqual(other.reading.score, before.reading.score)
+    }
+
+    func testDailyFortuneFitsAndUsesBundledCalligraphy() throws {
+        let font = try XCTUnwrap(UIFont(name: "GuiguiShoujin-Regular", size: 22))
+        let stems = Array("甲乙丙丁戊己庚辛壬癸")
+        let branches = Array("子丑寅卯辰巳午未申酉戌亥")
+        var text = "今日运势宜不宜"
+        for i in 0..<60 {
+            let day = String(stems[i % 10]) + String(branches[i % 12])
+            let reading = GuiguiDailyFortune.make(day: day, month: "庚子", natalDay: "甲子", zone: .current)
+            XCTAssertTrue((0...100).contains(reading.score))
+            XCTAssertLessThanOrEqual(reading.scoreText.count, 4)
+            XCTAssertEqual(reading.suitable.map(\.count), [4, 4])
+            XCTAssertEqual(reading.avoid.map(\.count), [4, 4])
+            text += reading.scoreText + reading.suitable.joined() + reading.avoid.joined()
+        }
+        let chars = Array(Set(text.utf16))
+        var glyphs = [CGGlyph](repeating: 0, count: chars.count)
+        XCTAssertTrue(CTFontGetGlyphsForCharacters(font as CTFont, chars, &glyphs, chars.count))
+    }
+
     private func calculate(_ year: Int, _ month: Int, _ day: Int, _ hour: Int?, _ minute: Int = 0,
                            calendar: String = "solar", leap: Bool = false, zone: String = "Asia/Shanghai") throws -> GuiguiChart {
         try CalendarEngine.calculate(calendar: calendar, year: year, month: month, day: day, leapMonth: leap,

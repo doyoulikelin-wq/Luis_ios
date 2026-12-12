@@ -335,8 +335,16 @@ private struct GuiguiHome: View {
             let homePanelHeight = inputHeight + 24 + (attached ? 36 : 0) + (showSuggestions ? 3 * lineHeight + 6 : 0)
             let headerH = thinking ? min(450, h * 0.51) : chat ? min(114, h * 0.22) : max(54, h - homePanelHeight)
             let captionH = min(captionSpace, headerH * 0.30)
+            let inkUnit = min(24, (w - 34) / 17.2)
+            let inkY = 64 + inkUnit * 1.8
+            let inkBottom = inkY + inkUnit * 1.8
+            let hideInk = chat || headerH < inkBottom + 100
+            // The idle animation occupies rows 62...374 in the 384 pt canvas.
+            // Reserve that silhouette, leaving gesture animations free to cross the lettering.
+            let idleTop = hideInk ? 0 : inkBottom + 10
+            let idleHeight = min(headerH * 0.83, 400, (headerH - idleTop - 8) * 384 / 313)
             let roleH = thinking ? max(1, headerH - captionH - 14)
-                : chat ? min(109, headerH - 4) : max(100, min(headerH * 0.83, 400))
+                : chat ? min(109, headerH - 4) : max(100, idleHeight)
             let roleWidth = chat && !thinking ? 125.0 : 300.0
             let canExpand = chat && !store.sending && !thinking
             let travel = max(1, h - headerH)
@@ -345,12 +353,16 @@ private struct GuiguiHome: View {
             let largeHeight = min(h * 0.83, 400)
             let characterHeight = roleH + (largeHeight - roleH) * reveal
             let characterWidth = min(w - 92, roleWidth + (300 - roleWidth) * reveal)
-            let compactY = thinking ? (headerH - captionH) / 2 + 4 : chat ? headerH / 2 : headerH * 0.51
+            let roleScale = min(characterWidth / 352, characterHeight / 384)
+            let idleY = max(headerH * 0.51, idleTop + 130 * roleScale)
+            let compactY = thinking ? (headerH - captionH) / 2 + 4 : chat ? headerH / 2 : idleY
             ZStack(alignment: .topLeading) {
                 GuiguiStyle.stage.ignoresSafeArea()
                 VStack(spacing: 0) {
                     // Keep the transcript's layout and scroll anchor intact beneath the expanding stage.
                     Color.clear.frame(height: headerH)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: chat)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.32), value: thinking)
                     if chat {
                         GuiguiTranscript { saved in
                             guard store.accepts(saved) else { return }
@@ -366,6 +378,16 @@ private struct GuiguiHome: View {
                 .allowsHitTesting(!companionExpanded)
                 ZStack(alignment: .topLeading) {
                     GuiguiStyle.stage.allowsHitTesting(false)
+                    ZStack {
+                        if !hideInk, let reading = store.dailyFortune {
+                            GuiguiFortuneHeader(reading: reading, unit: inkUnit)
+                                .transition(.guiguiInkDispersion)
+                        }
+                    }
+                    .frame(width: w, height: inkUnit * 3.6)
+                    .position(x: w / 2, y: inkY)
+                    .animation(.linear(duration: hideInk ? 0.73 : 0.32), value: hideInk)
+                    .allowsHitTesting(false)
                     if canExpand {
                         Color.clear.contentShape(Rectangle())
                             .gesture(companionPan(travel: travel))
@@ -373,12 +395,15 @@ private struct GuiguiHome: View {
                             .accessibilityHidden(true)
                     }
                     if sheet == nil && !showingShape {
+                        // Keep the sprite's frame stable while changing poses. Animate one
+                        // transform so an outgoing pose never lingers at the old size.
                         GuiguiCharacterView(controller: character)
-                            .frame(width: characterWidth, height: characterHeight)
+                            .frame(width: 352, height: 384)
+                            .scaleEffect(roleScale)
                             .simultaneousGesture(companionPan(travel: travel), including: canExpand ? .all : .subviews)
                             .accessibilityIdentifier("guigui.character")
                             .position(x: w / 2, y: compactY + (h * 0.5 - compactY) * reveal)
-                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.32), value: thinking)
+                            .animation(reduceMotion ? nil : .easeOut(duration: 0.26), value: thinking)
                             .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: chat)
                     }
                     if let progress = store.thinkingProgress {
@@ -389,6 +414,8 @@ private struct GuiguiHome: View {
                     }
                 }
                 .frame(width: w, height: stageHeight)
+                .animation(.easeInOut(duration: 0.36), value: chat)
+                .animation(.easeInOut(duration: 0.32), value: thinking)
                 .transaction { if reduceMotion { $0.animation = nil } }
                 .overlay(alignment: .bottomTrailing) {
                     if canExpand {
@@ -589,8 +616,7 @@ private struct GuiguiHome: View {
             ForEach(Self.suggestions.indices, id: \.self) { index in
                 Button {
                     guard !store.sending, !store.loadingMessages, store.draft.isEmpty else { return }
-                    store.draft = Self.suggestions[index]
-                    Task { await store.send() }
+                    Task { await store.send(question: Self.suggestions[index]) }
                 } label: {
                     HStack {
                         Text(Self.suggestions[index])

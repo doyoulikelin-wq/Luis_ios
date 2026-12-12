@@ -104,6 +104,7 @@ class ChatFixture(BaseHTTPRequestHandler):
             self.server.character_events = {}
             self.server.chat_count = 0
             self.server.suggestions.clear()
+            self.server.daily_brief = None
             self.server.birth_mode = None
             self.server.saved_birth = None
             self.json_reply(dict(ok=True))
@@ -144,6 +145,9 @@ class ChatFixture(BaseHTTPRequestHandler):
             self.json_reply(dict(ok=True))
         elif self.path == "/followup/check":
             ok = self.server.chat_count == 1 and self.server.counts == {question: 1 for question in FOLLOWUPS}
+            self.json_reply(dict(ok=ok), 200 if ok else 409)
+        elif self.path == "/daily/check":
+            ok = self.server.daily_brief and body.get("brief") == self.server.daily_brief
             self.json_reply(dict(ok=ok), 200 if ok else 409)
         elif self.path == "/suggestions/check":
             turns = self.server.suggestions
@@ -233,6 +237,11 @@ class ChatFixture(BaseHTTPRequestHandler):
                 event("done", reply)
                 return
             if content in SUGGESTIONS:
+                if self.server.birth_mode == "known" and body.get("profile_revision") == "fixture":
+                    card = body.get("daily_fortune")
+                    if card and card["timezone"] == body["observation_context"]["timezone"]:
+                        self.server.daily_brief = (f"今日运势，{card['score']}分。宜，{'、'.join(card['suitable'])}。"
+                                                   f"不宜，{'、'.join(card['avoid'])}。")
                 self.server.suggestions.append((content, self.path))
                 event("delta", {"text": assistant["content"]})
                 event("done", reply)

@@ -45,6 +45,25 @@ enum CalendarEngine {
         return ctx
     }
 
+    /// Use a single month pillar throughout the reading, even on a solar-term transition.
+    /// The local 23:00 that opened this day determines both pillars.
+    static func dailyFortune(at date: Date, zone: TimeZone, natalDay: String?) throws
+        -> (reading: GuiguiDailyFortune, until: Date) {
+        let cal = gregorian(zone)
+        let cutover = DateComponents(hour: 23, minute: 0, second: 0)
+        guard let until = cal.nextDate(after: date, matching: cutover, matchingPolicy: .nextTime),
+              let start = cal.nextDate(after: until, matching: cutover, matchingPolicy: .nextTime, direction: .backward)
+        else { throw BirthCalendarError("无法确认子时换日时间。") }
+        let ctx = try context()
+        ctx.exception = nil
+        let result = ctx.objectForKeyedSubscript("Guiguical")?.invokeMethod(
+            "natal", withArguments: [parts(start, in: zone), parts(start, in: termZone)])
+        guard ctx.exception == nil, let pillars = result?.toDictionary(),
+              let day = pillars["day"] as? String, let month = pillars["month"] as? String
+        else { throw BirthCalendarError("无法读取当日干支。") }
+        return (.make(day: day, month: month, natalDay: natalDay, zone: zone), until)
+    }
+
     private static func birthMoment(calendar: String, year: Int, month: Int, day: Int, leapMonth: Bool,
                                     hour: Int?, minute: Int?, birthZone: String, now: Date) throws
         -> (JSContext, JSValue, TimeZone, [Int], Date) {

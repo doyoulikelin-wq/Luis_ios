@@ -55,6 +55,7 @@ targets:
         NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
         UIUserInterfaceStyle: Dark
+        UIAppFonts: [GuiguiShoujin-Regular.ttf]
         UILaunchScreen:
           UIColorName: StageBlack
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

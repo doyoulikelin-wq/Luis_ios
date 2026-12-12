@@ -46,6 +46,10 @@ final class GuiguiStore: ObservableObject {
     private let calendarQueue = DispatchQueue(label: "guigui.compute.calendar", qos: .userInitiated)
     @Published private(set) var profile: GuiguiProfile?
     @Published private(set) var chart: GuiguiChart?
+    @Published private(set) var dailyFortune: GuiguiDailyFortune?
+    private var fortuneTask: Task<Void, Never>?
+    private var fortuneUntil = Date.distantPast
+    private var fortuneNatalDay: String?
     @Published private(set) var birthDetails: GuiguiBirthDetails?
     @Published private(set) var birthDetailsIssue: String?
     @Published private(set) var analysis: GuiguiAnalysis?
@@ -234,6 +238,7 @@ final class GuiguiStore: ObservableObject {
     func onForeground() async {
         guard let session else { return }
         if session.deadline.map({ $0 <= Date() }) ?? true { clear(); return }
+        if profileLoaded { refreshDailyFortune(natalDay: fortuneNatalDay) }
         if let chart, chart.validUntil <= Date() || chart.observationZone != TimeZone.current.identifier {
             refreshTask?.cancel(); analysisID = UUID()
             self.chart = nil; analysis = nil; analysisBusy = false
@@ -248,6 +253,7 @@ final class GuiguiStore: ObservableObject {
         conversationCreation?.task.cancel(); conversationCreation = nil
         turnIssue = nil; thinkingProgress = nil; streaming.reset()
         expiryTask?.cancel(); refreshTask?.cancel(); profileOperation?.task.cancel()
+        fortuneTask?.cancel(); dailyFortune = nil; fortuneNatalDay = nil
         profileOperation = nil; profileRevision = nil; resetShapes()
         GuiguiVault.remove()
         consentRevision = UUID(); pendingConsentWrite = nil; consentLoaded = false; usageConsent = false
@@ -329,6 +335,12 @@ final class GuiguiStore: ObservableObject {
             if changed || profileRevision != response.profile_revision { resetShapes() }
             if changed { birthDetails = nil; birthDetailsIssue = nil }
             profile = response.profile; profileRevision = response.profile_revision; profileLoaded = true
+            if changed {
+                fortuneTask?.cancel()
+                dailyFortune = nil
+                fortuneNatalDay = profile?.pillars?["day"]
+                if profile == nil || fortuneNatalDay != nil { refreshDailyFortune(natalDay: fortuneNatalDay) }
+            }
             let expired = chart.map { $0.validUntil <= Date() || $0.observationZone != TimeZone.current.identifier } ?? !analysisBusy
             if changed || (profile != nil && expired) {
                 // Invalidate the old display before handing the synchronized profile to a sender.
@@ -389,6 +401,29 @@ final class GuiguiStore: ObservableObject {
         }
     }
 
+    // The home reading has its own boundary. Hourly chart refreshes, questions and
+    // opening a new conversation must not roll another score.
+    private func refreshDailyFortune(natalDay: String?) {
+        let zone = TimeZone.current
+        if dailyFortune?.timezone == zone.identifier, fortuneNatalDay == natalDay, fortuneUntil > Date() { return }
+        fortuneTask?.cancel()
+        fortuneNatalDay = natalDay
+        dailyFortune = nil
+        fortuneTask = Task { [weak self, calendarQueue] in
+            let result = await withCheckedContinuation { continuation in
+                calendarQueue.async {
+                    continuation.resume(returning: try? CalendarEngine.dailyFortune(at: Date(), zone: zone, natalDay: natalDay))
+                }
+            }
+            guard !Task.isCancelled, let result else { return }
+            self?.fortuneUntil = result.until
+            self?.dailyFortune = result.reading
+            try? await Task.sleep(for: .seconds(max(0, result.until.timeIntervalSinceNow)))
+            guard !Task.isCancelled else { return }
+            self?.refreshDailyFortune(natalDay: natalDay)
+        }
+    }
+
     func refreshAnalysis(using prepared: GuiguiChart? = nil) async {
         refreshTask?.cancel()
         let id = UUID(); analysisID = id
@@ -402,6 +437,7 @@ final class GuiguiStore: ObservableObject {
             } else { updated = try await calculate(profile) }
             guard analysisID == id, session?.token == token else { return }
             chart = updated
+            refreshDailyFortune(natalDay: updated.day)
             let delay = updated.validUntil.timeIntervalSinceNow
             if delay > 0 {
                 refreshTask = Task { [weak self] in
@@ -634,6 +670,10 @@ final class GuiguiStore: ObservableObject {
             try Task.checkCancellation()
             guard session?.token == token else { throw CancellationError() }
             if profileOperation != nil || profile != snapshot.profile || profileRevision != snapshot.profile_revision { continue }
+            if snapshot.profile_revision != nil, let dailyFortune, fortuneUntil > Date(),
+               dailyFortune.timezone == TimeZone.current.identifier {
+                body["daily_fortune"] = try GuiguiAPI.json(dailyFortune)
+            }
             return try await GuiguiAPI.streamAnswer(conversation: conversation, token: token, body: body, onProgress: onProgress, onText: onText)
         }
     }

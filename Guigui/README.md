@@ -9,12 +9,15 @@
 | 要查什么 | 从这里开始 |
 | --- | --- |
 | 登录、首页、对话、出处展开 | [界面与入口](App/GuiguiApp.swift) → [会话、档案和发送逻辑](App/GuiguiStore.swift) → [API 与流式事件解析](App/GuiguiAPI.swift) |
+| 每日运势、宜与不宜 | [评分和短语](Calendar/GuiguiDailyFortune.swift) · [题字](App/GuiguiFortuneHeader.swift) · [散墨](App/GuiguiInkDispersion.metal) · [字体许可](Artwork/GuiguiShoujin-LICENSE.txt) |
 | 账号、喜用排名、用户管理 | [设置](App/GuiguiSettings.swift)、[管理员界面](App/GuiguiAdminView.swift)、[使用统计](App/GuiguiUsage.swift) |
 | 出生信息与排盘 | [命盘页面](App/GuiguiBirthWindow.swift)、[历法计算](Calendar/CalendarEngine.swift)、[历法资源](CalendarResources/) |
 | 命的形状与五层流盘 | [交互入口](Shape/GuiguiShapeWindow.swift)、[轨迹计算](Shape/OrbitEngine.swift)、[本命粒子分配](Shape/Resources/natal-particles.js)、[算法说明](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/shape) |
 | 角色、灵动岛与锁屏 | [动作播放](Character/GuiguiCharacter.swift)、[实时活动控制](Character/GuiguiIslandController.swift)、[时段同步](Calendar/IslandSync.swift)、[共享数据](Shared/)、[小组件](Island/) |
 
 ## 从 App 追到服务器
+
+每日简报按设备所在地 23:00 换日。App 在前台时定时刷新，恢复运行时核对时区和有效期。取子初的月支、日支确定建除十二值日及基础分，再结合本命日柱与流日的生克、合冲害调整分数和短语。未填生辰时使用通用版。分值是首页展示规则，与 GX 取用排名独立。发消息时随档案版本传递当日的 `daily_fortune`，包含流日干支、时区、整数分和宜、不宜各两条四字短语。
 
 常规构建使用 `/guigui/api/v1` 的线上服务。登录和完整聊天需要账号与网络。排盘后，客户端按可用信息附带 `profile_revision`、`analysis_input`、`observation_context` 和 `shape_context`。喜用排名请求 `POST /analysis`，对话请求 `POST /conversations/{id}/messages`。
 

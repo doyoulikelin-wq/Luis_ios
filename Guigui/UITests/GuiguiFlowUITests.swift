@@ -98,9 +98,12 @@ final class GuiguiFlowUITests: XCTestCase {
         ProcessInfo.processInfo.environment["GUIGUI_STREAM_TEST_PORT"] ?? "19737"
     }
 
-    private func signalFixture(_ path: String) {
+    private func signalFixture(_ path: String, expectedBrief: String? = nil) {
         var request = URLRequest(url: URL(string: "http://127.0.0.1:\(fixturePort)/\(path)")!)
         request.httpMethod = "POST"
+        if let expectedBrief {
+            request.httpBody = try? JSONEncoder().encode(["brief": expectedBrief])
+        }
         let ready = expectation(description: "本机分块服务已确认 " + path)
         URLSession.shared.dataTask(with: request) { _, response, error in
             XCTAssertNil(error); XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200); ready.fulfill()
@@ -121,6 +124,7 @@ final class GuiguiFlowUITests: XCTestCase {
             app.textFields["login.username"].tap(); app.textFields["login.username"].typeText("streamQA")
             let password = app.secureTextFields["login.password"]
             password.tap(); password.typeText("StreamFixture720!")
+            if app.buttons["login.hideKeyboard"].exists { app.buttons["login.hideKeyboard"].tap() }
             tap(app.buttons["login.submit"])
         }
         waitForHome()
@@ -162,6 +166,40 @@ final class GuiguiFlowUITests: XCTestCase {
             }
         }
         signalFixture("suggestions/check")
+    }
+
+    func testDailyFortuneOnHomeAndReturnFromConversation() {
+        launchStreamFixture(birthMode: "known")
+        let brief = app.descendants(matching: .any).matching(identifier: "home.dailyFortune").firstMatch
+        XCTAssertTrue(brief.waitForExistence(timeout: 15))
+        let summary = brief.label
+        XCTAssertTrue(summary.contains("今日运势"))
+        XCTAssertTrue(summary.contains("分"))
+        XCTAssertTrue(summary.contains("不宜"))
+        XCTAssertTrue(summary.replacingOccurrences(of: "不宜", with: "").contains("宜"))
+        snapshot("每日简报-待机首页")
+
+        tap(app.buttons["guigui.character"].firstMatch)
+        XCTAssertEqual(brief.label, summary)
+        snapshot("每日简报-点按角色")
+
+        let suggestion = app.buttons["home.question.0"]
+        XCTAssertTrue(suggestion.waitForExistence(timeout: 5))
+        let question = suggestion.label
+        tap(suggestion)
+        let reply = app.staticTexts.matching(NSPredicate(format: "label == %@", "收到完整回答：" + question)).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 15))
+        XCTAssertTrue(brief.waitForNonExistence(timeout: 3))
+        signalFixture("daily/check", expectedBrief: summary)
+        snapshot("每日简报-进入问答")
+
+        tap(app.buttons["home.history"])
+        tap(app.buttons["history.new"])
+        XCTAssertTrue(brief.waitForExistence(timeout: 15))
+        XCTAssertEqual(brief.label, summary)
+        XCTAssertTrue(suggestion.isHittable)
+        XCTAssertFalse(reply.exists)
+        snapshot("每日简报-返回新对话首页")
     }
 
     private func skyControl(_ id: String, _ names: [String]) -> XCUIElement {
