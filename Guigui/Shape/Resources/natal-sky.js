@@ -55,24 +55,29 @@
     const field=part.endsWith('干')?'天干':'地支';
     return {field,label:field+' · '+(symbol||link.element)};
   }
+  function clearLayer(error=''){
+    // A pending or failed observation can still show the natal chart, never the previous flow.
+    model.layers=[];linkIndex=0;
+    failure=error;pending=selected!=='natal'&&!error;
+    render();
+  }
   function setLayer(data){
     if(!model||data.id!==selected)return;
     if(data.loading||data.error){
-      pending=!!data.loading;failure=data.error||'';
-      render(false);
+      if(!pending||data.error)clearLayer(data.error);
       return;
     }
     const path=pathOf(data.samples||[]), pair=data.elements||[], links=data.links||[];
     if(data.active&&path.length<2){
-      pending=false;failure='轨迹数据不完整';render(false);return;
+      clearLayer('轨迹数据不完整');return;
     }
     const layer={...data,path,elements:path.map((_,i)=>pair[Math.floor(i*6/path.length)%2]),links};
-    if(!data.active&&screen==='compare')screen='map';
     const match=links.findIndex(link=>channel(link).field===(rememberedChannel.get(data.id)||preferredChannel));
     linkIndex=match<0?0:match;
     if(links[linkIndex])rememberedChannel.set(data.id,channel(links[linkIndex]).field);
     model.layers=[layer];pending=false;failure='';
-    render();
+    if(!data.active&&screen==='compare')detail('map');
+    else render();
   }
   function choose(id){
     if(!model)return;
@@ -80,11 +85,10 @@
       if(screen!=='map')detail('map');
       return;
     }
-    selected=id;pending=id!=='natal';failure='';
+    selected=id;
     if(screen==='compare'&&id==='natal')screen='all';
-    // Keep the last plotted layer together with its reading until the native result arrives.
-    if(id==='natal'){model.layers=[];linkIndex=0;}
-    render();post({type:'layer',id});
+    clearLayer();
+    post({type:'layer',id});
   }
   function selectLink(index){
     const layer=model?.layers[0];
@@ -118,7 +122,7 @@
     }
   }
   $('shape.natal.overview').onclick=()=>detail('map');
-  $('compare').onclick=()=>detail('compare');
+  $('compare').onclick=()=>{if(screen==='map'&&model?.layers[0]?.active)detail('compare');};
   $('split').onclick=()=>{
     if(screen==='map'){mapCamera=renderer.camera();screen='all';separated=false;}
     else {screen='all';separated=!separated;}
@@ -152,15 +156,14 @@
     natal.querySelector('b').textContent='本命'+link.target.replace(/\s/g,'');
     natal.querySelector('i').hidden=!!element&&target!==element;
   }
-  function render(paint=true){
+  function render(){
     if(!model)return;
     const map=screen==='map',compare=screen==='compare',element=colors[screen]?screen:null;
     const layer=model.layers[0], hit=layer&&ShapeInfluence.of(layer,linkIndex);
     const empty=!!element&&!model.core.cloud.byElement[element].length;
-    const displayLayer=layer?.id||selected;
     const hasDriven=!!layer?.active;
     const blankScene=empty&&!hasDriven;
-    const layerName=names[displayLayer], layerTitle=layerName+(hasDriven&&layer.pillar?' · '+layer.pillar:'');
+    const layerName=names[selected], layerTitle=layerName+(hasDriven&&layer.pillar?' · '+layer.pillar:'');
     for(const id of Object.keys(names))$('shape.sky.'+id).setAttribute('aria-pressed',String(id===selected));
     $('starMap').hidden=!map;
     let title='生辰核',caption='外圈流星相生，内星流星相克。点五行看分轨，点中央粒子看合轨。';
@@ -188,25 +191,24 @@
       }else if(element)caption=elementCaption(element);
       else caption='本命轨迹来自出生四柱。选择时间层可查看它在当前观测时刻的作用。';
     }
-    if(failure)caption+=(layer?' ':'')+'此层更新未完成，再点'+names[selected]+'可重试。';
+    if(failure)caption=layerName+'更新未完成，再点'+layerName+'可重试。';
     const channelLabels=hasDriven?layer.links.map(link=>channel(link).label):[];
-    const link=layer?.id===selected&&!pending&&!failure?layer.links[linkIndex]:null;
+    const link=layer?.links[linkIndex];
     showLegend(!map&&!separated ? link : null,element);
     publish({screen,title,caption,channelLabels,linkIndex,selected,loading:pending,empty,split:separated,error:!!failure,
-      epochMs:layer?.id===selected?layer.epochMs:null, pillar:layer?.active?layer.pillar:null,
+      epochMs:layer?.epochMs??null, pillar:hasDriven?layer.pillar:null,
       channel:link?.channel||null,targetSlot:link?.targetSlot??null,
       relation:hit?hit.target+'核亮起 · '+hit.sentence:''});
-    $('compare').hidden=!(map&&layer?.active&&layer.id===selected);
+    $('compare').hidden=!(map&&hasDriven);
     $('shape.natal.overview').hidden=map;
     for(const id of ['shape.natal.zoomIn','shape.natal.zoomOut','shape.natal.reset'])$(id).hidden=blankScene;
     $('split').hidden=compare||!!element;
     $('split').setAttribute('aria-label',map||separated?'合为一核':'分开五行');
     $('split').querySelector('span').textContent=map||separated?'合核':'分开';
     canvas.setAttribute('aria-label',(map?'五行粒子星图，外圈相生，内星相克。':title+'。')+'单指拖动旋转，双指张合缩放。方向键旋转，加减键缩放，Home 复位。');
-    if(!paint)return;
     renderer.update(model,{diagram:map,core:true,flow:false,particle:'dust',colors,
       natalElement:element,split:separated,influence:layer?{layerId:layer.id,linkIndex}:null,
-      detailComparison:compare?displayLayer:null,playing:active&&!blankScene&&!window.guiguiStillSky});
+      detailComparison:compare?selected:null,playing:active&&!blankScene&&!window.guiguiStillSky});
   }
   function setActive(value) {
     active=value;

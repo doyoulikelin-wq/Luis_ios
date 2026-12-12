@@ -17,7 +17,9 @@
     const orbitRadius=Math.min(w*.365,h*.346)*zoom;
     const r=orbitRadius*.311, centerR=orbitRadius*.478;
     const shortSide=Math.min(w,h);
+    const unit=clamp(shortSide/425,.78,1.13);
     const labelSize=Math.min(clamp(shortSide*.072,25,35),shortSide*.11)*clamp(Math.sqrt(zoom),.82,1.24);
+    const coreClearance=centerR+labelSize*.56;
     // Keep every glyph inside the fitted view as the lowest node changes.
     // Beyond fit, expand this boundary with the camera so magnified content can leave the frame.
     const labelInset=labelSize*.70+2;
@@ -33,10 +35,13 @@
       const angle=i*tau/5-Math.PI/2+rotation;
       const p=orbitAt(angle),size=r*p.depth;
       const labelX=clamp(p.x,labelInset-overscan,w-labelInset+overscan);
-      const labelY=clamp(p.y+size*.67+labelSize*.26,labelInset-overscan,h-labelInset+overscan);
+      // As the upper orbit tips inwards, stop the glyph at the edge of the central cloud.
+      const maxY=p.y<y&&Math.abs(labelX-x)<coreClearance
+        ?y-Math.sqrt(coreClearance**2-(labelX-x)**2):h-labelInset+overscan;
+      const labelY=clamp(p.y+size*.67+labelSize*.26,labelInset-overscan,maxY);
       nodes[el]={x:p.x,y:p.y,r:size,angle,labelX,labelY,labelSize};
     });
-    return {w,h,order,nodes,center,orbitRadius,orbitAt,ring:sampledPath(t=>orbitAt(t*tau),128)};
+    return {w,h,unit,order,nodes,center,orbitRadius,orbitAt,ring:sampledPath(t=>orbitAt(t*tau),128)};
   }
   function tinted(hex,ratio){
     const s=/^#[\da-f]{6}$/i.test(hex)?hex:'#c8e6ec';
@@ -100,26 +105,47 @@
     const samples=tracks.map(track=>Array.from({length:25},(_,i)=>track.at(i/24)));
     result=[];
     const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-    // Pick a point on the actual orbit or chord, away from crossings, arrowheads and glyphs.
-    // The placements depend only on layout so they stay put while the particles move.
+    const nodes=Object.values(chart.nodes),radius=size*.56;
+    const glyphs=nodes.map(n=>({x:n.labelX,y:n.labelY,r:n.labelSize*.56}));
+    function clearance(p){
+      let gap=Infinity;
+      for(const g of glyphs)gap=Math.min(gap,distance(p,g)-g.r);
+      return gap;
+    }
+    // Keep the usual positions unless they overlap text or the central cloud.
     for(const [i,track] of tracks.entries()){
       const candidates=track.inner?[.18,.22,.14,.26,.12,.76,.80,.84,.72,.87]:[.5,.43,.57,.36,.64];
       let point,best=-Infinity;
       for(const [rank,t] of candidates.entries()){
         const p=track.at(t),center=chart.center;
-        let room=distance(p,center)-center.r*.94;
-        for(const n of Object.values(chart.nodes)){
-          room=Math.min(room,distance(p,n)-n.r*.85,
-            Math.hypot(p.x-n.labelX,p.y-n.labelY)-n.labelSize*.56);
+        const gap=clearance(p),coreGap=distance(p,center)-center.r;
+        let score;
+        if(gap<radius)score=gap-size*2;
+        else if(coreGap<radius)score=coreGap-size;
+        else{
+          let room=Math.min(gap,coreGap+center.r*.06);
+          for(const n of nodes)room=Math.min(room,distance(p,n)-n.r*.85);
+          for(const [j,other] of samples.entries()){
+            if(j!==i)for(const q of other)room=Math.min(room,distance(p,q));
+          }
+          score=Math.min(room,size*1.48)-rank*.26;
         }
-        for(const entry of result)room=Math.min(room,distance(p,entry.point)-size);
-        for(const [j,other] of samples.entries()){
-          if(j!==i)for(const q of other)room=Math.min(room,distance(p,q));
-        }
-        const score=Math.min(room,size*1.48)-rank*.26;
         if(score>best){point=p;best=score;}
       }
       result.push({track,point,size});
+      glyphs.push({...point,r:radius});
+    }
+    // Back up along the same track just far enough to fit the largest (highlighted) arrow.
+    const {unit}=chart;
+    for(const entry of result){
+      let best=-Infinity;
+      for(let k=0;k<24;k++){
+        const u=.965-k*.035;
+        const tip=entry.track.at(u),dir=entry.track.heading(u);
+        const gap=clearance({x:tip.x-dir.x*4.5*unit,y:tip.y-dir.y*4.5*unit});
+        if(gap>best){entry.arrowPosition=u;best=gap;}
+        if(best>=6*unit)break;
+      }
     }
     annotationCache.set(chart,result);
     return result;
@@ -181,12 +207,12 @@
   function edges(ctx,chart,{colors,time=0,active=false,hits=[],opacity=1}){
     if(!chart||opacity<=0)return;
     ctx.save();ctx.globalCompositeOperation='source-over';
-    const unit=clamp(Math.min(chart.w,chart.h)/425,.78,1.13);
+    const {unit}=chart;
     const highlighted=new Set(hits.map(h=>h.from+h.to));
     // The five colored sectors share this full orbit, including the stretches behind the nodes.
     ctx.strokeStyle='#c9af87';ctx.globalAlpha=opacity*(active?.12:.20);ctx.lineWidth=unit*.85;
     ctx.stroke(chart.ring);
-    for(const track of relationPaths(chart)){
+    for(const {track,arrowPosition} of annotations(chart)){
       const {from,to,inner}=track,hot=active&&highlighted.has(from+to);
       const color=colors[from],light=tinted(color,hot?.28:.12);
       const base=hot?.98:active?(inner?.18:.29):(inner?.37:.52);
@@ -196,7 +222,6 @@
       if(hot){
         ctx.globalAlpha=.10*opacity;ctx.lineWidth=6*unit;ctx.strokeStyle=color;ctx.stroke(track.route);
       }
-      const arrowPosition=hot?.93:.965;
       arrow(ctx,track.at(arrowPosition),track.heading(arrowPosition),unit*(hot?9:inner?6.7:7.8),light,
         opacity*(hot?1:active?.46:inner?.77:.86));
       const t=flightPhase(track,time);

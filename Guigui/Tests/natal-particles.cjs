@@ -83,3 +83,31 @@ test('all five elements may be hidden-only; genuinely absent elements receive no
     assert.equal(app.NatalParticles.build([0,0,0,1,1,1],Array(4).fill('甲子'),hidden),null);
   }
 });
+
+test('tilting and shrinking the sky keeps element glyphs clear of the core and other labels',()=>{
+  const sky=vm.createContext({Path2D:class {moveTo(){} lineTo(){}}});
+  const file=path.join(__dirname,'../Shape/Resources/constellation.js');
+  vm.runInContext(fs.readFileSync(file,'utf8'),sky,{filename:file});
+  for(const [w,h] of [[375,306],[375,326],[420,461]]){
+    for(const tilt of [-.67,0,.67])for(const zoom of [.6,1])for(const degrees of [0,6,36]){
+      const chart=sky.Constellation.layout(w,h,degrees*Math.PI/180,tilt,zoom);
+      const drawn=[];
+      const ctx={
+        save(){},restore(){},strokeText(){},measureText(){return {actualBoundingBoxAscent:0,actualBoundingBoxDescent:0};},
+        fillText(text,x,y){
+          const r=Number(this.font.match(/([\d.]+)px/)[1])/2;
+          if('木火土金水'.includes(text)){
+            const center=chart.center;
+            assert.ok(Math.hypot(x-center.x,y-center.y)>=r+center.r,text+' overlaps the central core');
+          }
+          for(const other of drawn){
+            assert.ok(Math.hypot(x-other.x,y-other.y)>=r+other.r,text+' overlaps '+other.text);
+          }
+          drawn.push({text,x,y,r});
+        }
+      };
+      sky.Constellation.labels(ctx,chart,{colors:{}});
+      assert.equal(drawn.length,15);
+    }
+  }
+});

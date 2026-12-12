@@ -374,7 +374,7 @@ final class GuiguiFlowUITests: XCTestCase {
 
     private func selectBirthTime() {
         let birth = app.buttons["shape.birthTime"]
-        // On an SE the shortcut is below the initial medium sheet.
+        // The sheet can also be dragged down to medium height.
         if !birth.exists || !birth.isHittable {
             let title = app.navigationBars["定位时间"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             title.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)))
@@ -718,6 +718,8 @@ final class GuiguiFlowUITests: XCTestCase {
         }
         tap(locate)
         XCTAssertTrue(app.buttons["shape.apply"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["shape.birthTime"].isHittable && app.buttons["shape.now"].isHittable,
+                      "定位时间首屏应能直接点出生和此刻")
         snapshot("07-定位日期")
         selectBirthTime()
         let formatter = DateFormatter()
@@ -1528,6 +1530,43 @@ extension GuiguiFlowUITests {
                 XCTAssertEqual(actual, expected, accuracy: 1.5, element.label, file: file, line: line)
             }
         }
+    }
+
+    func testSkyTiltedElementAndCompactControls() {
+        startStaticSky()
+        let toggle = app.buttons["shape.sky.toggle"]
+        XCTAssertLessThan(app.buttons["shape.back"].frame.maxX, toggle.frame.minX)
+        XCTAssertLessThan(toggle.frame.maxX, app.buttons["shape.ask"].frame.minX)
+        let inspector = app.scrollViews["shape.inspector"]
+        let bottom = inspector.frame.intersection(app.frame).maxY
+        let branch = birthCell("年柱地支")
+        XCTAssertTrue(branch.waitForExistence(timeout: 15))
+        XCTAssertLessThanOrEqual(branch.frame.maxY, bottom + 1)
+
+        let plot = app.webViews.images.firstMatch
+        let start = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.25))
+        start.press(forDuration: 0.08, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 135)))
+        let fire = skyControl("shape.natal.fire", ["火，查看三维分轨"])
+        snapshot("俯仰-火字与中央核")
+        // Tap the lower, labeled part of the node, where it used to overlap the central button.
+        fire.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76)).tap()
+        XCTAssertTrue(skyControl("shape.natal.overview", ["返回总览"]).waitForExistence(timeout: 8))
+        XCTAssertTrue(plot.label.contains("火行分轨"), plot.label)
+        tap(skyControl("shape.sky.month", ["流月"]))
+        XCTAssertTrue(nativeChannel("地支").waitForExistence(timeout: 35))
+        let slider = app.sliders["shape.year"]
+        XCTAssertTrue(slider.isHittable)
+        XCTAssertLessThanOrEqual(slider.frame.maxY, bottom + 1)
+        XCTAssertTrue(app.buttons["shape.locate"].isHittable)
+        snapshot("流月-五行详情与时间")
+        tap(toggle)
+        waitForReadingArea()
+        snapshot("流月-收图阅读")
+        revealYearSlider()
+        XCTAssertTrue(slider.isHittable && app.buttons["shape.locate"].isHittable)
+        tap(toggle)
+        waitForExpandedSky()
+        XCTAssertTrue(slider.isHittable && nativeChannel("地支").isHittable)
     }
 
     func testSkyOverviewDraggingAndReadingInspector() throws {

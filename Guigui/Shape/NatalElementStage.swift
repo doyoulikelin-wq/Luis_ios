@@ -80,20 +80,31 @@ struct NatalElementStage: View {
     @State private var reloadID = 0
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: collapsed ? .top : .center) {
             NatalSkyWeb(orbit: orbit, frameID: orbit.frameID, busy: orbit.isLoading,
                         playing: orbit.isPlaying, isActive: isActive, collapsed: collapsed,
                         onLayer: onLayer, onNow: onNow,
                         onReading: onReading, linkSelection: linkSelection, restoring: restoring,
-                        onError: { problem = $0 })
+                        onError: { issue in
+                            problem = issue
+                            if let issue { onReading(ShapeSkyReading(caption: issue, error: true)) }
+                        })
                 .id(reloadID)
+                .allowsHitTesting(problem == nil)
+                .accessibilityHidden(problem != nil)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if let problem {
-                VStack(spacing: 12) {
-                    Text(problem).font(.footnote)
-                    Button("重新载入星图") { self.problem = nil; reloadID += 1 }
+                VStack(spacing: 6) {
+                    if !collapsed { Text(problem).font(.footnote) }
+                    Button { self.problem = nil; reloadID += 1 } label: {
+                        Text("重新载入星图").frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityHint(problem)
                 }
-                .padding().background(.black, in: RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal, 16)
+                .frame(maxWidth: collapsed ? .infinity : nil, minHeight: 51)
+                .background(.black, in: RoundedRectangle(cornerRadius: collapsed ? 0 : 12))
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
         }
     }
@@ -224,6 +235,7 @@ private enum SkyPeriod: String, CaseIterable {
         }
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
             resetDocument()
+            host.onReading(ShapeSkyReading(loading: true))
             host.onLayer(false)
             if let file { webView.loadFileURL(file, allowingReadAccessTo: file.deletingLastPathComponent()) }
         }
