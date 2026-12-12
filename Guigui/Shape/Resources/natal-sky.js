@@ -199,6 +199,13 @@
       natalElement:element,split:separated,influence:layer?{layerId:layer.id,linkIndex}:null,
       detailComparison:compare?displayLayer:null,playing:active&&!paused&&!blankScene});
   }
-  window.NatalSky=Object.freeze({setNatal,setLayer,selectLink,restore,setActive(value){active=value;if(!active)renderer.cancelGesture();render();}});
+  function setActive(value) {
+    active=value;
+    document.querySelector('.scene').inert=!active;
+    $('tools').inert=!active;
+    if(!active)renderer.cancelGesture();
+    render();
+  }
+  window.NatalSky=Object.freeze({setNatal,setLayer,selectLink,restore,setActive});
   post({type:'ready'});
 })();

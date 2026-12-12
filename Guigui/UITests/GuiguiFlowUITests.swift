@@ -126,6 +126,9 @@ final class GuiguiFlowUITests: XCTestCase {
             password.tap(); password.typeText("StreamFixture720!")
             if app.buttons["login.hideKeyboard"].exists { app.buttons["login.hideKeyboard"].tap() }
             tap(app.buttons["login.submit"])
+            // The password sheet can appear a moment after the home buttons become hittable.
+            let later = app.sheets.buttons["以后"].firstMatch
+            if later.waitForExistence(timeout: 3) { later.tap() }
         }
         waitForHome()
     }
@@ -217,11 +220,9 @@ final class GuiguiFlowUITests: XCTestCase {
     private func revealYearSlider(file: StaticString = #filePath, line: UInt = #line) {
         let inspector = app.scrollViews["shape.inspector"]
         let slider = app.sliders["shape.year"]
-        let bounds = inspector.frame.intersection(app.frame)
-        // A small exposed edge qualifies as hittable, while the thumb's center is still offscreen.
-        // Scroll inside the inspector so the pinchable canvas keeps its camera.
-        let safeBottom = min(bounds.maxY, app.frame.maxY - 32)
         for _ in 0..<5 {
+            let bounds = inspector.frame.intersection(app.frame)
+            let safeBottom = min(bounds.maxY, app.frame.maxY - 32)
             let box = slider.frame
             if box.minY >= bounds.minY + 2 && box.maxY <= safeBottom - 2 && slider.isHittable { return }
             let swipeUp = box.maxY > safeBottom - 2
@@ -229,7 +230,45 @@ final class GuiguiFlowUITests: XCTestCase {
             let end = inspector.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: swipeUp ? 0.24 : 0.75))
             start.press(forDuration: 0.10, thenDragTo: end)
         }
-        XCTFail("年份滑块未完整进入下方可操作区域，控件 \(slider.frame)，下边界 \(safeBottom)", file: file, line: line)
+        XCTFail("年份滑块未完整进入下方可操作区域，控件 \(slider.frame)，阅读区 \(inspector.frame)", file: file, line: line)
+    }
+
+    private func expandSkyIfNeeded() {
+        let toggle = app.buttons["shape.sky.toggle"]
+        if toggle.label == "展开动力核" {
+            tap(toggle)
+            waitForExpandedSky()
+        }
+    }
+
+    private func selectBirthTime() {
+        let birth = app.buttons["shape.birthTime"]
+        // On an SE the shortcut is below the initial medium sheet.
+        if !birth.exists || !birth.isHittable {
+            let title = app.navigationBars["定位时间"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            title.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)))
+        }
+        tap(birth)
+        tap(app.buttons["shape.apply"])
+    }
+
+    private func waitForExpandedSky() {
+        let screenHeight = app.frame.height
+        let inspector = app.scrollViews["shape.inspector"]
+        let revealed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            inspector.frame.height < screenHeight / 3 &&
+                abs(self.app.webViews.firstMatch.frame.height - screenHeight * 2 / 3) < 1
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [revealed], timeout: 4), .completed)
+    }
+
+    private func waitForReadingArea() {
+        let inspector = app.scrollViews["shape.inspector"]
+        let tabs = skyControl("shape.sky.natal", ["本命", "只看本命"])
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            abs(inspector.frame.minY - tabs.frame.maxY) < 10
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 4), .completed)
     }
 
     private func checkSkyHeight(_ state: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -390,14 +429,15 @@ final class GuiguiFlowUITests: XCTestCase {
             // The saved birth instant is an exact bookmark across repeated visits, in any observation timezone.
             revealYearSlider()
             tap(app.buttons["shape.locate"])
-            tap(app.buttons["shape.birthTime"])
-            tap(app.buttons["shape.apply"])
+            selectBirthTime()
             waitForReading { $0 == birthTime }
+            expandSkyIfNeeded()
         }
         func seekOtherYear() {
             revealYearSlider()
             slider.adjust(toNormalizedSliderPosition: 0.72)
             waitForReading { $0.contains("-01-01") && $0.prefix(4) != birthTime.prefix(4) }
+            expandSkyIfNeeded()
         }
         func waitForPixels(_ accepts: ([UInt8]) -> Bool) throws -> [UInt8] {
             let limit = Date().addingTimeInterval(14)
@@ -480,13 +520,38 @@ final class GuiguiFlowUITests: XCTestCase {
             let end = inspector.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: up ? 0.20 : 0.82))
             start.press(forDuration: 0.10, thenDragTo: end)
         }
-        let titleY = chart.frame.midY
+        let compactHeight = inspector.frame.height
         snapshot("06-本命排盘")
         swipeInspector(up: true)
-        XCTAssertTrue(!chart.isHittable || abs(titleY - chart.frame.midY) > 8, "下方排盘可以独立滚动")
+        waitForReadingArea()
+        let toggle = app.buttons["shape.sky.toggle"]
+        XCTAssertEqual(toggle.label, "展开动力核")
+        XCTAssertGreaterThan(inspector.frame.height, app.frame.height * 0.65)
+        XCTAssertGreaterThan(inspector.frame.height, compactHeight * 2)
+        XCTAssertTrue(chart.isHittable, "首次上滑从表头开始读")
+        XCTAssertTrue(annual.isHittable)
+        XCTAssertFalse(natal.exists && natal.isHittable)
+        snapshot("10-收起动力核阅读排盘")
+        let lastCell = birthCell("时柱神煞")
+        let bottom = min(inspector.frame.maxY, app.frame.maxY - 20)
+        for _ in 0..<4 where lastCell.frame.maxY > bottom { swipeInspector(up: true) }
+        XCTAssertTrue(lastCell.isHittable, "可读到排盘最后一行")
+        XCTAssertLessThanOrEqual(lastCell.frame.maxY, bottom + 1, "神煞最后一项应完整可见")
+        if !chart.isHittable {
+            snapshot("收起后-排盘末行")
+            swipeInspector(up: false)
+            XCTAssertTrue(chart.isHittable, "先回到表头，再下拉才展开动力核")
+        }
+        XCTAssertEqual(toggle.label, "展开动力核")
+        tap(annual)
+        XCTAssertTrue(nativeChannel("天干").waitForExistence(timeout: 45))
+        XCTAssertTrue(year.isHittable)
+        XCTAssertEqual(toggle.label, "展开动力核", "切换时间层应保持阅读状态")
+        tap(skyControl("shape.sky.natal", ["本命", "只看本命"]))
+        XCTAssertTrue(chart.waitForExistence(timeout: 10))
+        expandSkyIfNeeded()
         assertPinned()
-        checkSkyHeight("排盘滚动后")
-        snapshot("10-排盘向下滚动后")
+        checkSkyHeight("重新展开后")
         tap(annual)
         XCTAssertTrue(clock.waitForExistence(timeout: 30))
         XCTAssertTrue(nativeChannel("天干").waitForExistence(timeout: 45))
@@ -497,11 +562,11 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertLessThan(caption.frame.midY, clock.frame.midY)
         revealYearSlider()
         XCTAssertTrue(year.isHittable)
-        assertPinned()
+        let timePanel = inspector.frame
         let timeY = clock.frame.midY
         let yearY = year.frame.midY
         func assertTimeRowsStable(file: StaticString = #filePath, line: UInt = #line) {
-            assertPinned(file: file, line: line)
+            XCTAssertEqual(inspector.frame.height, timePanel.height, accuracy: 1.5, "横向调年应保持阅读区高度", file: file, line: line)
             XCTAssertEqual(clock.frame.midY, timeY, accuracy: 1.5, "观测时刻位置稳定", file: file, line: line)
             XCTAssertEqual(year.frame.midY, yearY, accuracy: 1.5, "年份滑块位置稳定", file: file, line: line)
             let selectedYear = String(clock.label.prefix(4))
@@ -511,7 +576,7 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(locate)
         XCTAssertTrue(app.buttons["shape.apply"].waitForExistence(timeout: 10))
         snapshot("07-定位日期")
-        tap(app.buttons["shape.birthTime"]); tap(app.buttons["shape.apply"])
+        selectBirthTime()
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = Calendar(identifier: .gregorian)
@@ -549,7 +614,7 @@ final class GuiguiFlowUITests: XCTestCase {
         }
         assertTimeRowsStable()
         snapshot("08-当前流年")
-        swipeInspector(up: false)
+        expandSkyIfNeeded()
         XCTAssertTrue(caption.isHittable)
         let captionY = caption.frame.minY
         swipeInspector(up: false)
@@ -1282,6 +1347,7 @@ extension GuiguiFlowUITests {
         XCTAssertEqual(XCTWaiter.wait(for: [woodFlow], timeout: 35), .completed)
         tap(nativeChannel("天干"))
         XCTAssertTrue(caption.label.contains("本命四柱及藏干均未见木"), caption.label)
+        expandSkyIfNeeded()
         snapshot("16-真缺木与木流年")
         tap(skyControl("shape.sky.natal", ["本命","只看本命"]))
         XCTAssertTrue(caption.label.contains("本命四柱及藏干均未见木"), caption.label)
@@ -1332,11 +1398,12 @@ extension GuiguiFlowUITests {
         snapshot("手势-流年地支总览已旋转")
         assertSkyFrames(fixed, geometry)
         let beforeBackgroundDrag = try SkyRaster(plot)
-        let blank = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.12))
-        blank.press(forDuration: 0.08, thenDragTo: blank.withOffset(CGVector(dx: 23, dy: 96)))
+        let blank = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.68))
+        blank.press(forDuration: 0.08, thenDragTo: blank.withOffset(CGVector(dx: 0, dy: -96)))
         let afterBackgroundDrag = try SkyRaster(plot)
         XCTAssertGreaterThan(afterBackgroundDrag.difference(from: beforeBackgroundDrag), 0.012)
         assertSkyFrames(fixed, geometry)
+        XCTAssertEqual(app.buttons["shape.sky.toggle"].label, "收起动力核", "图内上滑只应转动视角")
 
         func meanOrbitRadius() -> CGFloat {
             let c = core.frame
@@ -1355,12 +1422,21 @@ extension GuiguiFlowUITests {
         print("SkyOverviewRadius \(radius) \(expanded) \(contracted)")
 
         let inspector = app.scrollViews["shape.inspector"]
-        let heading = app.staticTexts["shape.reading.caption"]
-        let oldY = heading.frame.midY
+        let oldHeight = inspector.frame.height
+        let rotatedPositions = outer.map(\.frame)
         inspector.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.76)).press(forDuration: 0.10,
             thenDragTo: inspector.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.24)))
-        XCTAssertTrue(!heading.isHittable || abs(heading.frame.midY - oldY) > 8, "下方排盘应可独立滚动")
+        waitForReadingArea()
+        XCTAssertGreaterThan(inspector.frame.height, oldHeight * 2)
+        XCTAssertTrue(nativeChannel("地支").isSelected)
+        XCTAssertTrue(app.sliders["shape.year"].isHittable)
+        snapshot("手势-收起流年保留地支")
+        let pull = inspector.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.44))
+        pull.press(forDuration: 0.1, thenDragTo: pull.withOffset(CGVector(dx: 0, dy: 120)))
+        XCTAssertEqual(app.buttons["shape.sky.toggle"].label, "收起动力核")
+        waitForExpandedSky()
         assertSkyFrames(fixed, geometry)
+        assertSkyFrames(outer, rotatedPositions)
         tap(wood)
         XCTAssertTrue(skyControl("shape.natal.overview", ["返回总览"]).waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["shape.reading.title"].label.contains("木"))

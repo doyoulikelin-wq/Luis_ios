@@ -8,6 +8,7 @@ struct GuiguiShapeWindow: View {
     var onAsk: (() -> Void)? = nil
     @EnvironmentObject private var store: GuiguiStore
     @Environment(\.scenePhase) private var scene
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var orbit = FlowStore()
     @State private var locating = false
     @State private var openedFlow = false
@@ -17,6 +18,9 @@ struct GuiguiShapeWindow: View {
     @State private var scope: GuiguiStore.ShapeScope?
     @State private var recorded = false
     @State private var hasReading = false
+    @State private var skyCollapsed = false
+    @State private var inspectorAtTop = true
+    @State private var beganAtTop: Bool?
     private struct Visit: Equatable {
         let profile: GuiguiProfile?
         let scope: GuiguiStore.ShapeScope?
@@ -67,8 +71,27 @@ struct GuiguiShapeWindow: View {
                 .disabled(reference == nil || store.sending || store.loadingMessages)
                 .accessibilityIdentifier("shape.ask")
             }
-            .overlay { Text("命的形状").font(.headline).accessibilityAddTraits(.isHeader) }
+            .overlay {
+                if orbit.frame != nil {
+                    Button { setSkyCollapsed(!skyCollapsed) } label: {
+                        HStack(spacing: 6) {
+                            Text("命的形状").font(.headline)
+                            Image(systemName: skyCollapsed ? "chevron.down" : "chevron.up")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(ShapeInk.secondary)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("shape.sky.toggle")
+                    .accessibilityLabel(skyCollapsed ? "展开动力核" : "收起动力核")
+                } else {
+                    Text("命的形状").font(.headline).accessibilityAddTraits(.isHeader)
+                }
+            }
             .padding(.horizontal, 16)
+            .contentShape(Rectangle())
+            .simultaneousGesture(foldGesture(canExpand: true))
 
             if !store.profileLoaded {
                 if let error = store.error {
@@ -101,6 +124,7 @@ struct GuiguiShapeWindow: View {
             let savedView = restoration
             openedFlow = savedView != nil && savedView?.layer != "natal"
             showingPeriod = false
+            skyCollapsed = false
             hasReading = false
             linkSelection = nil
             reading = ShapeSkyReading()
@@ -133,19 +157,48 @@ struct GuiguiShapeWindow: View {
         recorded = true
     }
 
+    private func setSkyCollapsed(_ collapsed: Bool) {
+        guard orbit.frame != nil, skyCollapsed != collapsed else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.26)) {
+            skyCollapsed = collapsed
+        }
+    }
+
+    // Attach only to siblings of the WebView. A drag starting on the plot always
+    // belongs to its camera, even when the finger later crosses into the chart.
+    private func foldGesture(canExpand: Bool) -> some Gesture {
+        DragGesture(minimumDistance: 16, coordinateSpace: .global)
+            .onChanged { _ in
+                // Reaching the top while scrolling back through a long chart is not a pull-to-open.
+                if beganAtTop == nil { beganAtTop = canExpand }
+            }
+            .onEnded { drag in
+                defer { beganAtTop = nil }
+                let movement = drag.translation
+                guard abs(movement.height) > abs(movement.width) else { return }
+                if movement.height < -32 {
+                    setSkyCollapsed(true)
+                } else if movement.height > 48 && beganAtTop == true {
+                    setSkyCollapsed(false)
+                }
+            }
+    }
+
     private var workspace: some View {
         GeometryReader { space in
-            // Keep the sky panel at two thirds of the display above the scrollable inspector.
             let windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
             let displayHeight = windowScene?.screen.bounds.height ?? space.size.height
             let skyHeight = min(displayHeight * 2 / 3, max(0, space.size.height - 44))
             VStack(spacing: 0) {
-                NatalElementStage(orbit: orbit, isActive: scene == .active && !locating,
+                NatalElementStage(orbit: orbit, isActive: scene == .active && !locating, collapsed: skyCollapsed,
                                   onLayer: selectPeriod, onNow: { orbit.seekNow() },
                                   onReading: { hasReading = true; if reading != $0 { reading = $0 } },
                                   linkSelection: linkSelection, restoring: restoration)
                     .frame(height: skyHeight)
+                    // Preserve the camera viewport. Clip at #layers (3 top + 2 + 44 + 2).
+                    .frame(height: skyCollapsed ? 51 : skyHeight, alignment: .top)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .contentShape(Rectangle())
                     .padding(.horizontal, 10)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
@@ -182,7 +235,14 @@ struct GuiguiShapeWindow: View {
                     .padding(.bottom, 22)
                     .frame(maxWidth: 640, alignment: .leading)
                     .frame(maxWidth: .infinity)
+                    .onGeometryChange(for: Bool.self) {
+                        $0.frame(in: .scrollView(axis: .vertical)).minY >= -1
+                    } action: { inspectorAtTop = $0 }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .scrollDisabled(!skyCollapsed)
+                .simultaneousGesture(foldGesture(canExpand: inspectorAtTop))
                 .id(showingPeriod)
                 .accessibilityIdentifier("shape.inspector")
                 .scrollBounceBehavior(.basedOnSize)

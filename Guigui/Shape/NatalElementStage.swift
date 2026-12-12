@@ -70,6 +70,7 @@ struct ShapeSkyChannelCommand: Equatable {
 struct NatalElementStage: View {
     let orbit: FlowStore
     let isActive: Bool
+    let collapsed: Bool
     let onLayer: (Bool) -> Void
     let onNow: () -> Void
     let onReading: (ShapeSkyReading) -> Void
@@ -81,7 +82,7 @@ struct NatalElementStage: View {
     var body: some View {
         ZStack {
             NatalSkyWeb(orbit: orbit, frameID: orbit.frameID, busy: orbit.isLoading,
-                        playing: orbit.isPlaying, isActive: isActive,
+                        playing: orbit.isPlaying, isActive: isActive, collapsed: collapsed,
                         onLayer: onLayer, onNow: onNow,
                         onReading: onReading, linkSelection: linkSelection, restoring: restoring,
                         onError: { problem = $0 })
@@ -114,6 +115,7 @@ private enum SkyPeriod: String, CaseIterable {
     let busy: Bool
     let playing: Bool
     let isActive: Bool
+    let collapsed: Bool
     let onLayer: (Bool) -> Void
     let onNow: () -> Void
     let onReading: (ShapeSkyReading) -> Void
@@ -312,8 +314,10 @@ private enum SkyPeriod: String, CaseIterable {
         }
         func sync() {
             guard ready else { return }
-            if sentActive != host.isActive {
-                sentActive = host.isActive; call("setActive", host.isActive)
+            // Folding pauses the canvas only. The time tabs and reading still need layer updates.
+            let animate = host.isActive && !host.collapsed
+            if sentActive != animate {
+                sentActive = animate; call("setActive", animate)
             }
             guard host.isActive else { cancelLayer(); return }
             let orbit = host.orbit
