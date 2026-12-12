@@ -60,15 +60,21 @@ struct GuiguiShapeWindow: View {
                 .accessibilityLabel("返回聊天")
                 .accessibilityIdentifier("shape.back")
                 Spacer()
-                Button("问癸癸") {
+                Button {
                     guard reference != nil else { return }
                     GuiguiUsage.shared.record("shape.ask")
                     rememberVisit(asking: true)
                     (onAsk ?? onChat)()
+                } label: {
+                    Text("问癸癸")
+                        .font(ShapeInk.song(16))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 5)
+                        .background(ShapeInk.paper, in: Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .font(ShapeInk.song(16))
-                .foregroundStyle(ShapeInk.accent)
-                .frame(minHeight: 44)
                 .disabled(!store.canReadBirth || reference == nil || store.sending || store.loadingMessages)
                 .accessibilityIdentifier("shape.ask")
             }
