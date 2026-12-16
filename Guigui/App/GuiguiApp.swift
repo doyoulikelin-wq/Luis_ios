@@ -340,7 +340,7 @@ private struct GuiguiHome: View {
             let inkUnit = min(24, (w - 34) / 17.2)
             let inkY = 64 + inkUnit * 1.8
             let inkBottom = inkY + inkUnit * 1.8
-            let hideInk = !store.canReadBirth || chat || headerH < inkBottom + 100
+            let hideInk = chat || headerH < inkBottom + 100
             // The idle animation occupies rows 62...374 in the 384 pt canvas.
             // Reserve that silhouette, leaving gesture animations free to cross the lettering.
             let idleTop = hideInk ? 0 : inkBottom + 10
@@ -444,23 +444,25 @@ private struct GuiguiHome: View {
                         Image(systemName: "text.bubble").frame(width: 44, height: 44)
                     }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history").guideTarget(.history)
                     Spacer()
-                    Button("命的形状") {
+                    Button {
                         openShape()
+                    } label: {
+                        Text("命的形状").frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .font(.subheadline.weight(.medium))
-                    .frame(minHeight: 44)
                     .accessibilityIdentifier("home.shape")
-                    .disabled(!store.canReadBirth).opacity(store.canReadBirth || guide == .shape ? 1 : 0.48).guideTarget(.shape)
-                    Button("命盘") {
+                    .guideTarget(.shape)
+                    Button {
                         focused = false
                         editingBirth = false
                         GuiguiUsage.shared.record("birth.open")
                         sheet = .birth
+                    } label: {
+                        Text("命盘").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
                     .font(.subheadline.weight(.medium))
-                    .frame(minWidth: 44, minHeight: 44)
                     .accessibilityLabel("基本信息与排盘").accessibilityIdentifier("home.birth")
-                    .disabled(!store.canReadBirth).opacity(store.canReadBirth || guide == .birth ? 1 : 0.48).guideTarget(.birth)
+                    .guideTarget(.birth)
                     Button { GuiguiUsage.shared.record("settings.open"); focused = false; sheet = .settings } label: {
                         Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
                     }.accessibilityLabel("设置").accessibilityIdentifier("home.settings").guideTarget(.profile)
@@ -559,8 +561,7 @@ private struct GuiguiHome: View {
         }
         .onChange(of: store.profile) { _, _ in
             if !store.canReadBirth {
-                if sheet == .birth || sheet == .dayMaster { sheet = nil }
-                showingShape = false
+                if sheet == .dayMaster { sheet = nil }
                 shapeRestoration = nil
                 askIsland = false
             }
@@ -617,7 +618,6 @@ private struct GuiguiHome: View {
     }
 
     private func openShape(restoring saved: GuiguiShapeContext? = nil) {
-        guard store.canReadBirth else { return }
         GuiguiUsage.shared.record("shape.open")
         focused = false
         editingBirth = false

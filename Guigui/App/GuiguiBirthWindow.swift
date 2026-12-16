@@ -11,7 +11,6 @@ struct GuiguiBirthWindow: View {
     @State private var page: Page
     @State private var showsDayMaster: Bool
     @AccessibilityFocusState private var dayMasterFocused: Bool
-    @State private var attemptedLoad = false
 
     private enum Page: String, CaseIterable {
         case info = "基本信息"
@@ -38,14 +37,14 @@ struct GuiguiBirthWindow: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 24) {
                             if !store.profileLoaded {
-                                if attemptedLoad || store.error != nil {
-                                    messageState(store.error ?? "生辰资料暂时无法读取。", action: "重新载入") {
+                                if let issue = store.profileLoadIssue {
+                                    messageState(issue, action: "重新载入") {
                                         Task { await store.loadBirthDetails() }
                                     }
                                 } else {
                                     Text("正在读取生辰资料…").foregroundStyle(GuiguiStyle.secondary)
                                 }
-                            } else if store.canReadBirth, let profile = store.profile {
+                            } else if store.canDisplayChart, let profile = store.profile {
                                 if let details = store.birthDetails {
                                     profileHeader(profile, details.overview)
                                     if page == .info {
@@ -98,7 +97,6 @@ struct GuiguiBirthWindow: View {
         .foregroundStyle(GuiguiStyle.ivory)
         .task(id: store.profile) {
             await store.loadBirthDetails()
-            if !Task.isCancelled { attemptedLoad = true }
         }
     }
 
@@ -117,7 +115,9 @@ struct GuiguiBirthWindow: View {
                 Text("月干\(month.stem)\(month.stemElement)对\(dayName)的十神是\(month.mainStar)。可以在下表月柱的「主星」一行找到。")
                     .foregroundStyle(GuiguiStyle.secondary)
             }
-            if let onAsk {
+            if !store.canReadBirth {
+                Button("补全经度后问癸癸", action: onEdit).frame(minHeight: 44)
+            } else if let onAsk {
                 Button {
                     onAsk(question)
                 } label: {
@@ -302,16 +302,16 @@ struct ShapeNatalChartPanel: View {
                 Text("本命排盘").font(ShapeInk.song(18).weight(.semibold)).tracking(1)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("shape.natal.chart.title")
-                if let solar = store.birthDetails?.overview.solar, !solar.isEmpty, store.canReadBirth {
+                if let solar = store.birthDetails?.overview.solar, !solar.isEmpty, store.canDisplayChart {
                     Spacer(minLength: 0)
                     Text("公历  " + solar)
                         .font(ShapeInk.song(13).monospacedDigit()).foregroundStyle(ShapeInk.secondary)
                 }
             }
             if !store.profileLoaded {
-                if attemptedProfile, let issue = store.error { failure(issue) }
+                if attemptedProfile, let issue = store.profileLoadIssue { failure(issue) }
                 else { ProgressView("正在读取生辰资料").font(.footnote) }
-            } else if store.canReadBirth, let profile = store.profile {
+            } else if store.canDisplayChart, let profile = store.profile {
                 if let details = store.birthDetails {
                     if !profile.hour_known {
                         Text("出生时辰未填，时柱待定。").font(.footnote).foregroundStyle(ShapeInk.secondary)

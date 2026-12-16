@@ -74,7 +74,10 @@ struct GuiguiSettings: View {
                     Section {
                         NavigationLink("生辰资料") { GuiguiProfileEditor(initial: store.profile) }
                             .disabled(!store.profileLoaded).accessibilityIdentifier("settings.profile")
-                        if store.profileLoaded && !store.canReadBirth {
+                        if let issue = store.profileLoadIssue {
+                            Text(issue).font(.footnote).foregroundStyle(.secondary)
+                            Button("重新读取生辰资料") { Task { await store.loadProfile() } }
+                        } else if store.profileLoaded && !store.canReadBirth {
                             Text(store.needsBirthInfo).font(.footnote).foregroundStyle(.secondary)
                         }
                         NavigationLink("此刻喜用") { GuiguiFavorable() }
@@ -391,7 +394,7 @@ struct GuiguiProfileEditor: View {
             GuiguiBirthplaceEditor(form: $form, queryInFlight: $locating)
             if !form.isComplete {
                 Section {
-                    Text("还缺" + form.missingBirthFields.joined(separator: "、") + "。可以先保存并聊天，补全后再查看个人命盘、命的形状和喜用。")
+                    Text(form.incompleteNotice)
                         .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("profile.missing")
                 }
             }
@@ -413,7 +416,7 @@ struct GuiguiProfileEditor: View {
             Button("继续填写", role: .cancel) {}
             Button("先保存") { save() }.accessibilityIdentifier("profile.savePartial")
         } message: {
-            Text("还缺" + form.missingBirthFields.joined(separator: "、") + "。可以继续聊天，命盘、命的形状、每日运势、喜用和灵动岛将暂停使用。")
+            Text(form.incompleteNotice)
         }
         .alert("未能保存生辰资料", isPresented: Binding(get: { issue != nil }, set: { if !$0 { issue = nil } })) {
             Button("好", role: .cancel) {}

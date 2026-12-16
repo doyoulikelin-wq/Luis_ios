@@ -55,11 +55,13 @@ final class GuiguiStore: ObservableObject {
     @Published private(set) var analysis: GuiguiAnalysis?
     @Published private(set) var analysisBusy = false
     @Published private(set) var profileLoaded = false
+    @Published private(set) var profileLoadIssue: String?
     @Published private(set) var guideCompleted: Bool?
     var canReadBirth: Bool { profileLoaded && profile?.isComplete == true }
+    var canDisplayChart: Bool { profileLoaded && profile?.canDisplayChart == true }
     var needsBirthInfo: String {
         guard let profile else { return "填写生辰资料后可查看个人命盘、命的形状和喜用。" }
-        return "还缺" + profile.missingBirthFields.joined(separator: "、") + "，补全后可查看命盘、命的形状和喜用。"
+        return profile.incompleteNotice
     }
 
     func finishGuide() async throws {
@@ -269,7 +271,7 @@ final class GuiguiStore: ObservableObject {
     func onForeground() async {
         guard let session else { return }
         if session.deadline.map({ $0 <= Date() }) ?? true { clear(); return }
-        if canReadBirth { refreshDailyFortune(natalDay: fortuneNatalDay) }
+        if profileLoaded { refreshDailyFortune(natalDay: fortuneNatalDay) }
         if let chart, chart.validUntil <= Date() || chart.observationZone != TimeZone.current.identifier {
             refreshTask?.cancel(); analysisID = UUID()
             self.chart = nil; analysis = nil; analysisBusy = false
@@ -291,7 +293,7 @@ final class GuiguiStore: ObservableObject {
         GuiguiUsage.shared.setConsent(false, token: nil)
         selection = UUID(); analysisID = UUID()
         birthDetails = nil; birthDetailsIssue = nil
-        session = nil; profile = nil; chart = nil; analysis = nil; profileLoaded = false
+        session = nil; profile = nil; chart = nil; analysis = nil; profileLoaded = false; profileLoadIssue = nil
         history = []; thread = nil; messages = []; chatStarted = false; sending = false; loadingMessages = false
         draft = ""; attempt = nil; failedDraft = nil; islandEnabled = false; hapticsEnabled = true
         analysisBusy = false; analysisError = nil; error = nil
@@ -322,7 +324,15 @@ final class GuiguiStore: ObservableObject {
     func loadProfile() async {
         guard let token = session?.token else { return }
         do { _ = try await syncProfile(token: token) }
-        catch { if let message = scoped(error, token: token) { self.error = message } }
+        catch {
+            if let message = scoped(error, token: token) {
+                if profileLoaded { self.error = message }
+                else {
+                    profileLoadIssue = message
+                    refreshDailyFortune(natalDay: nil)
+                }
+            }
+        }
     }
 
     /// A read joins an in-flight read/save for this session. Saves queue in caller order,
@@ -364,6 +374,7 @@ final class GuiguiStore: ObservableObject {
             if changed || profileRevision != response.profile_revision { resetShapes() }
             if changed { birthDetails = nil; birthDetailsIssue = nil }
             profile = response.profile; profileRevision = response.profile_revision; profileLoaded = true
+            profileLoadIssue = nil
             if let completed = response.guide_completed, guideCompleted != true { guideCompleted = completed }
             if changed {
                 fortuneTask?.cancel()
@@ -371,11 +382,14 @@ final class GuiguiStore: ObservableObject {
                 fortuneNatalDay = nil
             }
             let expired = chart.map { $0.validUntil <= Date() || $0.observationZone != TimeZone.current.identifier } ?? !analysisBusy
-            if changed || (canReadBirth && expired) {
+            if changed || (canDisplayChart && expired) {
                 // Invalidate the old display before handing the synchronized profile to a sender.
                 refreshTask?.cancel(); analysisID = UUID()
-                chart = nil; analysis = nil; analysisError = nil; analysisBusy = canReadBirth
-                guard canReadBirth else { return response }
+                chart = nil; analysis = nil; analysisError = nil; analysisBusy = canDisplayChart
+                guard canDisplayChart else {
+                    refreshDailyFortune(natalDay: nil)
+                    return response
+                }
                 let current = analysisID
                 Task {
                     guard session?.token == token, analysisID == current else { return }
@@ -390,7 +404,7 @@ final class GuiguiStore: ObservableObject {
 
     func loadBirthDetails() async {
         if !profileLoaded { await loadProfile() }
-        guard canReadBirth, let snapshot = profile, let token = session?.token, !Task.isCancelled else { return }
+        guard canDisplayChart, let snapshot = profile, let token = session?.token, !Task.isCancelled else { return }
         birthDetailsIssue = nil
         do {
             let computed: GuiguiBirthDetails = try await withCheckedThrowingContinuation { continuation in
@@ -435,7 +449,6 @@ final class GuiguiStore: ObservableObject {
     // opening a new conversation must not roll another score.
     private func refreshDailyFortune(natalDay: String?) {
         let zone = TimeZone.current
-        guard canReadBirth, natalDay != nil else { return }
         if dailyFortune?.timezone == zone.identifier, fortuneNatalDay == natalDay, fortuneUntil > Date() { return }
         fortuneTask?.cancel()
         fortuneNatalDay = natalDay
@@ -459,7 +472,7 @@ final class GuiguiStore: ObservableObject {
         refreshTask?.cancel()
         let id = UUID(); analysisID = id
         chart = nil; analysis = nil; analysisError = nil; analysisBusy = false
-        guard canReadBirth, let token = session?.token, let profile else { return }
+        guard canDisplayChart, let token = session?.token, let profile else { return }
         analysisBusy = true
         do {
             let updated: GuiguiChart
@@ -478,14 +491,17 @@ final class GuiguiStore: ObservableObject {
                     await self?.refreshAnalysis()
                 }
             }
-            guard let input = updated.analysisInput, profile.hour_known else { analysisBusy = false; return }
+            guard canReadBirth, let input = updated.analysisInput else { analysisBusy = false; return }
             var body: [String: Any] = ["analysis_input": input, "hour_known": profile.hour_known]
             body["observation_context"] = Self.observationContext(for: updated)
             let r = try await GuiguiAPI.request(GuiguiAnalysis.self, "POST", ["analysis"], token: token, body: body)
             guard session?.token == token, analysisID == id else { return }
             analysis = r
         } catch {
-            if analysisID == id, let text = scoped(error, token: token) { analysisError = text }
+            if analysisID == id, let text = scoped(error, token: token) {
+                if chart == nil { refreshDailyFortune(natalDay: nil) }
+                analysisError = text
+            }
         }
         if analysisID == id { analysisBusy = false }
     }
@@ -701,7 +717,7 @@ final class GuiguiStore: ObservableObject {
             try Task.checkCancellation()
             guard session?.token == token else { throw CancellationError() }
             if profileOperation != nil || profile != snapshot.profile || profileRevision != snapshot.profile_revision { continue }
-            if canReadBirth, snapshot.profile_revision != nil, let dailyFortune, fortuneUntil > Date(),
+            if canReadBirth, fortuneNatalDay != nil, snapshot.profile_revision != nil, let dailyFortune, fortuneUntil > Date(),
                dailyFortune.timezone == TimeZone.current.identifier {
                 body["daily_fortune"] = try GuiguiAPI.json(dailyFortune)
             }

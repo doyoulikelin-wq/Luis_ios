@@ -41,12 +41,14 @@ class ChatFixture(BaseHTTPRequestHandler):
                      hour_known=True, hour=10, minute=0, birthplace="上海", gender="",
                      birth_timezone="Asia/Shanghai", birth_longitude=121.4737)
             birth_mode = self.server.birth_mode
-            if birth_mode in ("address", "editable") and self.server.saved_birth is not None:
+            if birth_mode in ("address", "editable", "legacy") and self.server.saved_birth is not None:
                 return self.json_reply(dict(profile=self.server.saved_birth, profile_revision="edited", guide_completed=True))
-            if birth_mode in ("known", "editable", "unknown"):
+            if birth_mode in ("known", "editable", "unknown", "legacy"):
                 known = birth_mode != "unknown"
                 p.update(calendar="solar", year=2000, month=12, day=22, gender="male",
                          hour_known=known, hour=9 if known else None, minute=36 if known else None)
+                if birth_mode == "legacy":
+                    del p["birth_longitude"]
             elif birth_mode == "address":
                 p.update(birth_country="CN", birth_province="北京市", birth_city="北京市", birth_district="海淀区",
                          birthplace="中国 北京市 海淀区", birth_address="颐和园路5号", gender="female",
@@ -84,7 +86,7 @@ class ChatFixture(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
             self.server.usage_choice = data["enabled"]
             return self.json_reply(dict(enabled=self.server.usage_choice))
-        if self.server.birth_mode not in ("address", "editable") or not self.path.endswith("/profile"):
+        if self.server.birth_mode not in ("address", "editable", "legacy") or not self.path.endswith("/profile"):
             return self.json_reply({"error": {"code": "unavailable", "message": "测试档案只读"}}, 405)
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
         self.server.saved_birth = body["profile"]
@@ -113,7 +115,7 @@ class ChatFixture(BaseHTTPRequestHandler):
             self.server.saved_birth = None
             self.json_reply(dict(ok=True))
         elif self.path in ("/birth/known", "/birth/unknown", "/birth/empty", "/birth/editable",
-                           "/birth/hidden-wood", "/birth/no-wood", "/birth/address"):
+                           "/birth/hidden-wood", "/birth/no-wood", "/birth/address", "/birth/legacy"):
             self.server.birth_mode = self.path.split("/")[-1]
             self.json_reply(dict(ok=True))
         elif self.path == "/birth/check-address":

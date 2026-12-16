@@ -39,6 +39,7 @@ final class ProfileContractTests: XCTestCase {
             omit(&draft)
             draft.prepareForSave()
             XCTAssertFalse(draft.isComplete)
+            XCTAssertFalse(draft.canDisplayChart)
             XCTAssertNil(draft.pillars)
         }
         var old = fixture
@@ -48,5 +49,15 @@ final class ProfileContractTests: XCTestCase {
         old.hour = 0
         old.minute = 0
         XCTAssertTrue(old.isComplete)
+        old.birth_longitude = nil
+        XCTAssertTrue(old.canDisplayChart)
+        XCTAssertFalse(old.isComplete)
+        old.prepareForSave()
+        XCTAssertTrue(old.canDisplayChart)
+        old.date_known = false
+        XCTAssertFalse(old.canDisplayChart)
+        old.date_known = true
+        old.birth_timezone = nil
+        XCTAssertFalse(old.canDisplayChart)
     }
 }

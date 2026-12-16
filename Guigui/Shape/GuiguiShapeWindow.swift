@@ -80,13 +80,15 @@ struct GuiguiShapeWindow: View {
                     Text("命的形状").font(ShapeInk.song(20).weight(.semibold)).tracking(1.5).accessibilityAddTraits(.isHeader)
                 }
 
+                let needsLongitude = store.canDisplayChart && !store.canReadBirth
                 Button {
+                    if needsLongitude { onEdit(); return }
                     guard reference != nil else { return }
                     GuiguiUsage.shared.record("shape.ask")
                     rememberVisit(asking: true)
                     (onAsk ?? onChat)()
                 } label: {
-                    Text("问癸癸")
+                    Text(needsLongitude ? "补经度" : "问癸癸")
                         .font(ShapeInk.song(16))
                         .foregroundStyle(.black)
                         .padding(.horizontal, 11)
@@ -95,7 +97,7 @@ struct GuiguiShapeWindow: View {
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .disabled(!store.canReadBirth || reference == nil || store.sending || store.loadingMessages)
+                .disabled(!needsLongitude && (reference == nil || store.sending || store.loadingMessages))
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("shape.ask")
                 .fixedSize()
@@ -109,15 +111,15 @@ struct GuiguiShapeWindow: View {
             .simultaneousGesture(foldGesture(canExpand: true))
 
             if !store.profileLoaded {
-                if let error = store.error {
-                    emptyState(error, action: "重新读取") { Task { await store.loadProfile() } }
+                if let issue = store.profileLoadIssue {
+                    emptyState(issue, action: "重新读取") { Task { await store.loadProfile() } }
                 } else { loading("正在读取生辰资料") }
-            } else if !store.canReadBirth {
+            } else if !store.canDisplayChart {
                 emptyState(store.needsBirthInfo, action: "填写生辰资料", perform: onEdit)
             } else if orbit.frame != nil {
                 workspace
             } else if let message = orbit.errorMessage {
-                if store.canReadBirth, let profile = store.profile {
+                if let profile = store.profile {
                     emptyState(message, action: "重新计算") { loadOrbit(profile) }
                 } else { emptyState(message, action: "编辑生辰资料", perform: onEdit) }
             } else { loading("正在生成生辰核与流盘") }
@@ -147,7 +149,7 @@ struct GuiguiShapeWindow: View {
             hasReading = false
             linkSelection = nil
             reading = ShapeSkyReading()
-            if store.canReadBirth, let saved = store.profile {
+            if store.canDisplayChart, let saved = store.profile {
                 loadOrbit(saved)
             }
             else {

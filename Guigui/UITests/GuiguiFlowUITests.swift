@@ -859,21 +859,80 @@ final class GuiguiFlowUITests: XCTestCase {
         setSwitch("profile.hourKnown", enabled: false)
         tap(app.buttons["profile.save"])
         tap(app.alerts.buttons["先保存"].firstMatch)
-        XCTAssertTrue(app.buttons["home.birth"].waitForExistence(timeout: 12))
-        XCTAssertFalse(app.buttons["home.birth"].isEnabled)
-        XCTAssertFalse(app.buttons["home.shape"].isEnabled)
+        XCTAssertTrue(app.buttons["填写生辰资料"].waitForExistence(timeout: 12))
+        tap(app.buttons["birth.pillars"])
         XCTAssertFalse(birthCell("日柱天干").exists)
-        XCTAssertTrue(reply.exists)
+        tap(app.buttons["返回聊天"])
+        XCTAssertTrue(reply.waitForExistence(timeout: 8))
         signalFixture("birth/check-edited-hour")
+    }
+
+    func testProfileReadFailureCanRetryAndOpenBothCharts() {
+        launchStreamFixture()
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        input.tap(); input.typeText("interrupt")
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(app.staticTexts["chat.issue"].waitForExistence(timeout: 10))
+        // Preserve the session and the fixture's 503 response across a cold launch.
+        app.terminate()
+        app.launch()
+        waitForHome()
+        tap(app.buttons["home.shape"])
+        XCTAssertTrue(app.buttons["重新读取"].waitForExistence(timeout: 8))
+        tap(app.buttons["shape.back"])
+        tap(app.buttons["home.birth"])
+        XCTAssertTrue(app.buttons["重新载入"].waitForExistence(timeout: 8))
+        signalFixture("reset")
+        signalFixture("birth/known")
+        tap(app.buttons["重新载入"])
+        checkBirthAndShapeThenReturn()
+    }
+
+    func testLegacyBirthWithoutLongitudeOpensLocalCharts() {
+        launchStreamFixture(birthMode: "legacy")
+        XCTAssertTrue(app.descendants(matching: .any)["home.dailyFortune"].waitForExistence(timeout: 12))
+        tap(app.buttons["home.birth"])
+        checkBirthAndShapeThenReturn()
+        tap(app.buttons["home.birth"])
+        tap(app.buttons["birth.edit"])
+        tap(app.buttons["profile.save"])
+        tap(app.alerts.buttons["先保存"].firstMatch)
+        checkBirthAndShapeThenReturn()
+    }
+
+    private func checkBirthAndShapeThenReturn() {
+        tap(app.buttons["birth.pillars"])
+        for (label, value) in [("年柱天干","庚金"), ("月柱地支","子水"), ("日柱主星","元男"), ("时柱藏干","丙火、庚金、戊土")] {
+            let cell = birthCell(label)
+            XCTAssertTrue(cell.waitForExistence(timeout: 10))
+            XCTAssertEqual(cell.value as? String, value)
+        }
+        tap(app.buttons["返回聊天"])
+        tap(app.buttons["home.shape"])
+        XCTAssertTrue(skyControl("shape.natal.core", ["中央生辰核，查看五行合轨"]).waitForExistence(timeout: 60))
+        tap(app.buttons["shape.back"])
+        XCTAssertTrue(app.buttons["home.birth"].waitForExistence(timeout: 8))
     }
 
     func testMissingBirthDataLocksReadingsButKeepsChat() {
         for mode in ["unknown", "empty"] {
             launchStreamFixture(birthMode: mode)
             XCTAssertTrue(app.buttons["home.chartAction"].waitForExistence(timeout: 10))
-            XCTAssertFalse(app.buttons["home.birth"].isEnabled)
-            XCTAssertFalse(app.buttons["home.shape"].isEnabled)
-            XCTAssertFalse(app.descendants(matching: .any)["home.dailyFortune"].exists)
+            let brief = app.descendants(matching: .any)["home.dailyFortune"]
+            XCTAssertTrue(brief.waitForExistence(timeout: 12))
+            XCTAssertTrue(brief.label.contains("分") && brief.label.contains("不宜"))
+            tap(app.buttons["home.birth"])
+            tap(app.buttons["birth.pillars"])
+            XCTAssertTrue(app.buttons["填写生辰资料"].waitForExistence(timeout: 8))
+            XCTAssertFalse(birthCell("日柱天干").exists)
+            tap(app.buttons["返回聊天"])
+            tap(app.buttons["home.shape"])
+            let edit = app.buttons["shape.edit"]
+            XCTAssertTrue(edit.waitForExistence(timeout: 8))
+            XCTAssertEqual(edit.label, "填写生辰资料")
+            XCTAssertFalse(app.buttons["shape.ask"].isEnabled)
+            XCTAssertFalse(app.buttons["shape.sky.toggle"].exists)
+            tap(app.buttons["shape.back"])
             tap(app.buttons["home.settings"])
             XCTAssertTrue(app.buttons["settings.favorable"].waitForExistence(timeout: 8))
             XCTAssertFalse(app.buttons["settings.favorable"].isEnabled)
@@ -1319,8 +1378,8 @@ extension GuiguiFlowUITests {
         tap(app.buttons["profile.save"])
         tap(app.alerts.buttons["先保存"].firstMatch)
         XCTAssertTrue(app.buttons["home.chartAction"].waitForExistence(timeout: 12))
-        XCTAssertFalse(app.buttons["home.birth"].isEnabled)
-        tap(app.buttons["home.chartAction"])
+        tap(app.buttons["home.birth"])
+        tap(app.buttons["填写生辰资料"])
         XCTAssertTrue(app.buttons["profile.confirmDate"].waitForExistence(timeout: 8))
         signalFixture("birth/check-edited-hour")
     }

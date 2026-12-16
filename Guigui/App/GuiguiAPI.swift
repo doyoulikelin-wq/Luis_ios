@@ -84,7 +84,7 @@ struct GuiguiProfile: Codable, Equatable {
     var birth_district: String?
     var birth_address: String?
 
-    var missingBirthFields: [String] {
+    private func missingFields(requireLongitude: Bool) -> [String] {
         var fields: [String] = []
         if date_known == false { fields.append("出生日期") }
         if !hour_known || !(0...23).contains(hour ?? -1) || !(0...59).contains(minute ?? -1) {
@@ -98,12 +98,27 @@ struct GuiguiProfile: Codable, Equatable {
             fields.append("出生地区")
         } else {
             if birth_timezone.flatMap(TimeZone.init(identifier:)) == nil { fields.append("时区") }
-            if !(-180...180).contains(birth_longitude ?? .infinity) { fields.append("经度") }
+            if requireLongitude && !(-180...180).contains(birth_longitude ?? .infinity) { fields.append("经度") }
         }
         return fields
     }
 
+    var missingBirthFields: [String] { missingFields(requireLongitude: true) }
     var isComplete: Bool { missingBirthFields.isEmpty }
+
+    // Before the region editor, longitude was optional. Civil-time pillars and
+    // the orbit use the recorded time zone. Never infer a coordinate for saving.
+    var canDisplayChart: Bool {
+        let legacy = birth_country == nil && birth_longitude == nil
+        return missingFields(requireLongitude: !legacy).isEmpty
+    }
+
+    var incompleteNotice: String {
+        if canDisplayChart {
+            return "可按出生地钟表时间查看命盘和命的形状。补全经度后可带图提问、查看喜用并使用灵动岛。"
+        }
+        return "还缺" + missingBirthFields.joined(separator: "、") + "。可以继续聊天，首页显示通用运势。补全后可查看个人命盘、命的形状和喜用，并使用灵动岛。"
+    }
 
     mutating func prepareForSave() {
         date_known = date_known ?? true

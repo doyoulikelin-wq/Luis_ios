@@ -310,7 +310,7 @@ final class GuiguiAccountUITests: XCTestCase {
         dismissSystemPasswordPrompt()
         if get("guide.close").waitForExistence(timeout: 4) { tap(get("guide.close")) }
         XCTAssertTrue(get("home.birth").waitForExistence(timeout: 8))
-        XCTAssertFalse(get("home.birth").isEnabled)
+        XCTAssertTrue(get("home.birth").isEnabled && get("home.shape").isEnabled)
         XCTAssertTrue(get("home.settings").waitForExistence(timeout: 8))
         let draft = "A draft before reviewing accounts"
         type("chat.input", draft)
