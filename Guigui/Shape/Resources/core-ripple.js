@@ -56,6 +56,17 @@
     return amp === 0 ? 0 : amp < .6 ? 1 : 2;
   }
 
+  function sprite(rgb) {
+    const s = document.createElement('canvas');
+    s.width = s.height = 48;
+    const c = s.getContext('2d'), g = c.createRadialGradient(24,24,0,24,24,24);
+    for (const [r,a] of [[0,1],[.105,.94],[.23,.38],[.45,.11],[1,0]])
+      g.addColorStop(r,'rgba('+rgb+','+a+')');
+    c.fillStyle = g;
+    c.fillRect(0,0,48,48);
+    return s;
+  }
+
   function orbit(canvas) {
     const ctx = canvas.getContext('2d');
     const quiet = matchMedia('(prefers-reduced-motion: reduce)');
@@ -64,6 +75,50 @@
     const px = new Float32Array(count), py = px.slice(), depth = px.slice();
     let width, height, xyz, s, amp, drag, xrot = -.7, yrot = -1.03;
     let hubs = [], cycle = -1, frame, last = 0, time = 0;
+    const stars = ['117,203,253','92,235,215','236,248,255','255,205,130','255,141,82'].map(sprite);
+    const tau = Math.PI*2;
+    // Particles keep their identity across frames, including a deterministic
+    // direction and a phase. An excursion always returns to the moving path.
+    const dust = Array.from({length:5400}, (_,i) => {
+      const a = (i+.5)*2.399963, b = Math.sin(i*743.71)*.5+.5;
+      return {u:(i*.618033989)%1, dx:Math.cos(a), dy:Math.sin(a), dz:2*b-1,
+              seed:a%tau, size:.43+.65*b, jump:(i*37%101)/100, speed:.71+.45*((i*53%59)/58)};
+    });
+
+    // Reproject the moving grains with the same camera as the line. Only the
+    // outlying grains respond to the pulse, leaving the actual orbit untouched.
+    function paintDust(t, turn, tilt, burst) {
+      const a=cos(turn), b=sin(turn), c=cos(tilt), d=sin(tilt);
+      const spread = .045 + amp*(.155 + .16*burst);
+      for (let i=0;i<dust.length;i++) {
+        const p=dust[i], u=(p.u + t*.0021*p.speed)%1;
+        const pos=u*(count-1), j=3*Math.floor(pos), f=pos%1;
+        const lift=Math.max(0, sin(p.seed + t*(3.2+p.speed*2.7)));
+        const jump=spread*p.jump*p.jump*(.36+.64*lift*lift);
+        const scatter=.008+.017*p.jump+jump;
+        const x=xyz[j]+(xyz[j+3]-xyz[j])*f+p.dx*scatter;
+        const y=xyz[j+1]+(xyz[j+4]-xyz[j+1])*f+p.dy*scatter;
+        const z=xyz[j+2]+(xyz[j+5]-xyz[j+2])*f+p.dz*scatter*.6+Math.sign(p.dz)*jump;
+        const side=b*x+a*y, near=c*side-d*z, scale=s/(1-.075*near);
+        const sx=scale*(a*x-b*y), sy=scale*(-d*side-c*z);
+        const edge=Math.min(width/2-Math.abs(sx),height/2-Math.abs(sy));
+        if (edge<=0) continue;
+        const glint=Math.max(0,sin(p.seed+t*2.5))**9;
+        const stream=Math.max(0,cos(u*19*tau-t*1.7))**8;
+        const light=Math.max(.22,.7+.36*near);
+        const hot=p.jump<.09 || stream>.76;
+        const color=jump>.09 ? 4 : hot ? 3 : (i%7===0 ? 2 : (side>0 ? 1 : 0));
+        const diameter=6.9*p.size*(.75+light*.37+glint*.44+stream*.42);
+        ctx.globalAlpha=Math.min(1,(.46+glint*.38+stream*.49+(jump>.09 ? .35 : 0))*light)*Math.min(1,edge/12);
+        ctx.drawImage(stars[color],sx-diameter/2,sy-diameter/2,diameter,diameter);
+        if (i%10===0 || jump>.15) {
+          ctx.globalAlpha *= .085;
+          ctx.drawImage(stars[color],sx-diameter*2.7,sy-diameter*2.7,diameter*5.4,diameter*5.4);
+        }
+      }
+      ctx.globalAlpha=1;
+    }
+
     function project(turn,tilt){
       const a=cos(turn),b=sin(turn),c=cos(tilt),d=sin(tilt);
       for(let i=0;i<count;i++){
@@ -90,13 +145,15 @@
     }
     const bell=(v,mu,w)=>Math.exp(-((v-mu)**2)/(w*w));
     const wave=(t,at,dur)=> {const a=(t-at)/dur;return a<0||a>=1?0:Math.pow(sin(Math.PI*Math.pow(a,.68)),1.6)};
+    const pulse=t=>wave(t,.16,.62)+.78*wave(t,.60,.44)+wave(t,1.04,.84)+.61*wave(t,1.87,.41);
     function paint(t){
       const duration=3.84,beat=Math.floor(t/duration),ph=t%duration;
       if(beat!==cycle){
         project(xrot+(beat*duration+1.25)*.115,yrot);
         hubs=anchors(); cycle=beat;
       }
-      project(xrot+t*.115,yrot+.032*sin(t*.72));
+      const turn=xrot+t*.115, tilt=yrot+.032*sin(t*.72);
+      project(turn,tilt);
       ctx.clearRect(0,0,width,height);ctx.save();ctx.translate(width/2,height/2);
       ctx.globalCompositeOperation='lighter';
       const still=1-amp;
@@ -106,24 +163,14 @@
       ctx.fillStyle=aura;ctx.fillRect(-1.25*s,-1.25*s,2.5*s,2.5*s);
       // Continuous filament, with the original depth order left intact.
       const levels=Array.from({length:6},()=>new Path2D());
-      const dots=new Path2D(),bright=new Path2D(),shine=new Path2D();
       let prev=-1;
       for(let i=0;i<count-1;i+=2){
         const k=Math.min(5,Math.max(0,Math.floor(2.7+depth[i]*2.1+1.15*sin(i*.0105-t*1.39))));
         const p=levels[k];
         if(k!==prev)p.moveTo(px[i]*s,py[i]*s);
         p.lineTo(px[i+2]*s,py[i+2]*s);prev=k;
-        if(i%6===0){
-          const a=Math.pow(.5+.5*sin(i*.0072-t*1.72),6);
-          const glow=sin(i*16.121)*sin(i*.293+t*1.38);
-          const r=.34+a*.48+glow*.22;
-          const x=px[i]*s+.9*sin(i*4.15+t*.68),y=py[i]*s+1.1*cos(i*9.7+t*.36);
-          const layer=a>.82?bright:dots;
-          layer.moveTo(x+r,y);layer.arc(x,y,r,0,Math.PI*2);
-          if(glow>.82){shine.moveTo(x+1.45,y);shine.arc(x,y,1.45,0,Math.PI*2)}
-        }
       }
-      const light=.45+.55*still;
+      const light=.29+.39*still;
       ctx.lineJoin='round';
       for(let k=0;k<6;k++){
         const b=(.21+.165*k)*light;
@@ -132,14 +179,12 @@
         ctx.strokeStyle='rgba(230,241,255,'+b*.34+')';ctx.lineWidth=1.65;ctx.stroke(levels[k]);
         ctx.strokeStyle='rgba(255,255,251,'+b*.83+')';ctx.lineWidth=.68+.17*still;ctx.stroke(levels[k]);
       }
-      ctx.fillStyle='rgba(246,251,255,'+.48*light+')';ctx.fill(dots);
-      ctx.fillStyle='rgba(255,255,243,'+light+')';ctx.fill(bright);
-      ctx.fillStyle='rgba(252,253,244,.66)';ctx.fill(shine);
-      // Alternate above/below the original samples, with a very short attack,
-      // weaker aftershock and a sustained quiet gap. The noise has no free particles.
+      const bursts=[pulse(ph),pulse(ph-.32)];
+      paintDust(t,turn,tilt,Math.max(...bursts));
+      // Draw the sharp front of the pulse last to keep it legible over the dust.
       if(amp>0)hubs.forEach(({idx,r},j)=>{
         const local=ph-j*.32;
-        const v=wave(local,.16,.62)+.78*wave(local,.60,.44)+wave(local,1.04,.84)+.61*wave(local,1.87,.41);
+        const v=bursts[j];
         if(v<.006)return;
         const shift=.4*sin(local*3.96+j*.85), lobe=.26*cos(local*4.13+j);
         const p=new Path2D();
