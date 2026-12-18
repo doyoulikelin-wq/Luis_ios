@@ -37,9 +37,9 @@ test('only day and hour drive the same natal disagreement rank in every view',()
   // Independent counts from 720 consecutive two-hour slots starting at
   // 2024-07-18 00:00 UTC+8. Each tie (including this slot) counts as half.
   for(const [time,day,hour,below,tied] of [
-    ['20:59:59','癸未','壬戌',42,15],
-    ['21:00','癸未','癸亥',375,5],
-    ['23:00','甲申','甲子',133,13]
+    ['20:59:59','癸未','壬戌',43,1],
+    ['21:00','癸未','癸亥',376,1],
+    ['23:00','甲申','甲子',137,1]
   ]){
     for(const index of [0,1,2,3]){
       const slot=sample(other,at(time),index);
@@ -48,8 +48,25 @@ test('only day and hour drive the same natal disagreement rank in every view',()
     }
   }
   // Changing the owner changes the reference distribution too.
-  assert.equal(sample(chart,at('21:00'),2).rank,36/720);
-  assert.equal(sample(other,at('21:00'),2).rank,377.5/720);
+  assert.equal(sample(chart,at('21:00'),2).rank,27.5/720);
+  assert.equal(sample(other,at('21:00'),2).rank,376.5/720);
+});
+
+test('successive hours resolve on the studio chart without reordering distinct opposition scores',()=>{
+  const pillars=['庚辰','戊子','甲寅','己巳'];
+  const ranks=app.CoreRipple.rankCycle(pillars);
+  const channels=Array.from({length:60},(_,i)=>app.BaziEncodingV05.rawChannels8(pillars,[i,i,i,i])[0]);
+  const baseline=[];
+  assert.equal(ranks.length,720);
+  for(let i=0;i<720;i++){
+    const day=channels[Math.floor(i/12)], hour=channels[i%60];
+    const score=day.reduce((n,d,j)=>n+(d*hour[j]<0?Math.min(d*d,hour[j]**2):0),0);
+    baseline.push({score,rank:ranks[i]});
+    assert.notEqual(Math.round(1000*ranks[i]),Math.round(1000*ranks[(i+1)%720]),'slot '+i);
+  }
+  baseline.sort((a,b)=>a.rank-b.rank);
+  for(let i=1;i<720;i++) assert.ok(baseline[i].score>=baseline[i-1].score-1e-9);
+  assert.deepEqual(Array.from(ranks.slice(37,39),r=>Math.round(1000*r)/10),[50.1,49.5]);
 });
 
 test('the upper third suggests stillness before rounding for display',()=>{

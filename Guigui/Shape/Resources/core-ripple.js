@@ -1,33 +1,45 @@
 // The selected layer determines geometry. Only today's day and hour
 // determine the preview's 清浊 reading, regardless of the selected layer.
 (() => {
-  // Experimental disagreement score. The raw channels are already weighted
-  // by natal position. Only opposing components can cancel each other.
-  function opposition(day, hour) {
-    let total=0;
+  // Keep the original opposing energy as the primary key. Break ties
+  // by day/hour distance, then by the hourly stem/branch contrast on
+  // each natal pillar. Quantize only to suppress floating point noise.
+  function disagreement(day, hour, slot) {
+    let opposed=0, distance=0, contrast=0;
     for(let i=0;i<day.length;i++) {
-      if(day[i]*hour[i]<0) total+=Math.min(day[i]**2, hour[i]**2);
+      if(day[i]*hour[i]<0) opposed+=Math.min(day[i]**2,hour[i]**2);
+      distance+=(day[i]-hour[i])**2;
+      if(i%2===1) contrast+=(hour[i]-hour[i-1])**2;
     }
-    return total;
+    return {slot, opposed:Math.round(opposed*1e9),
+            distance:Math.round(distance*1e9), contrast:Math.round(contrast*1e9)};
+  }
+
+  function compare(a,b) {
+    return a.opposed-b.opposed || a.distance-b.distance || a.contrast-b.contrast;
+  }
+
+  function rankCycle(pillars) {
+    const channels=Array.from({length:60},(_,i)=>BaziEncodingV05.rawChannels8(pillars,[i,i,i,i])[0]);
+    // 60 days x 12 hours. The 子 hour stem repeats every five days.
+    const cycle=Array.from({length:720},(_,slot)=>
+      disagreement(channels[Math.floor(slot/12)],channels[slot%60],slot)
+    ).sort(compare);
+    const ranks=new Float64Array(cycle.length);
+    for(let i=0;i<cycle.length;) {
+      let end=i+1;
+      while(end<cycle.length && compare(cycle[i],cycle[end])===0) end++;
+      // Exact ties keep their midrank, regardless of chronological order.
+      const rank=(i+end)/(2*cycle.length);
+      while(i<end) ranks[cycle[i++].slot]=rank;
+    }
+    return ranks;
   }
 
   function turbidity(pillars, day, hour) {
-    const enc=BaziEncodingV05;
-    const [d,h]=enc.indices([day,hour,day,hour]);
-    const channels=Array.from({length:60},(_,i)=>enc.rawChannels8(pillars,[i,i,i,i])[0]);
-    const observed=opposition(channels[d],channels[h]);
-    let below=0, equal=0;
-    // The 子 hour stem repeats every five days. Each day has twelve
-    // possible hours, so there are 720 legal pairs, not 60 x 60.
-    for(let i=0;i<60;i++){
-      const zi=(i%5)*12;
-      for(let j=0;j<12;j++){
-        const diff=opposition(channels[i],channels[zi+j])-observed;
-        if(Math.abs(diff)<=1e-9) equal++;
-        else if(diff<0) below++;
-      }
-    }
-    return (below+equal/2)/720;
+    const [d,h]=BaziEncodingV05.indices([day,hour,day,hour]);
+    if(Math.floor(h/12)!==d%5) throw Error('Invalid day/hour pair');
+    return rankCycle(pillars)[12*d+h%12];
   }
 
   function settle(rank) { return rank>=2/3; }
@@ -208,5 +220,5 @@
       refresh();
     };
   }
-  globalThis.CoreRipple = {sample, orbit, settle, turbidity, flowRate};
+  globalThis.CoreRipple = {sample, orbit, settle, turbidity, rankCycle, flowRate};
 })();

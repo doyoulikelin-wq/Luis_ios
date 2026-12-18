@@ -237,8 +237,8 @@ final class GuiguiFlowUITests: XCTestCase {
             let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", name), object: period)
             XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
             let percent = percentage.label
-            let number = Int(percent.filter(\.isNumber)) ?? -1
-            XCTAssertTrue((0...100).contains(number) && percent.contains("%"))
+            let number = Double(percent.dropFirst(2).dropLast()) ?? -1
+            XCTAssertTrue((0...100).contains(number) && percent.hasSuffix("%") && percent.contains("."))
             XCTAssertTrue(percent.hasPrefix("浊度"))
             if name == "流日" && app.staticTexts["ripple.dayHour"].label == hour {
                 XCTAssertEqual(percent, before)
