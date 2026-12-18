@@ -52,6 +52,9 @@ targets:
         CFBundleDevelopmentRegion: zh-Hans
         LSRequiresIPhoneOS: true
         UIApplicationSupportsIndirectInputEvents: true
+        NSCameraUsageDescription: 拍摄你要发给癸癸识别的图片，只有点击发送后才会上传。
+        NSMicrophoneUsageDescription: 录入你说的话并转换成可编辑的文字。
+        NSSpeechRecognitionUsageDescription: 将语音转成聊天草稿，优先在设备上识别。联网识别会将语音发送给 Apple。
         NSSupportsLiveActivities: true
         CFBundleURLTypes:
           - CFBundleURLSchemes: [guigui]

@@ -96,18 +96,28 @@ final class GuiguiStore: ObservableObject {
     @Published var draft = "" {
         didSet { if draft != oldValue { isShapePrefill = false } }
     }
+    @Published var draftImage: Data?
     private var isShapePrefill = false
     @Published var error: String?
     @Published var islandEnabled = false
     @Published private(set) var hapticsEnabled = true
 
-    private var attempt: (id: String, content: String, shape: GuiguiShapeContext?, suppressShape: Bool)?
+    private struct Turn {
+        let id = UUID().uuidString
+        let text: String
+        let image: Data?
+        let shape: GuiguiShapeContext?
+        let suppressShape: Bool
+
+        var content: String { text.isEmpty ? "请帮我看看这张图片。" : text }
+    }
+    private var attempt: Turn?
     @Published private(set) var shapeCandidate: GuiguiShapeContext?
     private var shapeRemoved = false
     private var rememberedShapes: [String: (value: GuiguiShapeContext?, removed: Bool, lastMessage: String?)] = [:]
     private var sessionCheck: UUID?
     private var refreshTask: Task<Void, Never>?
-    private var selection = UUID()
+    private(set) var selection = UUID()
     private var analysisID = UUID()
     private var initialized = false
     private var profileOperation: (id: UUID, task: Task<GuiguiAPI.ProfileResponse, Error>)?
@@ -330,7 +340,7 @@ final class GuiguiStore: ObservableObject {
         birthDetails = nil; birthDetailsIssue = nil
         session = nil; profile = nil; chart = nil; analysis = nil; profileLoaded = false; profileLoadIssue = nil
         history = []; thread = nil; messages = []; chatStarted = false; sending = false; loadingMessages = false
-        draft = ""; attempt = nil; failedDraft = nil; islandEnabled = false; hapticsEnabled = true
+        draft = ""; draftImage = nil; attempt = nil; failedDraft = nil; islandEnabled = false; hapticsEnabled = true
         analysisBusy = false; analysisError = nil; error = nil
     }
 
@@ -584,7 +594,7 @@ final class GuiguiStore: ObservableObject {
     func startNew() {
         guard !sending else { return }
         leaveShapeThread()
-        selection = UUID(); thread = nil; messages = []; chatStarted = false; draft = ""
+        selection = UUID(); thread = nil; messages = []; chatStarted = false; draft = ""; draftImage = nil
         failedDraft = nil; attempt = nil; loadingMessages = false; turnIssue = nil; streaming.reset()
     }
 
@@ -604,16 +614,16 @@ final class GuiguiStore: ObservableObject {
                 reference.mode = "implicit"
                 shapeCandidate = reference
             }
-            draft = ""; failedDraft = nil; attempt = nil; turnIssue = nil; streaming.reset()
+            draft = ""; draftImage = nil; failedDraft = nil; attempt = nil; turnIssue = nil; streaming.reset()
         } catch {
             if selection == target, let text = scoped(error, token: token) { self.error = text }
         }
     }
 
     func editFailed() {
-        guard let failedDraft, let attempt, !sending else { return }
+        guard failedDraft != nil, let attempt, !sending else { return }
         messages.removeAll { $0.id == attempt.id }
-        draft = failedDraft; self.failedDraft = nil
+        draft = attempt.text; draftImage = attempt.image; failedDraft = nil
         shapeCandidate = attempt.shape.flatMap { accepts($0) ? $0 : nil }
         shapeRemoved = attempt.suppressShape
         self.attempt = nil; turnIssue = nil; streaming.reset()
@@ -621,22 +631,35 @@ final class GuiguiStore: ObservableObject {
 
     func send(retrying: Bool = false, question: String? = nil) async {
         guard let token = session?.token, !sending, !loadingMessages else { return }
-        let content = (retrying ? failedDraft ?? "" : question ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !content.isEmpty else { return }
-        if !retrying || attempt?.content != content {
-            attempt = (UUID().uuidString, content, question == nil ? shapeCandidate.flatMap { accepts($0) ? $0 : nil } : nil,
-                       question == nil && shapeRemoved)
+        if retrying {
+            guard failedDraft != nil else { return }
+        } else {
+            let text = (question ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
+            let image = question == nil ? draftImage : nil
+            guard !text.isEmpty || image != nil else { return }
+            if let image, image.count > 2 * 1024 * 1024 {
+                error = "图片过大，请选择 2 MB 以内的图片。"
+                return
+            }
+            let shape = question == nil ? shapeCandidate.flatMap { accepts($0) ? $0 : nil } : nil
+            let skipShape = image != nil && shape?.mode != "explicit"
+            if failedDraft != nil, let previous = attempt {
+                messages.removeAll { $0.id == previous.id }
+            }
+            attempt = Turn(text: text, image: image, shape: skipShape ? nil : shape,
+                           suppressShape: skipShape || (question == nil && shapeRemoved))
+            GuiguiUsage.shared.record("chat.send")
         }
         guard let attempt else { return }
-        if !retrying { GuiguiUsage.shared.record("chat.send") }
+        let content = attempt.content
         let target = selection
         let run = UUID()
         thinkingProgress = GuiguiThinkingProgress(phase: .understanding)
         activeTurn = run; sending = true; chatStarted = true; failedDraft = nil; turnIssue = nil
         streaming.reset()
-        if !retrying && question == nil { draft = "" }
+        if !retrying && question == nil { draft = ""; draftImage = nil }
         messages.removeAll { $0.id == attempt.id }
-        messages.append(GuiguiMessage(pending: attempt.id, content: content))
+        messages.append(GuiguiMessage(pending: attempt.id, content: content, localImage: attempt.image))
         let task = Task {
             defer {
                 if activeTurn == run { thinkingProgress = nil; sending = false; activeTurn = nil; sendTask = nil }
@@ -658,13 +681,13 @@ final class GuiguiStore: ObservableObject {
                 }
                 let reply: GuiguiAPI.Answer
                 do {
-                    reply = try await postTurn(content, id: attempt.id, shape: attempt.shape, suppressShape: attempt.suppressShape, conversation: conversation.id, token: token, onProgress: updateProgress, onText: append)
+                    reply = try await postTurn(attempt, conversation: conversation.id, token: token, onProgress: updateProgress, onText: append)
                 } catch GuiguiFailure.http(409, "profile_changed", _) {
                     try Task.checkCancellation()
                     guard activeTurn == run else { return }
                     streaming.reset()
                     thinkingProgress = GuiguiThinkingProgress(phase: .understanding)
-                    reply = try await postTurn(content, id: attempt.id, shape: attempt.shape, suppressShape: attempt.suppressShape, conversation: conversation.id, token: token, onProgress: updateProgress, onText: append)
+                    reply = try await postTurn(attempt, conversation: conversation.id, token: token, onProgress: updateProgress, onText: append)
                 }
                 guard activeTurn == run, session?.token == token else { return }
                 messages.removeAll { $0.id == attempt.id || $0.id == reply.user_message.id || $0.id == reply.message.id }
@@ -714,14 +737,16 @@ final class GuiguiStore: ObservableObject {
         ["timezone": chart.observationZone, "valid_until": ISO8601DateFormatter().string(from: chart.validUntil)]
     }
 
-    private func postTurn(_ content: String, id: String, shape: GuiguiShapeContext?, suppressShape: Bool, conversation: String, token: String,
+    private func postTurn(_ turn: Turn, conversation: String, token: String,
                           onProgress: @escaping @MainActor (GuiguiThinkingProgress) -> Void,
                           onText: @escaping @MainActor (String) -> Void) async throws -> GuiguiAPI.Answer {
         while true {
             // Refresh even previously empty profiles: the account can be edited on another device.
             try Task.checkCancellation()
-            var body: [String: Any] = ["content": content, "client_id": id]
-            if suppressShape { body["shape_context"] = NSNull() }
+            let shape = turn.shape
+            var body: [String: Any] = ["content": turn.content, "client_id": turn.id]
+            if let image = turn.image { body["image_jpeg"] = image.base64EncodedString() }
+            if turn.suppressShape { body["shape_context"] = NSNull() }
             let snapshot: GuiguiAPI.ProfileResponse
             do { snapshot = try await syncProfile(token: token) }
             catch is CancellationError { throw CancellationError() }

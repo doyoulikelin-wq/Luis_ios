@@ -71,6 +71,7 @@ private final class SessionProtocol: URLProtocol {
         case offline, renewed(String), gateway(Int), rejected
     }
     static let reply = OSAllocatedUnfairLock<Reply>(initialState: .offline)
+    static let posts = OSAllocatedUnfairLock<[Data]>(initialState: [])
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -97,6 +98,28 @@ private final class SessionProtocol: URLProtocol {
             }
         case "profile": body = #"{"profile":null,"guide_completed":true}"#
         case "consent": body = #"{"enabled":false}"#
+        case "messages" where request.httpMethod == "GET":
+            body = """
+            {"messages":[
+                {"id":"old","role":"user","content":"旧消息","citations":[],"created_at":""},
+                {"id":"photo","role":"user","content":"看图","citations":[],"created_at":"","image_id":"image-1","shape_context":null}
+            ]}
+            """
+        case "messages" where request.httpMethod == "POST":
+            var data = request.httpBody ?? Data()
+            if let stream = request.httpBodyStream {
+                stream.open()
+                defer { stream.close() }
+                var buffer = [UInt8](repeating: 0, count: 4096)
+                while true {
+                    let count = stream.read(&buffer, maxLength: 4096)
+                    if count <= 0 { break }
+                    data.append(contentsOf: buffer.prefix(count))
+                }
+            }
+            Self.posts.withLock { [data] in $0.append(data) }
+            status = 503
+            body = "Gateway error"
         default:
             XCTFail("Unexpected request: \(url.path)")
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
@@ -113,6 +136,68 @@ private final class SessionProtocol: URLProtocol {
 
 @MainActor
 final class SessionRenewalTests: XCTestCase {
+    func testImageHistoryRetryAndTextIsolation() async throws {
+        let original = GuiguiAPI.session
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [SessionProtocol.self]
+        GuiguiAPI.session = URLSession(configuration: config)
+        defer {
+            GuiguiAPI.session.invalidateAndCancel()
+            GuiguiAPI.session = original
+            GuiguiVault.remove()
+            SessionProtocol.posts.withLock { $0.removeAll() }
+        }
+        let expiry = "2099-01-01T00:00:00Z"
+        SessionProtocol.reply.withLock { $0 = .renewed(expiry) }
+        try GuiguiVault.save(GuiguiSession(token: "renewal-test", expires_at: expiry,
+                                          username: "fixture", phone: "00000000000", role: "user"))
+        let store = GuiguiStore()
+        await store.start()
+        let ready = expectation(description: "Mock profile and consent loaded")
+        let observer = store.$profileLoaded.combineLatest(store.$consentLoaded)
+            .first { $0.0 && $0.1 }.sink { _ in ready.fulfill() }
+        await fulfillment(of: [ready], timeout: 5)
+        observer.cancel()
+
+        let image = Data([0xff, 0xd8, 0xff, 0xd9])
+        store.draftImage = image
+        await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
+        XCTAssertNil(store.draftImage)
+        XCTAssertEqual(store.messages.map(\.image_id), [nil, "image-1"])
+        XCTAssertNil(store.messages.last?.localImage)
+
+        store.draftImage = image
+        await store.send()
+        XCTAssertNil(store.draftImage)
+        XCTAssertEqual(store.messages.last?.localImage, image)
+        XCTAssertNotNil(store.failedDraft)
+        await store.send(retrying: true)
+        XCTAssertEqual(store.messages.count, 3)
+        store.editFailed()
+        XCTAssertEqual(store.messages.count, 2)
+        XCTAssertEqual(store.draftImage, image)
+        XCTAssertTrue(store.draft.isEmpty)
+
+        await store.send(question: "普通提问")
+        XCTAssertEqual(store.draftImage, image)
+        XCTAssertNil(store.messages.last?.localImage)
+        let posts = try SessionProtocol.posts.withLock { $0 }.map {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: $0) as? [String: Any])
+        }
+        guard posts.count == 3 else { return XCTFail("Expected image, retry and text requests") }
+        let id = try XCTUnwrap(posts[0]["client_id"] as? String)
+        for post in posts.prefix(2) {
+            XCTAssertEqual(post["client_id"] as? String, id)
+            XCTAssertEqual(post["image_jpeg"] as? String, image.base64EncodedString())
+            XCTAssertTrue(post["shape_context"] is NSNull)
+        }
+        XCTAssertEqual(posts[2]["content"] as? String, "普通提问")
+        XCTAssertNil(posts[2]["image_jpeg"])
+        store.startNew()
+        XCTAssertNil(store.draftImage)
+        XCTAssertNil(store.failedDraft)
+    }
+
     func testOfflineLaunchForegroundRenewalAndRevocation() async throws {
         let original = GuiguiAPI.session
         let config = URLSessionConfiguration.ephemeral

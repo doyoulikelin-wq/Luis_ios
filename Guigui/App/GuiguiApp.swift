@@ -1,4 +1,8 @@
 import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
+import AVFoundation
+import ImageIO
 
 @main
 struct GuiguiApp: App {
@@ -347,6 +351,12 @@ private struct GuiguiHome: View {
     @State private var inCompanion = false
     private let previewRipple = ProcessInfo.processInfo.arguments.contains("-GuiguiRipplePreview")
     #endif
+    @StateObject private var dictation = GuiguiDictation()
+    @State private var photoItem: PhotosPickerItem?
+    @State private var showLibrary = false
+    @State private var showCamera = false
+    @State private var photoTask: Task<Void, Never>?
+    @State private var photoIssue: String?
     @State private var companionExpanded = false
     @GestureState(resetTransaction: Transaction(animation: .easeOut(duration: 0.20)))
     private var companionDrag: CGFloat = 0
@@ -375,10 +385,12 @@ private struct GuiguiHome: View {
             let chat = store.chatStarted
             let thinking = store.thinkingProgress != nil
             let attached = store.shapeCandidate?.mode == "explicit"
-            let showSuggestions = !chat && !focused && store.draft.isEmpty && !attached
+            let photoAttached = store.draftImage != nil || photoTask != nil
+            let showSuggestions = !photoAttached && dictation.status == nil && !dictation.isActive && !chat && !focused && store.draft.isEmpty && !attached
             let lineHeight = max(44, suggestionHeight)
             let inputHeight = min(h * 0.39, max(84, homeFieldHeight + (focused ? 26 : 0)))
-            let homePanelHeight = inputHeight + 24 + (attached ? 36 : 0) + (showSuggestions ? 3 * lineHeight + 6 : 0)
+            let mediaHeight: CGFloat = (photoAttached ? 64 : 0) + (dictation.status == nil ? 0 : 44)
+            let homePanelHeight = inputHeight + mediaHeight + 24 + (attached ? 36 : 0) + (showSuggestions ? 3 * lineHeight + 6 : 0)
             let headerH = thinking ? min(450, h * 0.51) : chat ? min(114, h * 0.22) : max(54, h - homePanelHeight)
             let captionH = min(captionSpace, headerH * 0.30)
             let inkUnit = min(24, (w - 34) / 17.2)
@@ -749,7 +761,8 @@ private struct GuiguiHome: View {
 
     private var canSend: Bool {
         !store.sending && !store.loadingMessages &&
-            !store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            !dictation.isActive && photoTask == nil &&
+            (store.draftImage != nil || !store.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     private func suggestions(rowHeight: CGFloat) -> some View {
@@ -796,8 +809,118 @@ private struct GuiguiHome: View {
         .background(GuiguiStyle.surface)
     }
 
+    private func attach(_ source: ChatPhotoSource) {
+        let selection = store.selection
+        store.draftImage = nil
+        photoTask = Task {
+            let jpeg = await source.jpeg()
+            guard !Task.isCancelled, store.selection == selection else { return }
+            photoTask = nil
+            if let jpeg { store.draftImage = jpeg }
+            else { photoIssue = "无法读取或压缩这张图片，请重新选择。" }
+        }
+    }
+
+    private var photoMenu: some View {
+        Menu {
+            Button("从相册选择", systemImage: "photo") { focused = false; showLibrary = true }
+                .accessibilityIdentifier("chat.image.library")
+            Button("拍照", systemImage: "camera") {
+                focused = false
+                guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+                    photoIssue = "此设备的相机不可用，请从相册选择。"
+                    return
+                }
+                Task {
+                    if await AVCaptureDevice.requestAccess(for: .video) { showCamera = true }
+                    else { photoIssue = "请在系统设置中允许癸癸访问相机，或从相册选择。" }
+                }
+            }.accessibilityIdentifier("chat.image.camera")
+            PasteButton(supportedContentTypes: [.image]) { providers in
+                if let first = providers.first { attach(.paste(first)) }
+            }.accessibilityIdentifier("chat.image.paste")
+        } label: {
+            Image(systemName: "photo.badge.plus").frame(width: 44, height: 44)
+        }
+        .accessibilityLabel(store.draftImage == nil ? "添加图片" : "更换图片")
+        .accessibilityIdentifier("chat.image.add")
+        .disabled(store.sending || store.loadingMessages || photoTask != nil || dictation.isActive)
+        .photosPicker(isPresented: $showLibrary, selection: $photoItem, matching: .images)
+        .onChange(of: photoItem) { _, item in
+            if let item { attach(.library(item)); photoItem = nil }
+        }
+        .fullScreenCover(isPresented: $showCamera) {
+            ChatCamera { image in
+                showCamera = false
+                if let image { attach(.pixels(image)) }
+            }.ignoresSafeArea()
+        }
+        .alert("添加图片", isPresented: Binding(get: { photoIssue != nil }, set: { if !$0 { photoIssue = nil } })) {
+            Button("知道了", role: .cancel) {}
+        } message: { Text(photoIssue ?? "") }
+    }
+
+    private var microphone: some View {
+        Button {
+            focused = false
+            dictation.toggle(draft: $store.draft)
+        } label: {
+            Image(systemName: dictation.isActive ? "stop.circle.fill" : "mic")
+                .font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(store.sending || store.loadingMessages)
+        .accessibilityLabel(dictation.isActive ? "停止听写" : "语音输入")
+        .accessibilityIdentifier("chat.mic")
+        .alert("使用 Apple 联网听写？", isPresented: $dictation.needsNetworkConsent) {
+            Button("取消", role: .cancel) { dictation.cancel() }
+            Button("继续") { dictation.confirmNetwork() }
+        } message: { Text("此设备暂不支持本机中文识别。继续后，语音会发给 Apple 转成文字。") }
+        .onChange(of: store.selection) { _, _ in
+            dictation.discard()
+            photoTask?.cancel()
+            photoTask = nil
+        }
+        .onChange(of: sheet) { _, value in if value != nil { dictation.stop() } }
+        .onChange(of: showingShape) { _, value in if value { dictation.stop() } }
+        .onChange(of: companionExpanded) { _, value in if value { dictation.stop() } }
+        .onDisappear { dictation.discard() }
+    }
+
+    @ViewBuilder private var mediaRows: some View {
+        if let status = dictation.status {
+            HStack {
+                if dictation.isRecording { Image(systemName: "waveform") }
+                Text(status).font(.footnote).accessibilityIdentifier("chat.mic.status")
+                Spacer()
+                Button(dictation.isActive ? "取消" : "关闭") {
+                    if dictation.isActive { dictation.cancel() } else { dictation.dismissStatus() }
+                }.font(.footnote).frame(minWidth: 44, minHeight: 44)
+            }.padding(.horizontal, 20)
+        }
+        if photoTask != nil || store.draftImage != nil {
+            HStack {
+                if photoTask != nil { ProgressView().frame(width: 56, height: 56) }
+                else if let data = store.draftImage {
+                    ChatPhoto(data: data, draft: true).accessibilityIdentifier("chat.image.preview")
+                }
+                Text(photoTask != nil ? "正在处理图片…" : "发送后，图片将交给模型识别")
+                    .font(.footnote).foregroundStyle(GuiguiStyle.secondary)
+                Spacer()
+                Button {
+                    photoTask?.cancel()
+                    photoTask = nil
+                    store.draftImage = nil
+                } label: {
+                    Image(systemName: "xmark.circle").frame(width: 44, height: 44)
+                }.accessibilityLabel("移除图片").accessibilityIdentifier("chat.image.remove")
+            }.padding(.horizontal, 20).padding(.vertical, 4)
+        }
+    }
+
     private func composer(expanded: Bool, homeHeight: CGFloat) -> some View {
         VStack(spacing: 0) {
+            mediaRows
             if !store.sending, let ref = store.shapeCandidate, ref.mode == "explicit" {
                 HStack {
                     Label(ref.label, systemImage: "sparkles").font(.footnote)
@@ -816,6 +939,7 @@ private struct GuiguiHome: View {
                     Button("重试") { Task { await store.send(retrying: true) } }.font(.footnote.weight(.medium))
                     Button("重新编辑") { store.editFailed(); focused = true }.font(.footnote)
                 }.padding(.horizontal, 20).padding(.vertical, 7)
+                .disabled(dictation.isActive || photoTask != nil)
             }
             ZStack(alignment: expanded ? .topLeading : .leading) {
                 RoundedRectangle(cornerRadius: expanded ? 22 : 24)
@@ -825,19 +949,24 @@ private struct GuiguiHome: View {
                             .strokeBorder(GuiguiStyle.line, lineWidth: 0.75)
                     }
                     .contentShape(Rectangle())
-                    .onTapGesture { focused = true }
+                    .onTapGesture { if !dictation.isActive { focused = true } }
                     .accessibilityHidden(true)
                 TextField("和癸癸聊聊…", text: $store.draft,
                           prompt: Text("和癸癸聊聊…").foregroundColor(GuiguiStyle.secondary), axis: .vertical)
-                    .focused($focused).lineLimit(1...3)
+                    .focused($focused).lineLimit(1...3).disabled(dictation.isActive)
                     .foregroundStyle(GuiguiStyle.ivory)
-                    .padding(.leading, expanded ? 18 : 47).padding(.trailing, expanded ? 18 : 53)
+                    .padding(.leading, expanded ? 18 : 51).padding(.trailing, expanded ? 18 : 96)
                     .padding(.top, expanded ? 11 : 0).padding(.bottom, expanded ? 39 : 0)
                     .accessibilityIdentifier("chat.input")
             }
             .overlay(alignment: expanded ? .bottomLeading : .leading) {
-                GuiguiTaiji().frame(width: expanded ? 24 : 22, height: expanded ? 24 : 22)
-                    .padding(.leading, expanded ? 18 : 15).padding(.bottom, expanded ? 10 : 0)
+                HStack(spacing: 0) {
+                    if expanded { GuiguiTaiji().frame(width: 24, height: 24).padding(.horizontal, 12) }
+                    photoMenu
+                }.padding(.leading, 6).padding(.bottom, expanded ? 2 : 0)
+            }
+            .overlay(alignment: expanded ? .bottomTrailing : .trailing) {
+                microphone.padding(.trailing, 50).padding(.bottom, expanded ? 2 : 0)
             }
             .overlay(alignment: expanded ? .bottomTrailing : .trailing) {
                 Button {
@@ -895,8 +1024,16 @@ private struct GuiguiTranscript: View {
                             HStack {
                                 Spacer(minLength: 29)
                                 VStack(alignment: .trailing, spacing: 4) {
-                                Text(verbatim: message.content).textSelection(.enabled).padding(.vertical, 10).padding(.horizontal, 14)
-                                    .background(GuiguiStyle.bubble, in: RoundedRectangle(cornerRadius: 17))
+                                    if let data = message.localImage {
+                                        ChatPhoto(data: data)
+                                    } else if let id = message.image_id, let token = store.session?.token {
+                                        HistoryPhoto(id: id, token: token, viewportHeight: viewport.size.height)
+                                            .id(id).accessibilityIdentifier("chat.image." + message.id)
+                                    }
+                                    if !message.content.isEmpty {
+                                        Text(verbatim: message.content).textSelection(.enabled).padding(.vertical, 10).padding(.horizontal, 14)
+                                            .background(GuiguiStyle.bubble, in: RoundedRectangle(cornerRadius: 17))
+                                    }
                                     if let ref = message.shape_context {
                                         Button { onShape(ref) } label: {
                                             Label(store.accepts(ref) ? ref.label : ref.label + " · 资料已更改", systemImage: "sparkles")
@@ -1163,5 +1300,167 @@ struct GuiguiCitations: View {
                 }
             }.font(.footnote).foregroundStyle(GuiguiStyle.ivory).buttonStyle(.plain)
         }
+    }
+}
+
+private enum ChatPhotoSource {
+    case library(PhotosPickerItem)
+    case paste(NSItemProvider)
+    case pixels(UIImage)
+
+    func jpeg() async -> Data? {
+        let image: UIImage
+        switch self {
+        case .library(let item):
+            guard let data = try? await item.loadTransferable(type: Data.self),
+                  let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 2048
+                  ] as CFDictionary) else { return nil }
+            image = UIImage(cgImage: thumbnail)
+        case .paste(let provider):
+            let pasted: UIImage? = await withCheckedContinuation { continuation in
+                provider.loadObject(ofClass: UIImage.self) { value, _ in
+                    continuation.resume(returning: value as? UIImage)
+                }
+            }
+            guard let pasted else { return nil }
+            image = pasted
+        case .pixels(let original):
+            image = original
+        }
+        return Self.encode(image)
+    }
+
+    // Draw upright pixels on white, without copying EXIF or location data.
+    static func encode(_ image: UIImage) -> Data? {
+        let size = image.size
+        guard size.width > 0, size.height > 0 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.opaque = true
+        format.scale = 1
+        format.preferredRange = .standard
+        let scale = min(image.scale, 2048 / max(size.width, size.height))
+        let rect = CGRect(x: 0, y: 0, width: max(1, floor(size.width * scale)), height: max(1, floor(size.height * scale)))
+        let output = UIGraphicsImageRenderer(bounds: rect, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(rect)
+            image.draw(in: rect)
+        }
+        for quality: CGFloat in [0.91, 0.80, 0.64, 0.46, 0.30] {
+            if let jpeg = output.jpegData(compressionQuality: quality), jpeg.count <= 2 * 1024 * 1024 { return jpeg }
+        }
+        return nil
+    }
+}
+
+private struct ChatCamera: UIViewControllerRepresentable {
+    let complete: (UIImage?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(complete) }
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let camera = UIImagePickerController()
+        camera.sourceType = .camera
+        camera.delegate = context.coordinator
+        return camera
+    }
+    func updateUIViewController(_ camera: UIImagePickerController, context: Context) {}
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let complete: (UIImage?) -> Void
+        init(_ complete: @escaping (UIImage?) -> Void) { self.complete = complete }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { complete(nil) }
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            complete(info[.originalImage] as? UIImage)
+        }
+    }
+}
+
+private struct ChatPhoto: View {
+    let data: Data
+    var draft = false
+    @State private var preview = false
+
+    var body: some View {
+        if let image = UIImage(data: data) {
+            Button { preview = true } label: {
+                Image(uiImage: image).resizable().aspectRatio(contentMode: draft ? .fill : .fit)
+                    .frame(width: draft ? 56 : 172, height: draft ? 56 : 146)
+                    .background(GuiguiStyle.bubble).clipShape(RoundedRectangle(cornerRadius: 12)).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel("查看大图")
+            .fullScreenCover(isPresented: $preview) {
+                ZStack(alignment: .topTrailing) {
+                    Color.black.ignoresSafeArea()
+                    ChatPhotoZoom(image: image)
+                    Button { preview = false } label: {
+                        Image(systemName: "xmark.circle.fill").font(.title).foregroundStyle(.white, .black.opacity(0.6))
+                            .frame(width: 52, height: 52)
+                    }.accessibilityLabel("关闭大图").accessibilityIdentifier("chat.image.close")
+                }
+            }
+        }
+    }
+}
+
+private struct ChatPhotoZoom: UIViewRepresentable {
+    let image: UIImage
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeUIView(context: Context) -> UIScrollView {
+        let scroll = UIScrollView()
+        scroll.maximumZoomScale = 6
+        scroll.delegate = context.coordinator
+        let picture = UIImageView(image: image)
+        picture.contentMode = .scaleAspectFit
+        picture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        picture.frame = scroll.bounds
+        scroll.addSubview(picture)
+        return scroll
+    }
+    func updateUIView(_ scroll: UIScrollView, context: Context) {}
+    final class Coordinator: NSObject, UIScrollViewDelegate {
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { scrollView.subviews.first { $0 is UIImageView } }
+    }
+}
+
+private struct HistoryPhoto: View {
+    let id: String
+    let token: String
+    let viewportHeight: CGFloat
+    @State private var data: Data?
+    @State private var failed = false
+
+    var body: some View {
+        GeometryReader { frame in
+            let bounds = frame.frame(in: .named("transcript"))
+            let visible = bounds.maxY > 0 && bounds.minY < viewportHeight
+            ZStack {
+                if !visible {
+                    Color.clear
+                } else if let data {
+                    ChatPhoto(data: data)
+                } else if failed {
+                    Button("点按重新加载图片") { failed = false }.font(.footnote)
+                } else {
+                    ProgressView()
+                }
+            }
+            .frame(width: 172, height: 146)
+            .task(id: visible && !failed) {
+                guard visible, !failed, data == nil else { return }
+                do {
+                    let bytes = try await GuiguiAPI.image(id: id, token: token)
+                    guard !Task.isCancelled else { return }
+                    if UIImage(data: bytes) != nil { data = bytes } else { failed = true }
+                } catch {
+                    if !Task.isCancelled { failed = true }
+                }
+            }
+        }
+        .frame(width: 172, height: 146)
     }
 }
