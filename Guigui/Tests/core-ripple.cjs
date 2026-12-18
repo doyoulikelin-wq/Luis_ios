@@ -69,6 +69,16 @@ test('successive hours resolve on the studio chart without reordering distinct o
   assert.deepEqual(Array.from(ranks.slice(37,39),r=>Math.round(1000*r)/10),[50.1,49.5]);
 });
 
+test('display the dominant share, including the two sides of 50% and an exact tie',()=>{
+  const {dominant}=app.CoreRipple;
+  for(const [rank,quality,share] of [
+    [0.14,'清',86],[719/1440,'清',50.1],[0.5,'平',50],
+    [721/1440,'浊',50.1],[0.976,'浊',97.6]
+  ]) {
+    assert.deepEqual({...dominant(rank)},{quality,share});
+  }
+});
+
 test('the upper third suggests stillness before rounding for display',()=>{
   const {settle}=app.CoreRipple;
   assert.equal(settle(959/1440),false);

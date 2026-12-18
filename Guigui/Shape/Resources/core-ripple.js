@@ -42,6 +42,13 @@
     return rankCycle(pillars)[12*d+h%12];
   }
 
+  // Show the larger share. Guidance and animation still use the original rank.
+  function dominant(rank) {
+    const tenths=Math.round(rank*1000);
+    const quality=tenths<500 ? '清' : tenths>500 ? '浊' : '平';
+    return {quality, share:Math.max(tenths,1000-tenths)/10};
+  }
+
   function settle(rank) { return rank>=2/3; }
   function flowRate(rank) { return 1.36-1.03*rank; }
 
@@ -220,5 +227,5 @@
       refresh();
     };
   }
-  globalThis.CoreRipple = {sample, orbit, settle, turbidity, rankCycle, flowRate};
+  globalThis.CoreRipple = {sample, orbit, settle, dominant, turbidity, rankCycle, flowRate};
 })();

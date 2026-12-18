@@ -12,7 +12,6 @@ struct GuiguiRipplePreview: View {
     let onShape: () -> Void
     let onSettings: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var input: BirthInput?
     @State private var reading: RippleReading?
     @State private var explaining = false
@@ -45,6 +44,12 @@ struct GuiguiRipplePreview: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
+                .padding(.top, compact ? 32 : 36)
+                .overlay(alignment: .topLeading) {
+                    if let reading, profile != nil, !failed {
+                        periodMenu(reading, compact: compact).padding(.leading, margin)
+                    }
+                }
                 VStack(alignment: .leading, spacing: 0) {
                     if !store.profileLoaded {
                         if store.profileLoadIssue != nil {
@@ -67,7 +72,7 @@ struct GuiguiRipplePreview: View {
                         ProgressView()
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: compact ? 118 : 145, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: compact ? 78 : 101, alignment: .leading)
                 .padding(.horizontal, margin)
                 .padding(.bottom, compact ? 10 : 21)
                 HStack(spacing: 0) {
@@ -148,55 +153,40 @@ struct GuiguiRipplePreview: View {
     }
 
     private func summary(_ value: RippleReading, compact: Bool) -> some View {
-        let percent = String(format: "%.1f%%", value.turbidity)
-        let state = value.settle ? "宜静" : "宜动"
+        let percent = String(format: value.share.rounded() == value.share ? "%.0f%%" : "%.1f%%", value.share)
+        return HStack(spacing: 0) {
+            Text(value.settle ? "宜静" : "宜动")
+                .font(.custom("GuiguiXingkai-Regular", fixedSize: compact ? 37 : 43))
+                .fixedSize()
+                .accessibilityIdentifier("ripple.guidance")
+            Button { explaining = true } label: {
+                Image(systemName: "info.circle").font(.system(size: 16, weight: .light))
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("道德经").accessibilityIdentifier("home.ripple.info")
+            Spacer(minLength: 8)
+            HStack(spacing: 9) {
+                Text(value.quality)
+                    .font(.custom("GuiguiBrush-Regular", fixedSize: compact ? 26 : 30))
+                Text(verbatim: percent)
+                    .font(.custom("SnellRoundhand-Bold", fixedSize: compact ? 34 : 39))
+            }
+            .fixedSize()
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityLabel(value.quality + percent)
+            .accessibilityIdentifier("ripple.percent")
+        }
+    }
+
+    private func periodMenu(_ value: RippleReading, compact: Bool) -> some View {
         let dayHour = switch value.index {
         case 2: "流时 · " + value.hour
         case 3: "流日 · " + value.day
         default: value.day + "日   " + value.hour + "时"
         }
         let stamp = names[value.index] + " · " + value.pillar
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                periodMenu(stamp)
-                Spacer()
-                Text(dayHour).font(song(compact ? 14 : 16)).tracking(1)
-                    .foregroundStyle(.white.opacity(0.70))
-                    .accessibilityIdentifier("ripple.dayHour")
-            }
-            HStack(spacing: 0) {
-                Text(state)
-                    .font(.custom("GuiguiBrush-Regular", fixedSize: compact ? 34 : 39))
-                    .tracking(2).fixedSize()
-                    .accessibilityIdentifier("ripple.guidance")
-                Button { explaining = true } label: {
-                    Image(systemName: "info.circle").font(.system(size: 16, weight: .light))
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .accessibilityLabel("清浊 · 道德经").accessibilityIdentifier("home.ripple.info")
-                HStack(spacing: 1) {
-                    Text("清").fixedSize()
-                    InkBalance(bias: (value.turbidity - 50) / 50)
-                        .frame(height: compact ? 51 : 59)
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.55), value: value.turbidity)
-                    Text("浊").fixedSize()
-                }
-                .font(.custom("GuiguiBrush-Regular", fixedSize: compact ? 25 : 29))
-                .accessibilityHidden(true)
-                Text(verbatim: percent)
-                    .font(.custom("SnellRoundhand-Bold", fixedSize: compact ? 32 : 37))
-                    .lineLimit(1).minimumScaleFactor(0.72)
-                    .frame(width: compact ? 78 : 86, alignment: .trailing)
-                    .padding(.leading, 5)
-                    .accessibilityLabel("浊度" + percent)
-                    .accessibilityIdentifier("ripple.percent")
-            }
-            .padding(.top, compact ? 0 : 5)
-        }
-    }
-
-    private func periodMenu(_ stamp: String) -> some View {
-        Menu {
+        return Menu {
             ForEach(names.indices, id: \.self) { i in
                 Button {
                     selection = i
@@ -206,59 +196,17 @@ struct GuiguiRipplePreview: View {
                 }.accessibilityIdentifier("ripple.\(i)")
             }
         } label: {
-            HStack(spacing: 10) {
-                Text(stamp).font(song(17)).tracking(1.8)
+            HStack(spacing: compact ? 14 : 18) {
+                Text(stamp)
+                Text(dayHour).foregroundStyle(.white.opacity(0.76))
                 Image(systemName: "chevron.down").font(.system(size: 12, weight: .medium))
             }
+            .font(song(compact ? 15 : 17)).tracking(1.2)
+            .fixedSize()
             .frame(minHeight: 44).contentShape(Rectangle())
         }
-        .accessibilityLabel(stamp).accessibilityIdentifier("ripple.period")
-    }
-}
-
-/// The heavier side descends. The cords stay vertical as the beam tilts.
-private struct InkBalance: View, Animatable {
-    var bias: Double
-    var animatableData: Double {
-        get { bias }
-        set { bias = newValue }
-    }
-
-    var body: some View {
-        Canvas { context, size in
-            let ink = Color(red: 0.96, green: 0.94, blue: 0.88)
-            context.scaleBy(x: size.width / 100, y: size.height / 62)
-            func stroke(_ points: [CGPoint], _ width: CGFloat, opacity: Double = 1) {
-                var line = Path()
-                line.addLines(points)
-                context.stroke(line, with: .color(ink.opacity(opacity)),
-                               style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
-            }
-
-            stroke([CGPoint(x: 50, y: 11), CGPoint(x: 50, y: 53)], 2.4)
-            stroke([CGPoint(x: 37, y: 55), CGPoint(x: 63, y: 55)], 2.4)
-            stroke([CGPoint(x: 46, y: 52), CGPoint(x: 54, y: 52)], 2)
-            let tilt = CGFloat(bias) * 13
-            stroke([CGPoint(x: 18, y: 20 - tilt), CGPoint(x: 82, y: 20 + tilt)], 2.5)
-            let hub = Path(ellipseIn: CGRect(x: 45.5, y: 15.5, width: 9, height: 9))
-            context.fill(hub, with: .color(.black))
-            context.stroke(hub, with: .color(ink), lineWidth: 2)
-
-            for side: CGFloat in [-1, 1] {
-                let x = 50 + side * 32, y = 20 + side * tilt
-                let weight = 0.78 + 0.22 * Double(side) * bias
-                let left = CGPoint(x: x - 13, y: y + 17), right = CGPoint(x: x + 13, y: y + 17)
-                stroke([left, CGPoint(x: x, y: y), right], 1.6, opacity: weight)
-                context.fill(Path(ellipseIn: CGRect(x: x - 2.4, y: y - 2.4, width: 4.8, height: 4.8)),
-                             with: .color(ink))
-                var pan = Path()
-                pan.move(to: left)
-                pan.addQuadCurve(to: right, control: CGPoint(x: x, y: y + 34))
-                pan.closeSubpath()
-                context.fill(pan, with: .color(ink.opacity(weight)))
-                stroke([left, right], 1.6, opacity: weight)
-            }
-        }
+        .accessibilityLabel(stamp + "，" + dayHour)
+        .accessibilityIdentifier("ripple.period")
     }
 }
 
@@ -313,7 +261,8 @@ private struct RippleReading {
     let index: Int
     let pillar: String
     let settle: Bool
-    let turbidity: Double
+    let quality: String
+    let share: Double
 }
 
 private struct RippleWeb: UIViewRepresentable {
@@ -344,12 +293,13 @@ private struct RippleWeb: UIViewRepresentable {
             guard let payload = message.body as? [String: Any], let i = payload["index"] as? Int, i == index else { return }
             guard let pillar = payload["pillar"] as? String, let day = payload["day"] as? String,
                   let hour = payload["hour"] as? String, let settle = payload["settle"] as? Bool,
-                  let turbidity = payload["turbidity"] as? Double, (0...100).contains(turbidity) else {
+                  let quality = payload["quality"] as? String, ["清", "浊", "平"].contains(quality),
+                  let share = payload["share"] as? Double, (50...100).contains(share) else {
                 report(nil)
                 return
             }
             report(RippleReading(day: day, hour: hour, index: i, pillar: pillar,
-                                 settle: settle, turbidity: turbidity))
+                                 settle: settle, quality: quality, share: share))
         }
     }
 

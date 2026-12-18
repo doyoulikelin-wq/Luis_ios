@@ -229,18 +229,21 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertTrue(guidance.waitForExistence(timeout: 4))
         XCTAssertTrue(["宜动", "宜静"].contains(guidance.label))
         let before = percentage.label
-        let hour = app.staticTexts["ripple.dayHour"].label
-        XCTAssertTrue(hour.hasPrefix("流时 · "))
+        let dayHour = period.label
+        XCTAssertTrue(dayHour.contains("流时 · "))
+        XCTAssertGreaterThan(period.frame.midY, app.buttons["home.settings"].frame.maxY)
+        XCTAssertLessThan(period.frame.midY, orbit.frame.minY)
+        XCTAssertLessThan(period.frame.minX, app.frame.width * 0.1)
         for name in ["流时", "流月", "流年", "流日"] {
             tap(period)
             tap(app.buttons[name].firstMatch)
             let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", name), object: period)
             XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
             let percent = percentage.label
-            let number = Double(percent.dropFirst(2).dropLast()) ?? -1
-            XCTAssertTrue((0...100).contains(number) && percent.hasSuffix("%") && percent.contains("."))
-            XCTAssertTrue(percent.hasPrefix("浊度"))
-            if name == "流日" && app.staticTexts["ripple.dayHour"].label == hour {
+            let number = Double(percent.dropFirst().dropLast()) ?? -1
+            XCTAssertTrue((50...100).contains(number) && percent.hasSuffix("%"))
+            XCTAssertTrue(number == 50 ? percent.hasPrefix("平") : percent.hasPrefix("清") || percent.hasPrefix("浊"))
+            if name == "流日" && period.label == dayHour {
                 XCTAssertEqual(percent, before)
             }
         }
