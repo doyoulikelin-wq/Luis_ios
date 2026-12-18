@@ -1,5 +1,5 @@
 // One visible layer at a time. Reuse the shape window's single-drive experiment.
-// Scatter is a visual cue only. It never changes a model input or stored orbit.
+// Pulses displace only the projected line, never a model input or stored orbit.
 (() => {
   function sample(chart, epochMs, index) {
     const enabled = [0,1,2,3,4].map(i => i === index + 1);
@@ -47,126 +47,189 @@
     return out;
   }
 
-  function sprite(rgb) {
-    const s = document.createElement('canvas');
-    s.width = s.height = 48;
-    const c = s.getContext('2d'), g = c.createRadialGradient(24,24,0,24,24,24);
-    for (const [r,a] of [[0,1],[.105,.94],[.23,.38],[.45,.11],[1,0]])
-      g.addColorStop(r,'rgba('+rgb+','+a+')');
-    c.fillStyle = g;
-    c.fillRect(0,0,48,48);
-    return s;
+  function amplitude(rank) {
+    return Math.max(0, Math.min(1, (rank - 1/3) / .54)) ** 1.55;
+  }
+
+  function band(rank) {
+    const amp = amplitude(rank);
+    return amp === 0 ? 0 : amp < .6 ? 1 : 2;
   }
 
   function orbit(canvas) {
-    const ctx = canvas.getContext('2d', {alpha:false});
-    const stars = ['117,203,253','92,235,215','236,248,255','255,205,130','255,141,82'].map(sprite);
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const tau = Math.PI*2;
-    let xyz, rank, w, h, small, frame, yaw = -.28, pitch = -1.09, drag, time = 0, last = 0;
-    // Particles keep their identity across frames, including a deterministic
-    // direction and a phase. An excursion always returns to the moving path.
-    const dust = Array.from({length:5400}, (_,i) => {
-      const a = (i+.5)*2.399963, b = Math.sin(i*743.71)*.5+.5;
-      return {u:(i*.618033989)%1, dx:Math.cos(a), dy:Math.sin(a), dz:2*b-1,
-              seed:a%tau, size:.43+.65*b, jump:(i*37%101)/100, speed:.71+.45*((i*53%59)/58)};
-    });
-    function size() {
-      w = canvas.clientWidth; h = canvas.clientHeight;
-      if (!w || !h) return;
-      small = h < 155;
-      const ratio = Math.min(2, devicePixelRatio || 1);
-      canvas.width = Math.round(w*ratio); canvas.height = Math.round(h*ratio);
-      ctx.setTransform(ratio,0,0,ratio,0,0);
-      draw();
-    }
-    function draw() {
-      if (!xyz || !w || !h) return;
-      const n = small ? 2000 : dust.length;
-      const radius = small ? Math.min(w*.304,h*.89) : Math.min(w,h)*.409;
-      const tilt = small ? -1.15 : pitch, turn = yaw + .123*time;
-      const co = Math.cos(turn), si = Math.sin(turn), ct = Math.cos(tilt), st = Math.sin(tilt);
-      const amp = Math.pow(rank,2.2);
-      const count = xyz.length/3-1;
-      ctx.globalCompositeOperation='source-over';
-      ctx.globalAlpha=1; ctx.fillStyle='#000'; ctx.fillRect(0,0,w,h);
-      ctx.globalCompositeOperation='lighter';
-      // A fine thread through the dust keeps turns legible at home-screen scale.
-      const trace = new Path2D();
-      for (let j=0; j<xyz.length; j+=9) {
-        const x=xyz[j], y=xyz[j+1], z=xyz[j+2];
-        const side=si*x+co*y, depth=ct*side-st*z;
-        const k=radius*(1-.1*amp)/(1-.08*depth);
-        trace.lineTo(w/2+k*(co*x-si*y), h/2-k*(st*side+ct*z)*(small ? .46 : 1));
+    const ctx = canvas.getContext('2d');
+    const quiet = matchMedia('(prefers-reduced-motion: reduce)');
+    const {sin,cos} = Math;
+    const count = 9001;
+    const px = new Float32Array(count), py = px.slice(), depth = px.slice();
+    let width, height, xyz, s, amp, drag, xrot = -.7, yrot = -1.03;
+    let hubs = [], cycle = -1, frame, last = 0, time = 0;
+    function project(turn,tilt){
+      const a=cos(turn),b=sin(turn),c=cos(tilt),d=sin(tilt);
+      for(let i=0;i<count;i++){
+        const x=xyz[i*3],y=xyz[i*3+1],z=xyz[i*3+2],v=b*x+a*y;
+        const near=c*v-d*z, k=1/(1-.075*near);
+        px[i]=(a*x-b*y)*k;py[i]=(v*-d-c*z)*k;depth[i]=near;
       }
-      ctx.strokeStyle='rgba(127,216,249,'+(.17-.105*amp)+')';
-      ctx.lineWidth=small ? .46 : .65;
-      ctx.stroke(trace);
-      for(let i=0;i<n;i++) {
-        const p=dust[i], u=(p.u + time*.0021*p.speed)%1;
-        const pos=u*count, j=3*Math.floor(pos), f=pos%1;
-        let x=xyz[j]+(xyz[j+3]-xyz[j])*f;
-        let y=xyz[j+1]+(xyz[j+4]-xyz[j+1])*f;
-        let z=xyz[j+2]+(xyz[j+5]-xyz[j+2])*f;
-        // A wave travels along the 3D path. Individual plumes rise and fall
-        // at unequal speeds, with a brighter core left on the original orbit.
-        const wave = Math.sin(pos*.032 - time*2.7);
-        const lift = Math.max(0, Math.sin(p.seed + time*(3.2+p.speed*2.7)));
-        const jump = amp * p.jump * p.jump * (.085 + .355*lift*lift);
-        const scatter = .006 + .013*p.jump + jump;
-        x += p.dx*scatter + .05*amp*wave;
-        y += p.dy*scatter - .05*amp*wave;
-        z += p.dz*scatter*.6 + (p.dz<0?-1:1)*jump*1.05 + .075*amp*wave;
-        const side=si*x+co*y, depth=ct*side-st*z;
-        const scale=radius*(1-.1*amp)/(1-.08*depth);
-        const px=w/2+scale*(co*x-si*y), py=h/2-scale*(st*side+ct*z)*(small ? .46 : 1);
-        const glint=Math.pow(Math.max(0,Math.sin(p.seed+time*2.5)),9);
-        const stream=Math.pow(Math.max(0,Math.cos(u*19*tau-time*1.7)),8);
-        const near=Math.max(.22,.7+.36*depth);
-        const hot = p.jump < .09 || stream > .76;
-        const color = jump>.09 ? 4 : hot ? 3 : (i%7===0 ? 2 : (side>0 ? 1 : 0));
-        const diameter=(small?4.1:6.9)*p.size*(.75+near*.37+glint*.44+stream*.42);
-        ctx.globalAlpha=Math.min(1,(.46+glint*.38+stream*.49+(jump>.09 ? .35 : 0))*near);
-        ctx.drawImage(stars[color],px-diameter/2,py-diameter/2,diameter,diameter);
-        if (i%10===0 || jump>.15) {
-          ctx.globalAlpha *= .085;
-          ctx.drawImage(stars[color],px-diameter*2.7,py-diameter*2.7,diameter*5.4,diameter*5.4);
+    }
+    // Select smoothly curving portions of the sampled orbit. Lock the anchors
+    // through the phrase, so they stay on the same 3D segments while rotating.
+    function anchors(){
+      let span=0;
+      for(let i=1;i<count;i++)span+=Math.hypot(px[i]-px[i-1],py[i]-py[i-1]);
+      const r=Math.min((count-5)/2,Math.round(0.52*count/span));
+      return [[.12,.59],[-.22,-.54]].map(([x,y])=>{
+        let best=Infinity,idx=0;
+        for(let i=r+2;i<count-r-2;i+=2){
+          const dx=Math.abs(px[i+r]-px[i-r]),dy=Math.abs(py[i+r]-py[i-r]);
+          const cost=1.2*Math.abs(px[i]-x)+1.2*Math.abs(py[i]-y)+dy*.81-dx*.64-depth[i]*.08;
+          if(cost<best){idx=i;best=cost}
+        }
+        return {idx,r};
+      })
+    }
+    const bell=(v,mu,w)=>Math.exp(-((v-mu)**2)/(w*w));
+    const wave=(t,at,dur)=> {const a=(t-at)/dur;return a<0||a>=1?0:Math.pow(sin(Math.PI*Math.pow(a,.68)),1.6)};
+    function paint(t){
+      const duration=3.84,beat=Math.floor(t/duration),ph=t%duration;
+      if(beat!==cycle){
+        project(xrot+(beat*duration+1.25)*.115,yrot);
+        hubs=anchors(); cycle=beat;
+      }
+      project(xrot+t*.115,yrot+.032*sin(t*.72));
+      ctx.clearRect(0,0,width,height);ctx.save();ctx.translate(width/2,height/2);
+      ctx.globalCompositeOperation='lighter';
+      const still=1-amp;
+      const aura=ctx.createRadialGradient(0,0,0,0,0,1.24*s);
+      aura.addColorStop(0,'rgba(220,231,244,'+(.029+.054*still)+')');
+      aura.addColorStop(.65,'rgba(196,216,240,'+(.014+.015*still)+')');aura.addColorStop(1,'rgba(201,222,242,0)');
+      ctx.fillStyle=aura;ctx.fillRect(-1.25*s,-1.25*s,2.5*s,2.5*s);
+      // Continuous filament, with the original depth order left intact.
+      const levels=Array.from({length:6},()=>new Path2D());
+      const dots=new Path2D(),bright=new Path2D(),shine=new Path2D();
+      let prev=-1;
+      for(let i=0;i<count-1;i+=2){
+        const k=Math.min(5,Math.max(0,Math.floor(2.7+depth[i]*2.1+1.15*sin(i*.0105-t*1.39))));
+        const p=levels[k];
+        if(k!==prev)p.moveTo(px[i]*s,py[i]*s);
+        p.lineTo(px[i+2]*s,py[i+2]*s);prev=k;
+        if(i%6===0){
+          const a=Math.pow(.5+.5*sin(i*.0072-t*1.72),6);
+          const glow=sin(i*16.121)*sin(i*.293+t*1.38);
+          const r=.34+a*.48+glow*.22;
+          const x=px[i]*s+.9*sin(i*4.15+t*.68),y=py[i]*s+1.1*cos(i*9.7+t*.36);
+          const layer=a>.82?bright:dots;
+          layer.moveTo(x+r,y);layer.arc(x,y,r,0,Math.PI*2);
+          if(glow>.82){shine.moveTo(x+1.45,y);shine.arc(x,y,1.45,0,Math.PI*2)}
         }
       }
+      const light=.45+.55*still;
+      ctx.lineJoin='round';
+      for(let k=0;k<6;k++){
+        const b=(.21+.165*k)*light;
+        ctx.strokeStyle='rgba(209,227,249,'+b*.037*still+')';ctx.lineWidth=10.4;ctx.stroke(levels[k]);
+        ctx.strokeStyle='rgba(217,228,249,'+b*(.07+.064*still)+')';ctx.lineWidth=4.4;ctx.stroke(levels[k]);
+        ctx.strokeStyle='rgba(230,241,255,'+b*.34+')';ctx.lineWidth=1.65;ctx.stroke(levels[k]);
+        ctx.strokeStyle='rgba(255,255,251,'+b*.83+')';ctx.lineWidth=.68+.17*still;ctx.stroke(levels[k]);
+      }
+      ctx.fillStyle='rgba(246,251,255,'+.48*light+')';ctx.fill(dots);
+      ctx.fillStyle='rgba(255,255,243,'+light+')';ctx.fill(bright);
+      ctx.fillStyle='rgba(252,253,244,.66)';ctx.fill(shine);
+      // Alternate above/below the original samples, with a very short attack,
+      // weaker aftershock and a sustained quiet gap. The noise has no free particles.
+      if(amp>0)hubs.forEach(({idx,r},j)=>{
+        const local=ph-j*.32;
+        const v=wave(local,.16,.62)+.78*wave(local,.60,.44)+wave(local,1.04,.84)+.61*wave(local,1.87,.41);
+        if(v<.006)return;
+        const shift=.4*sin(local*3.96+j*.85), lobe=.26*cos(local*4.13+j);
+        const p=new Path2D();
+        const n=59;
+        for(let k=-n;k<=n;k++){
+          const u=k/n;
+          const f=idx+r*u,b=Math.floor(f),frac=f-b;
+          let x=(px[b]*(1-frac)+px[b+1]*frac),y=(py[b]*(1-frac)+py[b+1]*frac);
+          const attack=(.9*bell(u,shift,.136)+.59*bell(u,-.52+lobe*.43,.12)+.55*bell(u,.58,.185)+.13)*Math.pow(1-u*u,.68);
+          const sharp=.16+.84*Math.pow(.5+.5*sin(k*2.865+sin(k*5.03)*2.01+local*17.5),1.52);
+          let h=amp*v*attack*(k%2===0?-1:1)*sharp*(j ? .24 : .355);
+          // Compress only tips approaching a canvas edge, even when tilted.
+          const room=(height/2-4)/s-Math.sign(h)*y;
+          if(Math.abs(h)>.7*room) {
+            h=Math.sign(h)*room*(.7+.3*Math.tanh((Math.abs(h)/room-.7)/.3));
+          }
+          y+=h;x+=h*.047*sin(f*.42);
+          p.lineTo(x*s,y*s);
+        }
+        ctx.lineJoin='miter';ctx.miterLimit=2;
+        ctx.strokeStyle='rgba(211,228,255,.105)';ctx.lineWidth=5;ctx.stroke(p);
+        ctx.strokeStyle='rgba(225,240,255,.4)';ctx.lineWidth=1.85;ctx.stroke(p);
+        ctx.strokeStyle='rgba(255,255,255,.98)';ctx.lineWidth=.93;ctx.stroke(p);
+      });
+      ctx.restore();
     }
+
+    function draw() {
+      if (xyz && width > 8 && height > 8) paint(quiet.matches ? 1.33 : time);
+    }
+
+    function size() {
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
+      const ratio = Math.min(2, devicePixelRatio || 1);
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      s = .395 * Math.min(width, height);
+      draw();
+    }
+
     function tick(now) {
-      frame = null;
-      if (document.hidden || reduced.matches) return;
-      const elapsed = now-last;
-      if (elapsed>=1000/(small?24:30)-1) {
-        if (last && !drag) time+=Math.min(elapsed,65)/1000;
-        last=now;
+      if (document.hidden || quiet.matches) return;
+      const elapsed = now - last;
+      if (elapsed >= 1000/30 - 1) {
+        if (last) time += Math.min(elapsed, 65)/1000;
+        last = now;
         draw();
       }
-      frame=requestAnimationFrame(tick);
+      frame = requestAnimationFrame(tick);
     }
+
     function refresh() {
       cancelAnimationFrame(frame);
-      last=0;
+      last = 0;
+      if (document.hidden || !xyz) return;
       size();
-      if (!document.hidden && !reduced.matches) frame=requestAnimationFrame(tick);
+      if (!quiet.matches) frame = requestAnimationFrame(tick);
     }
+
     new ResizeObserver(size).observe(canvas);
-    document.addEventListener('visibilitychange',refresh);
-    reduced.addEventListener('change',refresh);
-    canvas.onpointerdown=e=>{
-      if(small) return;
-      drag={x:e.clientX,y:e.clientY,yaw,pitch};
+    document.addEventListener('visibilitychange', refresh);
+    quiet.addEventListener('change', refresh);
+    canvas.onpointerdown = e => {
+      drag = {x:e.clientX, y:e.clientY, turn:xrot, tilt:yrot};
       canvas.setPointerCapture(e.pointerId);
     };
-    canvas.onpointermove=e=>{
-      if(!drag) return;
-      yaw=drag.yaw+(e.clientX-drag.x)*.012;
-      pitch=drag.pitch+(e.clientY-drag.y)*.012;
-      if(reduced.matches) draw();
+    canvas.onpointermove = e => {
+      if (!drag) return;
+      xrot = drag.turn + (e.clientX - drag.x)*.011;
+      yrot = drag.tilt + (e.clientY - drag.y)*.011;
+      if (quiet.matches) draw();
     };
-    canvas.onlostpointercapture=()=>{drag=null};
-    return data=>{xyz=normalize(data.points);rank=data.rank;refresh()};
+    canvas.onpointerup = e => {
+      if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) {
+        time = 0;
+        cycle = -1;
+        draw();
+      }
+      drag = null;
+    };
+    canvas.onlostpointercapture = () => { drag = null; };
+    return data => {
+      xyz = normalize(data.points);
+      amp = amplitude(data.rank);
+      time = 0;
+      cycle = -1;
+      refresh();
+    };
   }
-  globalThis.CoreRipple = {sample, orbit};
+  globalThis.CoreRipple = {sample, orbit, band};
 })();

@@ -4,6 +4,7 @@ import UIKit
 struct GuiguiShapeWindow: View {
     let onChat: () -> Void
     let onEdit: () -> Void
+    var backLabel = "返回聊天"
     var restoring: GuiguiShapeContext? = nil
     var onAsk: (() -> Void)? = nil
     @EnvironmentObject private var store: GuiguiStore
@@ -58,7 +59,7 @@ struct GuiguiShapeWindow: View {
                         .font(ShapeInk.song(16))
                         .frame(minHeight: 44)
                 }
-                .accessibilityLabel("返回聊天")
+                .accessibilityLabel(backLabel)
                 .accessibilityIdentifier("shape.back")
                 .fixedSize()
                 .frame(maxWidth: .infinity, alignment: .leading)

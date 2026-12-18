@@ -325,7 +325,8 @@ private struct GuiguiHome: View {
     @State private var shapeRestoration: GuiguiShapeContext?
     @State private var focusAfterShape = false
     #if DEBUG && targetEnvironment(simulator)
-    @State private var rippleExpanded = false
+    @State private var rippleSelection = 2
+    @State private var inCompanion = false
     private let previewRipple = ProcessInfo.processInfo.arguments.contains("-GuiguiRipplePreview")
     #endif
     @State private var companionExpanded = false
@@ -349,7 +350,7 @@ private struct GuiguiHome: View {
         return GuiguiFavorable.compact(current)
     }
 
-    var body: some View {
+    private var companion: some View {
         GeometryReader { geometry in
             let w = geometry.size.width
             let h = geometry.size.height
@@ -369,13 +370,7 @@ private struct GuiguiHome: View {
             // The idle animation occupies rows 62...374 in the 384 pt canvas.
             // Reserve that silhouette, leaving gesture animations free to cross the lettering.
             let idleTop = hideInk ? 0 : inkBottom + 10
-            #if DEBUG && targetEnvironment(simulator)
-            let showRipple = previewRipple && store.canDisplayChart && !chat && !focused && headerH > 260 && sheet == nil && !showingShape && guide == nil && scene == .active
-            let rippleH: CGFloat = showRipple ? min(132, (headerH - idleTop) * 0.295) : 0
-            #else
-            let rippleH: CGFloat = 0
-            #endif
-            let idleHeight = min(headerH * 0.83, 400, (headerH - idleTop - 8 - rippleH) * 384 / 313)
+            let idleHeight = min(headerH * 0.83, 400, (headerH - idleTop - 8) * 384 / 313)
             let roleH = thinking ? max(1, headerH - captionH - 14)
                 : chat ? min(109, headerH - 4) : max(100, idleHeight)
             let roleWidth = chat && !thinking ? 125.0 : 300.0
@@ -387,7 +382,7 @@ private struct GuiguiHome: View {
             let characterHeight = roleH + (largeHeight - roleH) * reveal
             let characterWidth = min(w - 92, roleWidth + (300 - roleWidth) * reveal)
             let roleScale = min(characterWidth / 352, characterHeight / 384)
-            let idleY = max((headerH - rippleH) * 0.51, idleTop + 130 * roleScale)
+            let idleY = max(headerH * 0.51, idleTop + 130 * roleScale)
             let compactY = thinking ? (headerH - captionH) / 2 + 4 : chat ? headerH / 2 : idleY
             ZStack(alignment: .topLeading) {
                 GuiguiStyle.stage.ignoresSafeArea()
@@ -471,6 +466,17 @@ private struct GuiguiHome: View {
                     }
                 }
                 HStack(spacing: 4) {
+                    #if DEBUG && targetEnvironment(simulator)
+                    if previewRipple && guide == nil {
+                        Button {
+                            focused = false
+                            companionExpanded = false
+                            inCompanion = false
+                        } label: {
+                            Image(systemName: "chevron.backward").frame(width: 44, height: 44)
+                        }.accessibilityLabel("返回首页").accessibilityIdentifier("ripple.back")
+                    }
+                    #endif
                     Button { GuiguiUsage.shared.record("history.open"); focused = false; sheet = .history } label: {
                         Image(systemName: "text.bubble").frame(width: 44, height: 44)
                     }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history").guideTarget(.history)
@@ -483,33 +489,47 @@ private struct GuiguiHome: View {
                     .font(.subheadline.weight(.medium))
                     .accessibilityIdentifier("home.shape")
                     .guideTarget(.shape)
-                    Button {
-                        focused = false
-                        editingBirth = false
-                        GuiguiUsage.shared.record("birth.open")
-                        sheet = .birth
-                    } label: {
+                    Button(action: openBirth) {
                         Text("命盘").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
                     .font(.subheadline.weight(.medium))
                     .accessibilityLabel("基本信息与排盘").accessibilityIdentifier("home.birth")
                     .guideTarget(.birth)
-                    Button { GuiguiUsage.shared.record("settings.open"); focused = false; sheet = .settings } label: {
+                    Button(action: openSettings) {
                         Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
                     }.accessibilityLabel("设置").accessibilityIdentifier("home.settings").guideTarget(.profile)
                 }
                 .font(.system(size: 18, weight: .regular)).foregroundStyle(GuiguiStyle.ivory)
                 .padding(.horizontal, 9)
-                #if DEBUG && targetEnvironment(simulator)
-                if showRipple, let profile = store.profile {
-                    GuiguiRipplePreview(profile: profile, height: rippleExpanded ? h : rippleH,
-                                        expanded: $rippleExpanded)
-                        .id(store.profileRevision)
-                        .offset(y: rippleExpanded ? 0 : headerH - rippleH)
-                }
-                #endif
             }
         }
+    }
+
+    private var showingRipple: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        previewRipple && !inCompanion && guide == nil
+        #else
+        false
+        #endif
+    }
+
+    @ViewBuilder private var homeContent: some View {
+        #if DEBUG && targetEnvironment(simulator)
+        if showingRipple {
+            GuiguiRipplePreview(profile: store.canDisplayChart ? store.profile : nil,
+                                selection: $rippleSelection, onChat: openCompanion,
+                                onBirth: openBirth, onShape: { openShape() }, onSettings: openSettings)
+                .id(store.profileRevision)
+        } else {
+            companion
+        }
+        #else
+        companion
+        #endif
+    }
+
+    var body: some View {
+        homeContent
         .allowsHitTesting(guide == nil)
         .accessibilityHidden(guide != nil)
         .overlayPreferenceValue(GuideAnchors.self) { targets in
@@ -517,7 +537,12 @@ private struct GuiguiHome: View {
                 GuiguiGuide(step: guide, anchor: anchor, showProfile: {
                     self.guide = .birth
                     sheet = .createProfile
-                }, select: { self.guide = $0 })
+                }, select: { next in
+                    #if DEBUG && targetEnvironment(simulator)
+                    if next == nil { inCompanion = false }
+                    #endif
+                    self.guide = next
+                })
                 .id(guide)
             }
         }
@@ -562,9 +587,11 @@ private struct GuiguiHome: View {
                 }
             case .birth, .dayMaster:
                 NavigationStack {
-                    GuiguiBirthWindow(onChat: { sheet = nil }, onEdit: { editingBirth = true },
+                    GuiguiBirthWindow(onBack: showingRipple ? { sheet = nil } : nil,
+                                      onChat: { openCompanion(); sheet = nil }, onEdit: { editingBirth = true },
                                       opensDayMaster: which == .dayMaster, onAsk: { question in
                         guard !store.sending, !store.loadingMessages else { return }
+                        openCompanion()
                         sheet = nil
                         Task { await store.send(question: question) }
                     })
@@ -579,7 +606,9 @@ private struct GuiguiHome: View {
         }) {
             NavigationStack {
                 GuiguiShapeWindow(onChat: { showingShape = false }, onEdit: { editingBirth = true },
+                                  backLabel: showingRipple ? "返回首页" : "返回聊天",
                                   restoring: shapeRestoration, onAsk: {
+                    openCompanion()
                     companionExpanded = false
                     focusAfterShape = true
                     showingShape = false
@@ -658,6 +687,25 @@ private struct GuiguiHome: View {
         withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.90)) {
             companionExpanded = expanded
         }
+    }
+
+    private func openCompanion() {
+        #if DEBUG && targetEnvironment(simulator)
+        if previewRipple { inCompanion = true }
+        #endif
+    }
+
+    private func openBirth() {
+        focused = false
+        editingBirth = false
+        GuiguiUsage.shared.record("birth.open")
+        sheet = .birth
+    }
+
+    private func openSettings() {
+        GuiguiUsage.shared.record("settings.open")
+        focused = false
+        sheet = .settings
     }
 
     private func openShape(restoring saved: GuiguiShapeContext? = nil) {

@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct GuiguiBirthWindow: View {
+    let onBack: (() -> Void)?
     let onChat: () -> Void
     let onEdit: () -> Void
     let onAsk: ((String) -> Void)?
@@ -19,8 +20,9 @@ struct GuiguiBirthWindow: View {
         var identifier: String { self == .info ? "birth.info" : "birth.pillars" }
     }
 
-    init(onChat: @escaping () -> Void, onEdit: @escaping () -> Void,
+    init(onBack: (() -> Void)? = nil, onChat: @escaping () -> Void, onEdit: @escaping () -> Void,
          opensDayMaster: Bool = false, onAsk: ((String) -> Void)? = nil) {
+        self.onBack = onBack
         self.onChat = onChat
         self.onEdit = onEdit
         self.onAsk = onAsk
@@ -137,9 +139,9 @@ struct GuiguiBirthWindow: View {
 
     private var navigation: some View {
         HStack {
-            Button("返回", action: onChat)
+            Button("返回", action: onBack ?? onChat)
                 .foregroundStyle(GuiguiStyle.secondary)
-                .accessibilityLabel("返回聊天")
+                .accessibilityLabel(onBack == nil ? "返回聊天" : "返回首页")
             Spacer()
             Text("我的命盘").font(.headline).accessibilityAddTraits(.isHeader)
             Spacer()

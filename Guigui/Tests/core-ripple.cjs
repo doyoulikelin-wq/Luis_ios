@@ -42,3 +42,10 @@ test('midrank includes half of ties and follows the natal chart across switches'
   assert.equal(rank(chart,'21:00'),28/60);
   assert.equal(rank(chart,'23:00'),52.5/60);
 });
+
+test('pulse labels follow the visual amplitude on both sides of the rank cutoffs',()=>{
+  const {band}=app.CoreRipple;
+  // Actual midranks occur in 1/120 steps. 86/120 and 87/120 straddle
+  // the visible pulse threshold, which lies above the upper tercile.
+  assert.deepEqual([0,40,41,80,86,87,120].map(step=>band(step/120)),[0,0,1,1,1,2,2]);
+});

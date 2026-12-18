@@ -176,23 +176,63 @@ final class GuiguiFlowUITests: XCTestCase {
     #if DEBUG
     func testRipplePreview() {
         launchStreamFixture(birthMode: "known", ripple: true)
-        let core = app.buttons["home.ripple"]
-        XCTAssertTrue(core.waitForExistence(timeout: 12))
+        let period = app.buttons["ripple.period"]
+        let chat = app.buttons["ripple.chat"]
+        let back = app.buttons["ripple.back"]
+        XCTAssertTrue(period.waitForExistence(timeout: 15))
+        XCTAssertTrue(period.label.hasPrefix("流日 · "))
+        XCTAssertFalse(app.buttons["guigui.character"].exists)
+        snapshot("水墨首页")
+        let orbit = app.webViews.firstMatch
+        let start = orbit.coordinate(withNormalizedOffset: CGVector(dx: 0.40, dy: 0.48))
+        start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: 61, dy: 24)))
+        XCTAssertTrue(period.label.hasPrefix("流日 · "))
         tap(app.buttons["home.ripple.info"])
         tap(app.alerts.buttons["知道了"])
-        tap(core)
-        for (index,layer,period) in [(2,"流日","今天"),(1,"流月","这个月"),(0,"流年","这一年"),(3,"流时","此刻")] {
-            tap(skyControl("ripple.\(index)", [layer]))
-            let stamp = app.webViews.descendants(matching: .any)
-                .matching(NSPredicate(format: "label BEGINSWITH %@", period)).firstMatch
-            XCTAssertTrue(stamp.waitForExistence(timeout: 5))
+        for name in ["流时", "流月", "流年", "流日"] {
+            tap(period)
+            tap(app.buttons[name].firstMatch)
+            let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", name), object: period)
+            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
         }
-        tap(skyControl("learn", ["怎么看这条轨迹"]))
-        tap(skyControl("ok", ["知道了"]))
-        tap(app.buttons["ripple.close"])
-        XCTAssertTrue(core.waitForExistence(timeout: 5))
-        tap(app.buttons["home.question.0"])
-        XCTAssertTrue(core.waitForNonExistence(timeout: 5))
+        tap(chat)
+        XCTAssertTrue(app.buttons["home.history"].waitForExistence(timeout: 5))
+        let brief = app.descendants(matching: .any).matching(identifier: "home.dailyFortune").firstMatch
+        XCTAssertTrue(brief.waitForExistence(timeout: 10))
+        XCTAssertTrue(brief.label.contains("不宜") && brief.label.contains("今日运势"))
+        snapshot("问癸癸")
+        tap(back)
+        tap(app.buttons["home.birth"])
+        XCTAssertTrue(app.staticTexts["我的命盘"].waitForExistence(timeout: 8))
+        snapshot("命盘")
+        tap(app.buttons["返回首页"])
+        tap(app.buttons["home.shape"])
+        XCTAssertTrue(app.buttons["shape.sky.toggle"].waitForExistence(timeout: 30))
+        snapshot("命的形状")
+        tap(app.buttons["shape.back"])
+        tap(period)
+        tap(app.buttons["流月"].firstMatch)
+        tap(app.buttons["home.shape"])
+        askForSelectedShape()
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        XCTAssertEqual(input.value as? String, "为我解答这个信息。")
+        tap(back)
+        XCTAssertTrue(period.waitForExistence(timeout: 12))
+        XCTAssertTrue(period.label.hasPrefix("流月"))
+        tap(chat)
+        XCTAssertTrue(app.buttons["移除星图引用"].waitForExistence(timeout: 8))
+        XCTAssertEqual(input.value as? String, "为我解答这个信息。")
+        tap(back)
+    }
+
+    func testRippleWithoutBirthProfile() {
+        launchStreamFixture(birthMode: "empty", ripple: true)
+        XCTAssertTrue(app.buttons["ripple.complete"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["ripple.period"].exists || app.webViews.firstMatch.exists)
+        tap(app.buttons["ripple.complete"])
+        closeSettings()
+        tap(app.buttons["ripple.chat"])
+        XCTAssertTrue(app.buttons["home.question.0"].waitForExistence(timeout: 5))
     }
     #endif
 

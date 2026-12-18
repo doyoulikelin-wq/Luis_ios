@@ -4,126 +4,64 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
-<title>癸癸 · 生辰核</title>
+<title>生辰核</title>
 <style>
-:root{color-scheme:dark;--paper:#f5f2e9;--accent:#9fe5d8;--rule:#2b302f}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:#000;color:var(--paper);font:16px "Songti SC","STSong",serif;-webkit-text-size-adjust:100%}
-body{height:100dvh;display:grid;place-items:center;-webkit-user-select:none;user-select:none}
-main{width:min(100vw,560px);height:min(100dvh,932px);position:relative;display:flex;flex-direction:column;align-items:center}
-button{border:0;padding:0;cursor:pointer;font:inherit;background:transparent;color:inherit;min-height:44px;min-width:44px}
-h1,h2,p{margin:0;font-weight:400}
-h1,.state{font-family:"Songti SC","STSong","Noto Serif CJK SC",serif}
-header{width:100%;display:grid;place-items:center;height:52px;flex:none}
-h1{font-size:19px;letter-spacing:.14em;text-indent:.14em}
-nav{margin-top:clamp(3px,2.3vh,28px);display:grid;grid-template-columns:repeat(4,1fr);width:90%;max-width:400px;border-bottom:1px solid var(--rule)}
-nav button{position:relative;font-size:16px;letter-spacing:.1em;color:#a0a4a5}
-nav button[aria-pressed=true]{color:var(--paper)}
-nav button[aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;width:35px;height:2px;background:var(--paper);left:50%;transform:translateX(-50%)}
-#field{position:relative;width:100%;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
-canvas{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none;cursor:grab}
-canvas:active{cursor:grabbing}
-#ring{height:min(83%,79vw,429px);aspect-ratio:1;pointer-events:none;position:relative;border-radius:50%;
- background:repeating-conic-gradient(#ddd6bd55 0 .27deg,transparent .27deg 3deg);mask:radial-gradient(circle,transparent 69.5%,black 69.8%)}
-#reading{flex:none;display:flex;align-items:center;flex-direction:column;text-align:center;padding:0 15px}
-#stamp{font-size:14px;letter-spacing:.1em;font-variant-numeric:tabular-nums;color:#b9bbb8}
-.state{font-size:clamp(30px,5.3vh,43px);letter-spacing:.23em;text-indent:.23em;color:var(--accent);margin:10px auto}
-#hint{font-size:16px;line-height:1.65;letter-spacing:.03em;color:#eae9e4}
-#learn{display:flex;align-items:center;justify-content:center;gap:7px;color:#a9aba8;margin:clamp(13px,4vh,38px) 0 clamp(16px,4vh,44px);font-size:14px}
-i{font:italic 14px Georgia,serif;display:inline-grid;place-items:center;border:1px solid currentColor;border-radius:50%;width:17px;height:17px}
-#mini{display:none}
-#problem{display:none;position:absolute;inset:0;background:#000;padding:14px;font-size:14px;text-align:center;place-items:center;color:#ddd}
-dialog{max-width:364px;width:calc(100% - 36px);padding:26px;border-radius:24px;background:#131516;color:var(--paper);border:1px solid #323637}
-dialog::backdrop{background:#000a}
-dialog h2{font-size:20px;font-weight:500;margin-bottom:18px}
-dialog p{font-size:15px;line-height:1.65;color:#cecfcd;margin:10px 0}
-
-#ok{margin-top:14px;width:100%;border-radius:24px;background:var(--paper);color:black;font-weight:500}
-@media(max-height:690px){#learn{margin:8px 0 15px}.state{margin:6px 0}nav{margin:0}header{height:44px}}
-@media(max-height:190px){
- main{width:100%;height:100dvh}header,nav,#reading,#learn,#ring{display:none}
- #field{height:100%;width:100%}
- #mini{display:flex;position:absolute;top:0;bottom:0;right:47px;align-items:center;color:#a7aaa8;font-size:13px}
-
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none}
+canvas{display:block;position:absolute;top:9%;width:100%;height:82%;touch-action:none}
+.mist{position:absolute;left:-60%;width:220%;height:38%;pointer-events:none;opacity:.47;
+  mask-image:linear-gradient(transparent 1%,black 52%,transparent 99%)}
+.ridge{top:6%;rotate:-11deg}
+.shore{top:52%;height:27%;opacity:.38}
+@media(prefers-reduced-motion:no-preference){
+  .ridge{animation:wind 23s ease-in-out infinite alternate}
+  .shore{animation:wind 17s -7s ease-in-out infinite alternate-reverse}
+  @keyframes wind{from{transform:translate3d(-21%,3%,0)}to{transform:translate3d(21%,-3%,0)}}
 }
-@media(prefers-reduced-motion:no-preference){.state{transition:color .4s}dialog[open]{animation:appear .22s ease-out}
-@keyframes appear{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}}
 </style>
 </head>
 <body>
-<main>
- <header><h1>生辰核</h1></header>
- <nav aria-label="时间尺度"></nav>
- <div id="field"><canvas role="img" aria-label="生辰核，拖动可旋转"></canvas><div id="ring"></div></div>
- <div id="mini"><span id="miniLevel"></span></div>
- <section id="reading" aria-live="polite"><p id="stamp"></p><h2 class="state"></h2><p id="hint"></p></section>
- <button id="learn" aria-label="怎么看这条轨迹"><i>i</i>怎么看这条轨迹</button>
- <dialog><h2>星砂的动静</h2>
-  <p>星砂贴着轨迹走，表示这段时间的作用较轻。跳得越远，表示作用越强。这时不妨给自己多一点思考的时间。</p>
-  <p id="explain"></p>
-  <p>它描绘的是流盘变化，无法判断你的情绪或决定的对错。</p>
-  <button id="ok">知道了</button>
- </dialog>
- <div id="problem" role="alert">暂时无法绘制生辰核</div>
-</main>
+<!-- Two independently drifting layers of mist. The mountains below remain still. -->
+<svg width="0" height="0" aria-hidden="true">
+  <defs>
+    <filter id="fog" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".007 .034" numOctaves="4" seed="6"/>
+      <feColorMatrix values="0 0 0 0 .94  0 0 0 0 .94  0 0 0 0 .94  2 0 0 0 -.91"/>
+    </filter>
+    <rect id="cloud" width="100%" height="100%" filter="url(#fog)"/>
+  </defs>
+</svg>
+<svg class="mist ridge" aria-hidden="true"><use href="#cloud"/></svg>
+<svg class="mist shore" aria-hidden="true"><use href="#cloud"/></svg>
+<canvas role="img" aria-label="生辰核，拖动旋转，轻点重播"></canvas>
 <script src="lunar-1.7.7.js"></script>
 <script src="taoniq-engine.js"></script>
 <script src="core-ripple.js"></script>
 <script>
 'use strict';
-const $ = s=>document.querySelector(s);
-const levels=['流年','流月','流日','流时'];
-const stamp = ['这一年','这个月','今天','此刻'];
-const advice = [
-  ['把最想做的一件事，写进今年的计划。','留一点余地，给年中可能的转弯。','要定大方向，先想好什么情况下会改主意。'],
-  ['按自己的节奏，一次推进一件事。','给这个月的日程留几天空白。','排满日程之前，先选一件可以放下的事。'],
-  ['按原来的步子走，先做好手头的事。','今天多留一点时间，给临时的变化。','今天要紧的决定，隔一会儿再看一遍。'],
-  ['不必赶，照自己的节奏来。','拿不准的地方，多问一句。','先停一拍，想清楚再答应。']
-];
-const $info=$('dialog');
-let chart,show,selected=3,shown;
-function choose(i) {
-  const t = Date.now();
-  const pillar = TaoModel.temporal(chart,t).flowPillars[i];
-  if (shown===i+pillar) return;
-  const data = CoreRipple.sample(chart,t,i);
-  show(data);
-  selected=i;
-  shown=i+pillar;
-  const band=data.rank<1/3?0:data.rank<2/3?1:2;
-  const state=['平稳','微澜','起伏'][band];
-  document.documentElement.style.setProperty('--accent',['#a8e7db','#e9ce9f','#ffb78e'][band]);
-  $('nav').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
-  $('#stamp').textContent=stamp[i]+'　·　'+pillar+(i===3?'时':'');
-  $('.state').textContent=state;
-  $('#hint').textContent=advice[i][band];
-  $('#miniLevel').textContent=levels[i];
-  $('#explain').textContent=levels[i]+'「'+pillar+'」与本命四柱的作用强度，在同一命盘的六十组干支中，落在'+['较轻','居中','较强'][band]+'的一档，对应「'+state+'」。';
+globalThis.GuiguiOrbitClock = {offsetAt:t=>-new Date(t).getTimezoneOffset()*60000};
+let chart, show, selected, shown;
+function refresh(index) {
+  selected = index;
+  const bridge = window.webkit.messageHandlers.ripple;
+  try {
+    chart ??= TaoModel.chart(window.rippleInput);
+    show ??= CoreRipple.orbit(document.querySelector('canvas'));
+    const time = Date.now();
+    const pillar = TaoModel.temporal(chart,time).flowPillars[index];
+    if (shown === index+pillar) return;
+    const data = CoreRipple.sample(chart,time,index);
+    show(data);
+    shown = index+pillar;
+    bridge.postMessage({index, pillar, band:CoreRipple.band(data.rank)});
+  } catch {
+    bridge.postMessage({index});
+  }
 }
-function refresh(i) {
-  try { choose(i); $('#problem').style.display='none'; }
-  catch (e) { $('#problem').style.display='grid'; }
+function checkTime() {
+  if (!document.hidden && selected !== undefined) refresh(selected);
 }
-function start(input) {
-  globalThis.GuiguiOrbitClock = {offsetAt:t=>-new Date(t).getTimezoneOffset()*60000};
-  chart = TaoModel.chart(input);
-  show = CoreRipple.orbit($('canvas'));
-  levels.forEach((label,i)=>{
-    const b=document.createElement('button');
-    b.id='ripple.'+i;
-    b.setAttribute('aria-label',label);
-    b.textContent=label;
-    b.onclick=()=>refresh(i);
-    $('nav').appendChild(b);
-  });
-  $('#learn').onclick=()=>$info.showModal();
-  $('#ok').onclick=()=>$info.close();
-  refresh(selected);
-  // Same pillar, same path. Check civil/solar boundaries only while visible.
-  setInterval(()=>{if(!document.hidden) refresh(selected)},15000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(selected)});
-}
-try { start(window.rippleInput); } catch(e) { $('#problem').style.display='grid'; }
+setInterval(checkTime,15000);
+document.addEventListener('visibilitychange',checkTime);
 </script>
 </body>
 </html>
