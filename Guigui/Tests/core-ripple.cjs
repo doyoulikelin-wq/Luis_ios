@@ -50,37 +50,44 @@ test('pulse labels follow the visual amplitude on both sides of the rank cutoffs
   assert.deepEqual([0,40,41,80,86,87,120].map(step=>band(step/120)),[0,0,1,1,1,2,2]);
 });
 
-test('only one short arc moves forwards, even where different turns coincide',()=>{
-  // The same 3-D circle wound nine times. Spatial displacement would move
-  // all nine turns at once. The travelling wave must follow sample order.
-  const rest=new Float32Array(9001*3), path=rest.slice(), heat=new Float32Array(9001);
-  for(let i=0;i<heat.length;i++){
-    const a=(i%1000)*Math.PI/500;
-    rest[3*i]=.8*Math.cos(a);
-    rest[3*i+1]=.8*Math.sin(a);
-  }
-  let previous=0;
-  for(const time of [.5,1,1.5,2,2.4,4.2]){
-    app.CoreRipple.deform(rest,path,heat,time,1);
-    const center=heat.indexOf(Math.max(...heat));
-    assert.ok(center>previous);
-    previous=center;
-    const radii=[];
-    for(let i=0;i<heat.length;i++){
-      const j=i*3;
-      if(Math.abs(i-center)>65){
-        assert.ok(rest[j]===path[j] && rest[j+1]===path[j+1] && rest[j+2]===path[j+2]);
-        assert.equal(heat[i],0);
-      }else radii.push(Math.hypot(path[j],path[j+1],path[j+2]));
+test('strength changes vertical particle motion without bending the rotating orbit',()=>{
+  const points=sample(chart,at('21:00'),3).points;
+  let frame, tick;
+  const noop=()=>{};
+  const ctx={
+    setTransform:noop,save:noop,restore:noop,translate:noop,fillRect:noop,
+    createRadialGradient:()=>({addColorStop:noop}),
+    clearRect(){frame={line:[],x:[],y:[],light:0}},
+    stroke(){frame.light+=parseFloat(this.strokeStyle.split(',').pop())},
+    drawImage(_,x,y,d){
+      frame.x.push(x+d/2); frame.y.push(y+d/2);
     }
-    assert.ok(Math.max(...radii)>1 && Math.min(...radii)<.65);
-    // One leading crest, one trailing trough, no high-frequency spikes.
-    const lobes=radii.map(r=>Math.abs(r-.8)<.001 ? 0 : Math.sign(r-.8)).filter(Boolean);
-    assert.deepEqual(lobes.filter((sign,i)=>sign!==lobes[i-1]),[-1,1]);
+  };
+  const canvas={clientWidth:420,clientHeight:420,getContext:()=>ctx};
+  Object.assign(app,{
+    document:{createElement:()=>canvas,addEventListener:noop},devicePixelRatio:1,
+    matchMedia:()=>({matches:false,addEventListener:noop}),ResizeObserver:class{observe(){}},
+    requestAnimationFrame:fn=>{tick=fn},cancelAnimationFrame:noop,
+    Path2D:class{moveTo(){} lineTo(x,y){frame.line.push(x,y)}}
+  });
+  const show=app.CoreRipple.orbit(canvas);
+  function render(rank){
+    show({points,rank});
+    const first=frame;
+    tick(100); tick(160);
+    assert.notDeepEqual(frame.x,first.x);
+    return {...frame,initialY:first.y};
   }
-  for(const [time,amplitude] of [[3.2,1],[1,0]]){
-    app.CoreRipple.deform(rest,path,heat,time,amplitude);
-    assert.deepEqual(path,rest);
-    assert.equal(heat.some(Boolean),false);
+  const low=render(0),mid=render(.5),high=render(1);
+  assert.ok(low.light>high.light && low.line.length>0);
+  assert.equal(low.x.length,5400);
+  for(const other of [mid,high]){
+    assert.ok(other.line.length===low.line.length && other.line.every((v,i)=>v===low.line[i]));
+    assert.ok(other.x.length===low.x.length && other.x.every((x,i)=>Math.abs(x-low.x[i])<1e-8));
   }
+  const dy=high.y.map((y,i)=>y-low.y[i]);
+  assert.ok(Math.min(...dy)<-1 && Math.max(...dy)>1);
+  assert.ok(dy.some((d,i)=>Math.abs(d-(high.initialY[i]-low.initialY[i]))>.1));
+  const ratios=dy.map((d,i)=>(mid.y[i]-low.y[i])/d).filter(Number.isFinite);
+  assert.ok(ratios.length && ratios.every(r=>r>0 && r<1));
 });

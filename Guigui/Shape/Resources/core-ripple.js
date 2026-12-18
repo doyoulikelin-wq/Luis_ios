@@ -1,5 +1,5 @@
 // One visible layer at a time. Reuse the shape window's single-drive experiment.
-// Pulses displace only the projected line, never a model input or stored orbit.
+// Strength changes the vertical excursion of each grain after projection.
 (() => {
   function sample(chart, epochMs, index) {
     const enabled = [0,1,2,3,4].map(i => i === index + 1);
@@ -47,50 +47,17 @@
     return out;
   }
 
-  function amplitude(rank) {
-    return Math.max(0, Math.min(1, (rank - 1/3) / .54)) ** 1.55;
-  }
-
   function band(rank) {
-    const amp = amplitude(rank);
-    return amp === 0 ? 0 : amp < .6 ? 1 : 2;
+    return rank <= 1/3 ? 0 : rank < .72 ? 1 : 2;
   }
 
-  // normalize() samples by arc length. Move ONE short interval in that
-  // ordered array; neither screen position nor proximity picks a neighbour.
-  function deform(rest, path, heat, t, amp) {
-    path.set(rest);
-    heat.fill(0);
-    const phase=t%3.84;
-    if (!amp || phase>=2.72) return;
-    const count=heat.length, radius=Math.round(.007*count);
-    const beat=Math.floor(t/3.84);
-    // Only restart near the beginning after a quiet gap, never join the two ends.
-    const runs=11, travel=(count-1-2*radius)/runs;
-    const center=radius+travel*((beat%runs)+phase/2.72);
-    const fade=amp*Math.min(1,phase/.24,(2.72-phase)/.24);
-    for (let i=Math.ceil(center-radius); i<=center+radius; i++) {
-      const u=(i-center)/radius, j=3*i;
-      const x=rest[j], y=rest[j+1], z=rest[j+2];
-      const r=Math.hypot(x,y,z);
-      // A broad leading crest, then one smaller trough. Zero slope at both ends.
-      const envelope=.5+.5*Math.cos(Math.PI*u);
-      const offset=fade*envelope*Math.sin(Math.PI*u)*(u>0 ? .53 : .34);
-      const room=1.14-r;
-      const lift=offset>0 ? room*Math.tanh(offset/room) : offset;
-      const scale=1+lift/Math.max(.60,r);
-      path[j]=x*scale; path[j+1]=y*scale; path[j+2]=z*scale;
-      heat[i]=fade*envelope;
-    }
-  }
-
-  function sprite(rgb) {
+  function sprite() {
     const s = document.createElement('canvas');
-    s.width = s.height = 48;
-    const c = s.getContext('2d'), g = c.createRadialGradient(24,24,0,24,24,24);
-    for (const [r,a] of [[0,1],[.105,.94],[.23,.38],[.45,.11],[1,0]])
-      g.addColorStop(r,'rgba('+rgb+','+a+')');
-    c.fillStyle = g;
+    s.width=s.height=48;
+    const c=s.getContext('2d'), g=c.createRadialGradient(24,24,0,24,24,24);
+    for(const [r,a] of [[0,1],[.14,.95],[.26,.38],[.46,.095],[1,0]])
+      g.addColorStop(r,'rgba(250,250,250,'+a+')');
+    c.fillStyle=g;
     c.fillRect(0,0,48,48);
     return s;
   }
@@ -101,50 +68,43 @@
     const {sin,cos} = Math;
     const count = 9001;
     const px = new Float32Array(count), py = px.slice(), depth = px.slice();
-    let width, height, xyz, s, amp, drag, xrot = -.7, yrot = -1.03;
-    const heat = new Float32Array(count);
-    let rest, frame, last = 0, time = 0;
-    const stars = ['117,203,253','92,235,215','236,248,255','255,205,130','255,141,82'].map(sprite);
-    const tau = Math.PI*2;
-    // Particles keep their identity across frames, including a deterministic
-    // direction and a phase. An excursion always returns to the moving path.
+    let width, height, xyz, s, strength, drag, xrot = -.7, yrot = -1.03;
+    let frame, last = 0, time = 0;
+    const star = sprite();
+    // A grain keeps its own phase as it flows. Deriving phase from arc
+    // position would make the grains form a wave travelling along the line.
     const dust = Array.from({length:5400}, (_,i) => {
       const a = (i+.5)*2.399963, b = Math.sin(i*743.71)*.5+.5;
-      return {u:(i*.618033989)%1, dx:Math.cos(a), dy:Math.sin(a), dz:2*b-1,
-              seed:a%tau, size:.43+.65*b, jump:(i*37%101)/100, speed:.71+.45*((i*53%59)/58)};
+      const weight = (i*37%101)/100;
+      const spread = .006 + .012*weight + .053*weight**4;
+      const hash = Math.sin(i*78.233+1.17)*43758.5453;
+      return {u:(i*.618033989)%1, dx:Math.cos(a)*spread, dy:Math.sin(a)*spread,
+              dz:(2*b-1)*spread, size:.43+.65*b, speed:.71+.45*((i*53%59)/58),
+              weight, phase:2*Math.PI*(hash-Math.floor(hash)), rate:3.6+1.8*((i*31%73)/72)};
     });
 
-    // Grains interpolate the very same moving vertices as the filament.
     function paintDust(t, turn, tilt) {
       const a=cos(turn), b=sin(turn), c=cos(tilt), d=sin(tilt);
-
-      for (let i=0;i<dust.length;i++) {
-        const p=dust[i], u=(p.u + t*.0021*p.speed)%1;
+      const amplitude=quiet.matches ? 0 : s*.084*strength*(.44+.56*strength);
+      for (const p of dust) {
+        const u=(p.u + t*.0021*p.speed)%1;
         const pos=u*(count-1), j=3*Math.floor(pos), f=pos%1;
-        const pulse=heat[Math.floor(pos)];
-        const spread=.045+.135*amp+.075*pulse;
-        const lift=Math.max(0, sin(p.seed + t*(1.2+p.speed*1.6)));
-        const jump=spread*p.jump*p.jump*(.36+.64*lift*lift);
-        const scatter=.008+.017*p.jump+jump;
-        const x=xyz[j]+(xyz[j+3]-xyz[j])*f+p.dx*scatter;
-        const y=xyz[j+1]+(xyz[j+4]-xyz[j+1])*f+p.dy*scatter;
-        const z=xyz[j+2]+(xyz[j+5]-xyz[j+2])*f+p.dz*scatter*.6+Math.sign(p.dz)*jump;
+        const x=xyz[j]+(xyz[j+3]-xyz[j])*f+p.dx;
+        const y=xyz[j+1]+(xyz[j+4]-xyz[j+1])*f+p.dy;
+        const z=xyz[j+2]+(xyz[j+5]-xyz[j+2])*f+p.dz;
         const side=b*x+a*y, near=c*side-d*z, scale=s/(1-.075*near);
-        const sx=scale*(a*x-b*y), sy=scale*(-d*side-c*z);
+        // Keep the lift vertical on screen, even when the user rotates the core.
+        const lift=amplitude*(.35+.65*p.weight)*sin(p.phase+t*p.rate);
+        const sx=scale*(a*x-b*y), sy=scale*(-d*side-c*z)+lift;
         const edge=Math.min(width/2-Math.abs(sx),height/2-Math.abs(sy));
         if (edge<=0) continue;
-        const glint=Math.max(0,sin(p.seed+t*2.5))**9;
-        const stream=Math.max(0,cos(u*19*tau-t*1.7))**8;
+        const glint=Math.max(0,sin(p.phase+t*1.63))**6;
         const light=Math.max(.22,.7+.36*near);
-        const hot=p.jump<.09 || stream>.76 || pulse>.28;
-        const color=jump>.09 ? 4 : hot ? 3 : (i%7===0 ? 2 : (side>0 ? 1 : 0));
-        const diameter=6.9*p.size*(.75+light*.37+glint*.44+stream*.42+pulse*.34);
-        ctx.globalAlpha=Math.min(1,(.46+glint*.38+stream*.49+(jump>.09 ? .35 : 0))*light)*Math.min(1,edge/12);
-        ctx.drawImage(stars[color],sx-diameter/2,sy-diameter/2,diameter,diameter);
-        if (i%10===0 || jump>.15) {
-          ctx.globalAlpha *= .085;
-          ctx.drawImage(stars[color],sx-diameter*2.7,sy-diameter*2.7,diameter*5.4,diameter*5.4);
-        }
+        const core=Math.min(1,Math.hypot(sx,sy)/(s*.51));
+        const diameter=5.75*p.size*(.86+light*.31+glint*.26);
+        ctx.globalAlpha=Math.min(1,(.42+glint*.38+.25*p.weight)
+          *light*(.32+.68*core)*Math.min(1,edge/12));
+        ctx.drawImage(star,sx-diameter/2,sy-diameter/2,diameter,diameter);
       }
       ctx.globalAlpha=1;
     }
@@ -158,44 +118,34 @@
       }
     }
     function paint(t){
-      deform(rest,xyz,heat,t,amp);
-      const turn=xrot+t*.115, tilt=yrot+.032*sin(t*.72);
+      const turn=xrot+t*.115, tilt=yrot;
       project(turn,tilt);
       ctx.clearRect(0,0,width,height);ctx.save();ctx.translate(width/2,height/2);
       ctx.globalCompositeOperation='lighter';
-      const still=1-amp;
+      const still=1-strength;
       const aura=ctx.createRadialGradient(0,0,0,0,0,1.24*s);
-      aura.addColorStop(0,'rgba(220,231,244,'+(.029+.054*still)+')');
-      aura.addColorStop(.65,'rgba(196,216,240,'+(.014+.015*still)+')');aura.addColorStop(1,'rgba(201,222,242,0)');
+      aura.addColorStop(0,'rgba(245,245,245,'+(.029+.054*still)+')');
+      aura.addColorStop(.65,'rgba(245,245,245,'+(.014+.015*still)+')');aura.addColorStop(1,'rgba(245,245,245,0)');
       ctx.fillStyle=aura;ctx.fillRect(-1.25*s,-1.25*s,2.5*s,2.5*s);
       // Continuous filament, with the original depth order left intact.
-      const levels=Array.from({length:12},()=>new Path2D());
+      const levels=Array.from({length:6},()=>new Path2D());
       let prev=-1;
       for(let i=0;i<count-1;i+=2){
-        const glow=Math.round(heat[i]*6);
-        const k=glow ? 5+glow : Math.min(5,Math.max(0,Math.floor(2.7+depth[i]*2.1+1.15*sin(i*.0105-t*1.39))));
+        const k=Math.min(5,Math.max(0,Math.floor(2.7+depth[i]*2.1)));
         const p=levels[k];
         if(k!==prev)p.moveTo(px[i]*s,py[i]*s);
         p.lineTo(px[i+2]*s,py[i+2]*s);prev=k;
       }
-      const light=.29+.39*still;
+      const light=.40+.40*still;
       ctx.lineJoin='round';
       for(let k=0;k<6;k++){
         const b=(.21+.165*k)*light;
-        ctx.strokeStyle='rgba(209,227,249,'+b*.037*still+')';ctx.lineWidth=10.4;ctx.stroke(levels[k]);
-        ctx.strokeStyle='rgba(217,228,249,'+b*(.07+.064*still)+')';ctx.lineWidth=4.4;ctx.stroke(levels[k]);
-        ctx.strokeStyle='rgba(230,241,255,'+b*.34+')';ctx.lineWidth=1.65;ctx.stroke(levels[k]);
-        ctx.strokeStyle='rgba(255,255,251,'+b*.83+')';ctx.lineWidth=.68+.17*still;ctx.stroke(levels[k]);
+        ctx.strokeStyle='rgba(245,245,245,'+b*.037*still+')';ctx.lineWidth=10.4;ctx.stroke(levels[k]);
+        ctx.strokeStyle='rgba(245,245,245,'+b*(.07+.064*still)+')';ctx.lineWidth=4.4;ctx.stroke(levels[k]);
+        ctx.strokeStyle='rgba(245,245,245,'+b*.34+')';ctx.lineWidth=1.65;ctx.stroke(levels[k]);
+        ctx.strokeStyle='rgba(245,245,245,'+b*.83+')';ctx.lineWidth=.68+.17*still;ctx.stroke(levels[k]);
       }
       paintDust(t,turn,tilt);
-      // A segment belongs to one brightness group only. Taper the same
-      // bent filament into its neighbours without a straight chord underneath.
-      for(let k=6;k<levels.length;k++){
-        const g=(k-5)/6;
-        ctx.strokeStyle='rgba(255,220,165,'+.16*g+')';ctx.lineWidth=7;ctx.stroke(levels[k]);
-        ctx.strokeStyle='rgba(255,233,198,'+.36*g+')';ctx.lineWidth=3;ctx.stroke(levels[k]);
-        ctx.strokeStyle='rgba(255,253,238,'+(.11+.87*g)+')';ctx.lineWidth=.7+.8*g;ctx.stroke(levels[k]);
-      }
       ctx.restore();
     }
 
@@ -255,12 +205,11 @@
     };
     canvas.onlostpointercapture = () => { drag = null; };
     return data => {
-      rest = normalize(data.points);
-      xyz = new Float32Array(rest.length);
-      amp = amplitude(data.rank);
+      xyz = normalize(data.points);
+      strength = data.rank;
       time = 0;
       refresh();
     };
   }
-  globalThis.CoreRipple = {sample, orbit, band, deform};
+  globalThis.CoreRipple = {sample, orbit, band};
 })();

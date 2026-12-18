@@ -187,22 +187,33 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["guigui.character"].exists)
         snapshot("水墨首页")
         let orbit = app.webViews.firstMatch
-        // The monochrome thread alone used to pass every navigation check.
-        // Sample outside the bright centre so one glow cannot stand in for orbiting dust.
+        // Exclude the bright centre. Silver grains should stand out from the
+        // ink landscape in every direction, even along a continuous filament.
         let width = 420
         let image = try XCTUnwrap(orbit.screenshot().image.cgImage)
         let pixels = try pixelBytes(image, width: width)
         let height = pixels.count / (4 * width)
-        var cool = 0, warm = 0
+        let radius = min(195, height / 2 - 3)
+        XCTAssertGreaterThan(radius, 80)
+        let offsets = [-2 * width - 2, -2 * width, -2 * width + 2, -2, 2, 2 * width - 2, 2 * width, 2 * width + 2]
+        func brightness(_ i: Int) -> Int {
+            (Int(pixels[4 * i]) + Int(pixels[4 * i + 1]) + Int(pixels[4 * i + 2])) / 3
+        }
+        var colored = 0, silver = 0
         for i in 0..<(width * height) {
             let x = i % width - width / 2, y = i / width - height / 2
-            if x * x + y * y < 80 * 80 { continue }
-            let tint = Int(pixels[4 * i]) - Int(pixels[4 * i + 2])
-            if tint < -35 { cool += 1 }
-            if tint > 35 { warm += 1 }
+            let distance = x * x + y * y
+            if distance < 80 * 80 || distance > radius * radius { continue }
+            let r = pixels[4 * i], g = pixels[4 * i + 1], b = pixels[4 * i + 2]
+            if max(r, g, b) - min(r, g, b) > 42 {
+                colored += 1
+                continue
+            }
+            let light = brightness(i)
+            if light > 110 && offsets.allSatisfy({ brightness(i + $0) < light - 32 }) { silver += 1 }
         }
-        XCTAssertGreaterThan(cool, 80, "轨迹四周应有青蓝星砂")
-        XCTAssertGreaterThan(warm, 25, "轨迹四周应有暖金流光")
+        XCTAssertLessThan(colored, 200, "轨迹外圈应保持银灰色")
+        XCTAssertGreaterThan(silver, 35, "轨迹外圈应有独立的明亮星砂")
         let start = orbit.coordinate(withNormalizedOffset: CGVector(dx: 0.40, dy: 0.48))
         start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: 61, dy: 24)))
         XCTAssertTrue(period.label.hasPrefix("流日 · "))
