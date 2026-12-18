@@ -1,6 +1,6 @@
 # 癸癸 iPhone 应用
 
-当前工程为 1.0（16），支持 iOS 17 及以上。用 Xcode 26.3 打开 [Guigui.xcodeproj](Guigui.xcodeproj)，选择 `Guigui` 和 iPhone 模拟器。工程已生成，修改目标、版本号或资源配置时同步更新 [project.yml](project.yml) 和 Xcode 工程。开发设备如仅需本地实时活动，可用 `Guigui-LocalDevice` 方案。
+当前工程为 1.0（19），支持 iOS 17 及以上。用 Xcode 26.3 打开 [Guigui.xcodeproj](Guigui.xcodeproj)，选择 `Guigui` 和 iPhone 模拟器。工程已生成，修改目标、版本号或资源配置时同步更新 [project.yml](project.yml) 和 Xcode 工程。开发设备如仅需本地实时活动，可用 `Guigui-LocalDevice` 方案。
 
 [仓库更改日志](../README.md) · [后端与算法](https://github.com/doyoulikelin-wq/Luis_alg) · [原问道示例](../ios/README.md)
 
@@ -23,7 +23,9 @@
 
 ## 生辰与首次使用
 
-登录后，App 从 [个人档案](App/GuiguiStore.swift) 读取账号的 `guide_completed`。[指引](App/GuiguiGuide.swift) 会框出设置、命盘、命的形状、对话记录和输入框。点「关闭」仅结束本次指引。最后点「完成」才会提交 `PUT /guide`。完成后可在设置中回看，回看不改变档案版本或问答记录。
+登录后从[个人档案](App/GuiguiStore.swift)读取账号的 `guide_completed`。初次使用可在[指引](App/GuiguiGuide.swift)中填写生辰，了解命盘、命的形状、水墨首页、历史和对话，再体验桌面小组件。资料不足时跳过流盘切换，聊天照常可用。最后在小组件指引页点「完成」才会提交 `PUT /guide`，提前关闭仅跳过本次。
+
+已完成旧指引的账号首次升级会看到精简的新功能指引。关闭或完成后，本机按账号记住选择。设置中的「回看使用指引」和「桌面小组件」可以随时重看，不改变档案版本或问答记录。
 
 - [公历和农历](App/GuiguiBirthPickers.swift) 切换时保持同一民用日期，农历的大小月与闰月沿用排盘的 lunar-js。新建资料需移动日期滚轮或明确确认日期。性别、出生时分和日期可留空，未确认的日期不参与计算。
 - [出生地](App/GuiguiBirthplace.swift) 按国家或地区、省市、区县联动。国内选择区县，海外可选择主要城市。离线结果是地区中心的近似经度。输入街道门牌会清除先前经度，在「确认经度」时才将所填地名发给系统地图，不读取设备位置。结果不唯一时保留未确认状态。保存时详细地址单独写入用户档案，不附在模型使用的地区名称中。详见[地区数据来源和许可](CalendarResources/Birthplace-LICENSE.txt)。
@@ -31,13 +33,13 @@
 
 ## 问清与动静
 
-在 Debug 模拟器用 `-GuiguiRipplePreview` 打开水墨首页。资料齐全时，成数下方的「问癸癸」附上这一刻的流日、流时、动静与成数。输入框保留手写草稿，空白时给出可改的问题。点发送才提交，移除标签可取消引用。底部「癸癸」进入普通聊天。
+登录后打开水墨首页。资料齐全时，成数下方的「问癸癸」附上这一刻的流日、流时、动静与成数。输入框保留手写草稿，空白时给出可改的问题。点发送才提交，移除标签可取消引用。底部「癸癸」进入普通聊天。
 
 [显示取样](Shape/Resources/core-ripple.html)把同一次取样的时间交给[首页](App/GuiguiRipplePreview.swift)，由[对话](App/GuiguiStore.swift)发送一次。历史保留原标签，下一轮是否沿用结论由[后端](https://github.com/doyoulikelin-wq/Luis_alg/blob/main/shape/README.md#清浊与宜动宜静)判断。
 
 ## 生辰核桌面小组件
 
-在桌面添加「癸癸」的「生辰核」小组件。星砂随流日改变形状，宜动、宜静与[首页预览](App/GuiguiRipplePreview.swift)用同一份日时计算。点星砂更换视角，点下方文字打开连续动画。WidgetKit 控制桌面上的动画与刷新时间。
+打开「设置 → 桌面小组件」可试转星砂、查看添加步骤，回到 App 后自动检查是否已添加。星砂随流日改变形状，宜动、宜静与[水墨首页](App/GuiguiRipplePreview.swift)用同一份日时计算。点星砂更换视角，点下方文字打开连续动画。WidgetKit 控制桌面上的动画与刷新时间。
 
 [主应用](App/RippleScheduleSync.swift)加载完整生辰资料后，在本机预生成最多 72 小时的轨迹和时段。资料不全、退出登录或缓存到期时，小组件提示打开癸癸。真机签名前，主应用和 GuiguiIsland 扩展都需要启用 App Groups 并关联 `group.com.guoxue.guigui`。共享区只写入轨迹点、时段和显示参数。
 

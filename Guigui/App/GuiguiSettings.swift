@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WidgetKit
 
 private extension View {
     func guiguiListBackground() -> some View {
@@ -55,6 +56,7 @@ struct GuiguiSettings: View {
     @EnvironmentObject var store: GuiguiStore
     @Environment(\.dismiss) private var dismiss
     @State private var loggingOut = false
+    @State private var showingWidgetGuide = false
     @State private var changingConsent = false
     @State private var issue: String?
     var body: some View {
@@ -85,6 +87,8 @@ struct GuiguiSettings: View {
                         if let replayGuide {
                             Button("回看使用指引", action: replayGuide).accessibilityIdentifier("settings.guide")
                         }
+                        Button("桌面小组件") { showingWidgetGuide = true }
+                            .accessibilityIdentifier("settings.widgetGuide")
                         NavigationLink("全部记忆") { GuiguiArchive { dismiss() } }.accessibilityIdentifier("settings.memory")
                         Toggle("点按触感", isOn: Binding(get: { store.hapticsEnabled }, set: { store.chooseHaptics($0) }))
                             .tint(GuiguiStyle.switchOn).accessibilityIdentifier("settings.haptics")
@@ -132,11 +136,103 @@ struct GuiguiSettings: View {
             }
             .guiguiListBackground()
             .navigationTitle("设置")
+            .sheet(isPresented: $showingWidgetGuide) {
+                GuiguiWidgetGuide { showingWidgetGuide = false }
+            }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
             .task {
                 await store.refreshUsageConsent()
                 if !store.profileLoaded { await store.loadProfile() }
             }
+        }
+    }
+}
+
+struct GuiguiWidgetGuide: View {
+    let onDone: () -> Void
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var installed = false
+    @State private var phase = 0
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 22) {
+                    VStack(spacing: 12) {
+                        sample
+                        Text("示例 · 轻点星砂，转动生辰核")
+                            .font(.footnote).foregroundStyle(GuiguiStyle.secondary)
+                    }
+                    VStack(alignment: .leading, spacing: 18) {
+                        Text(installed ? "已添加「生辰核」" : "将生辰核放到主屏幕")
+                            .font(.title3.weight(.medium)).accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("widgetGuide.status")
+                        if !installed {
+                            step("一", "回到 iPhone 主屏幕，长按空白处，直到图标开始晃动。")
+                            step("二", "轻点左上角「编辑」再选「添加小组件」，或直接点「＋」。")
+                            step("三", "搜索「癸癸」，选择「生辰核」，点「添加小组件」，放好后点「完成」。")
+                        }
+                        Divider()
+                        Text("生辰核随时辰显示「宜动」或「宜静」。在桌面轻点星砂可换个角度，轻点下方的字可回到癸癸看连续动画。")
+                        Text("如果显示「打开癸癸」，请打开 App，确认已登录并在设置里补齐生辰资料。")
+                            .font(.footnote).foregroundStyle(GuiguiStyle.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .lineSpacing(4)
+                }
+                .padding(24)
+            }
+            .background(GuiguiStyle.stage.ignoresSafeArea())
+            .navigationTitle("桌面小组件")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成", action: onDone).accessibilityIdentifier("widgetGuide.done")
+                }
+            }
+            .onChange(of: scenePhase, initial: true) { _, state in
+                guard state == .active else { return }
+                WidgetCenter.shared.getCurrentConfigurations { result in
+                    guard case let .success(widgets) = result else { return }
+                    let added = widgets.contains { $0.kind == RippleSchedule.kind }
+                    Task { @MainActor in installed = added }
+                }
+            }
+        }
+        .foregroundStyle(GuiguiStyle.ivory)
+        .tint(GuiguiStyle.ivory)
+        .preferredColorScheme(.dark)
+    }
+
+    private var sample: some View {
+        Button {
+            phase = (phase + 1) % 12
+        } label: {
+            VStack(spacing: 0) {
+                Image(uiImage: RippleDust.render(points: RippleDust.sample, rank: 0.24, phase: phase))
+                    .resizable().scaledToFit().frame(height: 120)
+                    .rotationEffect(.degrees(reduceMotion ? 0 : Double(phase % 4) * 9 - 13.5))
+                    .contentTransition(.opacity)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: phase)
+                Text("宜动").font(.custom("GuiguiXingkai-Regular", fixedSize: 28))
+                    .frame(height: 42)
+            }
+            .frame(width: 172, height: 172)
+            .overlay(RoundedRectangle(cornerRadius: 36, style: .continuous).stroke(GuiguiStyle.line))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("转动生辰核示例")
+        .accessibilityValue("视角 \(phase + 1)")
+        .accessibilityIdentifier("widgetGuide.sample")
+    }
+
+    private func step(_ number: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Text(number).font(.custom("GuiguiXingkai-Regular", size: 22))
+                .foregroundStyle(GuiguiStyle.secondary).accessibilityHidden(true)
+            Text(text)
         }
     }
 }

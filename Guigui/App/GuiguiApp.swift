@@ -326,7 +326,7 @@ private struct GuiguiManagerHome: View {
 }
 
 private enum GuiguiSheet: String, Identifiable {
-    case settings, history, birth, createProfile, dayMaster
+    case settings, history, birth, createProfile, dayMaster, widgetGuide
     var id: Self { self }
 }
 
@@ -346,11 +346,10 @@ private struct GuiguiHome: View {
     @State private var editingBirth = false
     @State private var shapeRestoration: GuiguiShapeContext?
     @State private var focusAfterShape = false
-    #if DEBUG && targetEnvironment(simulator)
     @State private var rippleSelection = 2
     @State private var inCompanion = false
-    private let previewRipple = ProcessInfo.processInfo.arguments.contains("-GuiguiRipplePreview")
-    #endif
+    @State private var upgradeGuide = false
+    @State private var savingGuide = false
     @StateObject private var dictation = GuiguiDictation()
     @State private var photoItem: PhotosPickerItem?
     @State private var showLibrary = false
@@ -496,8 +495,7 @@ private struct GuiguiHome: View {
                     }
                 }
                 HStack(spacing: 4) {
-                    #if DEBUG && targetEnvironment(simulator)
-                    if previewRipple && guide == nil {
+                    if guide == nil {
                         Button {
                             focused = false
                             companionExpanded = false
@@ -506,7 +504,6 @@ private struct GuiguiHome: View {
                             Image(systemName: "chevron.backward").frame(width: 44, height: 44)
                         }.accessibilityLabel("返回首页").accessibilityIdentifier("ripple.back")
                     }
-                    #endif
                     Button { GuiguiUsage.shared.record("history.open"); focused = false; sheet = .history } label: {
                         Image(systemName: "text.bubble").frame(width: 44, height: 44)
                     }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history").guideTarget(.history)
@@ -536,26 +533,57 @@ private struct GuiguiHome: View {
     }
 
     private var showingRipple: Bool {
-        #if DEBUG && targetEnvironment(simulator)
-        previewRipple && !inCompanion && guide == nil
-        #else
-        false
-        #endif
+        if let guide { return guide != .history && guide != .chat }
+        return !inCompanion
+    }
+
+    private var guideSteps: [GuiguiGuideStep] {
+        var steps: [GuiguiGuideStep] = upgradeGuide ? [] : [.profile, .birth, .shape]
+        if store.canReadBirth { steps.append(.sky) }
+        else if upgradeGuide { steps.append(.profile) }
+        steps.append(.rhythm)
+        if !upgradeGuide { steps.append(.history) }
+        steps.append(.chat)
+        return steps
+    }
+
+    private var featureGuideKey: String { "guigui.waterGuide.v1." + (store.session?.username ?? "") }
+
+    private func beginGuide(upgrade: Bool) {
+        focused = false
+        companionExpanded = false
+        upgradeGuide = upgrade
+        guide = guideSteps.first
+    }
+
+    private func endGuide() {
+        if store.guideCompleted == true { UserDefaults.standard.set(true, forKey: featureGuideKey) }
+        guide = nil
+    }
+
+    private func completeGuide() {
+        savingGuide = true
+        Task {
+            defer { savingGuide = false }
+            do {
+                try await store.finishGuide()
+                endGuide()
+            } catch {
+                store.error = "暂时无法保存指引进度，请重试或关闭。"
+            }
+            sheet = nil
+        }
     }
 
     @ViewBuilder private var homeContent: some View {
-        #if DEBUG && targetEnvironment(simulator)
         if showingRipple {
-            GuiguiRipplePreview(profile: store.canDisplayChart ? store.profile : nil,
+            GuiguiRipplePreview(profile: store.canReadBirth ? store.profile : nil,
                                 selection: $rippleSelection, onChat: openCompanion,
                                 onBirth: openBirth, onShape: { openShape() }, onSettings: openSettings)
                 .id(store.profileRevision)
         } else {
             companion
         }
-        #else
-        companion
-        #endif
     }
 
     var body: some View {
@@ -564,30 +592,27 @@ private struct GuiguiHome: View {
         .accessibilityHidden(guide != nil)
         .overlayPreferenceValue(GuideAnchors.self) { targets in
             if sheet == nil, let guide, let anchor = targets[guide] {
-                GuiguiGuide(step: guide, anchor: anchor, showProfile: {
+                GuiguiGuide(step: guide, steps: guideSteps, anchor: anchor, showProfile: {
                     self.guide = .birth
+                    upgradeGuide = false
                     sheet = .createProfile
                 }, select: { next in
-                    #if DEBUG && targetEnvironment(simulator)
-                    if next == nil { inCompanion = false }
-                    #endif
-                    self.guide = next
-                })
+                    if let next { self.guide = next }
+                    else { endGuide() }
+                }, showWidget: { sheet = .widgetGuide })
                 .id(guide)
             }
         }
-        .onChange(of: store.guideCompleted, initial: true) { _, completed in
-            if completed == false {
-                focused = false
-                companionExpanded = false
-                guide = .profile
+        .onChange(of: store.guideCompleted, initial: true) { old, completed in
+            guard let completed, guide == nil, old != false else { return }
+            if !completed || !UserDefaults.standard.bool(forKey: featureGuideKey) {
+                beginGuide(upgrade: completed)
             }
         }
         .sheet(item: $sheet, onDismiss: {
             if replayAfterSettings {
                 replayAfterSettings = false
-                companionExpanded = false
-                guide = .profile
+                beginGuide(upgrade: false)
                 return
             }
             if openManagementAfterSettings {
@@ -600,6 +625,10 @@ private struct GuiguiHome: View {
             favorableSeen = nil
         }) { which in
             switch which {
+            case .widgetGuide:
+                GuiguiWidgetGuide(onDone: completeGuide)
+                    .disabled(savingGuide)
+                    .interactiveDismissDisabled(savingGuide)
             case .history: GuiguiHistory()
             case .settings:
                 GuiguiSettings(island: island, enterManagement: {
@@ -720,9 +749,7 @@ private struct GuiguiHome: View {
     }
 
     private func openCompanion() {
-        #if DEBUG && targetEnvironment(simulator)
-        if previewRipple { inCompanion = true }
-        #endif
+        inCompanion = true
     }
 
     private func openBirth() {

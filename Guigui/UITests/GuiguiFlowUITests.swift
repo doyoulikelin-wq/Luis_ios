@@ -71,7 +71,7 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertEqual(item.value as? String, value)
     }
 
-    private func waitForHome() {
+    private func waitForHome(ripple: Bool = false) {
         let home = app.buttons["home.settings"]
         let consent = app.alerts.buttons["暂不开启"]
         for _ in 0..<12 {
@@ -85,6 +85,7 @@ final class GuiguiFlowUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.35)
         }
         XCTAssertTrue(home.waitForExistence(timeout: 20))
+        if !ripple { tap(app.buttons["ripple.chat"]) }
     }
 
     private func closeSettings() { tap(app.buttons["完成"].firstMatch) }
@@ -112,13 +113,13 @@ final class GuiguiFlowUITests: XCTestCase {
         wait(for: [ready], timeout: 5)
     }
 
-    private func launchStreamFixture(birthMode: String? = nil, observeCompanion: Bool = false, ripple: Bool = false) {
+    private func launchStreamFixture(birthMode: String? = nil, observeCompanion: Bool = false, ripple: Bool = false, guide: Bool = false) {
         signalFixture("reset")
         if let birthMode { signalFixture("birth/" + birthMode) }
         if observeCompanion { signalFixture("companion/start") }
         app.launchEnvironment["GUIGUI_STREAM_TEST_PORT"] = fixturePort
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
-        if ripple { app.launchArguments.append("-GuiguiRipplePreview") }
+        app.launchArguments += ["-guigui.waterGuide.v1.streamQA", guide ? "NO" : "YES"]
         app.launch()
         if app.textFields["login.username"].waitForExistence(timeout: 3) {
             let phone = app.textFields["login.phone"]
@@ -132,7 +133,51 @@ final class GuiguiFlowUITests: XCTestCase {
             let later = app.sheets.buttons["以后"].firstMatch
             if later.waitForExistence(timeout: 3) { later.tap() }
         }
-        waitForHome()
+        if guide {
+            XCTAssertTrue(app.buttons["guide.next"].waitForExistence(timeout: 12))
+            return
+        }
+        waitForHome(ripple: ripple)
+    }
+
+    func testWaterGuideAndWidgetReplay() {
+        launchStreamFixture(birthMode: "known", guide: true)
+        let next = app.buttons["guide.next"]
+        snapshot("切换流盘指引")
+        tap(next)
+        XCTAssertTrue(app.staticTexts["宜动，还是宜静？"].waitForExistence(timeout: 4))
+        snapshot("清与动静指引")
+        tap(app.buttons["guide.back"])
+        XCTAssertTrue(app.staticTexts["星砂随时而变"].waitForExistence(timeout: 4))
+        tap(next)
+        tap(next)
+        XCTAssertTrue(app.staticTexts["和癸癸聊聊"].waitForExistence(timeout: 5))
+        snapshot("语音与图片指引")
+        tap(next)
+        let sample = app.buttons["widgetGuide.sample"]
+        XCTAssertTrue(sample.waitForExistence(timeout: 6))
+        let angle = sample.value as? String
+        tap(sample)
+        XCTAssertNotEqual(angle, sample.value as? String)
+        snapshot("桌面小组件指引")
+        tap(app.buttons["widgetGuide.done"])
+        tap(app.buttons["ripple.chat"])
+        tap(app.buttons["home.settings"])
+        tap(app.buttons["settings.widgetGuide"])
+        tap(app.buttons["widgetGuide.done"])
+        tap(app.buttons["settings.guide"])
+        tap(app.buttons["guide.close"])
+        XCTAssertTrue(app.buttons["ripple.back"].waitForExistence(timeout: 6))
+    }
+
+    func testWaterGuideWithoutProfile() {
+        launchStreamFixture(birthMode: "empty", guide: true)
+        XCTAssertTrue(app.buttons["guide.fill"].exists)
+        tap(app.buttons["guide.next"])
+        tap(app.buttons["guide.next"])
+        tap(app.buttons["guide.close"])
+        XCTAssertTrue(app.buttons["ripple.complete"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["ripple.ask"].exists)
     }
 
     private func showBirthItem(_ item: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {

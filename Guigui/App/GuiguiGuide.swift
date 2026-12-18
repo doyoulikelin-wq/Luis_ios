@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum GuiguiGuideStep: Int, CaseIterable {
-    case profile, birth, shape, history, chat
+    case profile, birth, shape, history, chat, sky, rhythm
 
     var title: String {
         switch self {
@@ -9,7 +9,9 @@ enum GuiguiGuideStep: Int, CaseIterable {
         case .birth: "命盘"
         case .shape: "命的形状"
         case .history: "对话记录"
-        case .chat: "问癸癸"
+        case .chat: "和癸癸聊聊"
+        case .sky: "星砂随时而变"
+        case .rhythm: "宜动，还是宜静？"
         }
     }
 
@@ -25,8 +27,13 @@ enum GuiguiGuideStep: Int, CaseIterable {
             "资料齐全后，在图内滑动可以转动生辰核，在图外上滑可以收起它。选好流盘，点「问癸癸」就能带图提问。"
         case .history:
             "在这里回到上次的对话，或点「新对话」换个话题。"
+        case .sky:
+            "轻点日期下方的干支，切换流年、流月、流日或流时。拖动星砂，可以从不同角度看你的生辰核。"
+        case .rhythm:
+            complete ? "「清」的成数越高，流日与流时在你命盘上的作用越协调。点「问癸癸」，就能带着此刻的读数去问原因，问题可以改。"
+                : "补齐生辰资料后，这里会显示「宜动」或「宜静」和清的成数。点「问癸癸」，她会结合你的命盘解释。"
         case .chat:
-            "在这里写下问题，点箭头发送。你可以接着追问，也可以点点癸癸，看看她的反应。"
+            "首页下方的「癸癸」通往这里。点麦克风说话，或从相册选图、拍照。检查好文字和图片，再点箭头发送。"
         }
     }
 }
@@ -47,11 +54,12 @@ extension View {
 struct GuiguiGuide: View {
     @EnvironmentObject var store: GuiguiStore
     let step: GuiguiGuideStep
+    let steps: [GuiguiGuideStep]
     let anchor: Anchor<CGRect>
     let showProfile: () -> Void
     let select: (GuiguiGuideStep?) -> Void
-    @State private var saving = false
-    @State private var issue: String?
+    let showWidget: () -> Void
+    private var index: Int { steps.firstIndex(of: step) ?? 0 }
 
     var body: some View {
         GeometryReader { proxy in
@@ -84,7 +92,6 @@ struct GuiguiGuide: View {
                 .offset(x: centerX - proxy.size.width / 2)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
-            .disabled(saving)
             .accessibilityAddTraits(.isModal)
         }
     }
@@ -93,7 +100,7 @@ struct GuiguiGuide: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(step.title).font(.headline)
-                Text("\(step.rawValue + 1) / \(GuiguiGuideStep.allCases.count)")
+                Text("\(index + 1) / \(steps.count + 1)")
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 Spacer()
                 Button("关闭") { select(nil) }.font(.subheadline)
@@ -102,10 +109,9 @@ struct GuiguiGuide: View {
             }
             Text(step.explanation(complete: store.canReadBirth))
                 .font(.subheadline).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
-            if let issue { Text(issue).font(.footnote).foregroundStyle(.red) }
             HStack(spacing: 16) {
-                if step != .profile {
-                    Button("上一步") { select(GuiguiGuideStep(rawValue: step.rawValue - 1)) }
+                if index > 0 {
+                    Button("上一步") { select(steps[index - 1]) }
                         .frame(minHeight: 44).accessibilityIdentifier("guide.back")
                 }
                 Spacer()
@@ -113,7 +119,7 @@ struct GuiguiGuide: View {
                     Button("下一步", action: advance).frame(minHeight: 44).accessibilityIdentifier("guide.next")
                     primary(store.canReadBirth ? "核对资料" : "填写资料", id: "guide.fill", action: showProfile)
                 } else {
-                    primary(step == .chat ? (saving ? "保存中…" : "完成") : "下一步", id: "guide.next", action: advance)
+                    primary(step == .chat ? "小组件指引" : "下一步", id: "guide.next", action: advance)
                 }
             }.font(.subheadline.weight(.medium))
         }
@@ -132,12 +138,7 @@ struct GuiguiGuide: View {
     }
 
     private func advance() {
-        if let next = GuiguiGuideStep(rawValue: step.rawValue + 1) { select(next); return }
-        saving = true
-        Task {
-            defer { saving = false }
-            do { try await store.finishGuide(); select(nil) }
-            catch { issue = "暂时无法保存指引进度，请重试或关闭。" }
-        }
+        if index + 1 == steps.count { showWidget() }
+        else { select(steps[index + 1]) }
     }
 }

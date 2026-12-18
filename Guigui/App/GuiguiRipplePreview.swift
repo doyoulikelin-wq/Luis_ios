@@ -1,8 +1,6 @@
 import SwiftUI
 import WebKit
 
-#if DEBUG && targetEnvironment(simulator)
-/// An opt-in landing page. The three links open the original app surfaces.
 struct GuiguiRipplePreview: View {
     @EnvironmentObject private var store: GuiguiStore
     let profile: GuiguiProfile?
@@ -46,9 +44,16 @@ struct GuiguiRipplePreview: View {
                 .clipped()
                 .padding(.top, compact ? 32 : 36)
                 .overlay(alignment: .topLeading) {
-                    if let reading, profile != nil, !failed {
-                        periodMenu(reading, compact: compact).padding(.leading, margin)
+                    Group {
+                        if let reading, profile != nil, !failed {
+                            periodMenu(reading, compact: compact)
+                        } else if profile != nil {
+                            Text(failed ? "生辰核暂不可用" : "正在读取流日与流时")
+                                .font(song(15)).foregroundStyle(.secondary).frame(height: 44)
+                        }
                     }
+                    .guideTarget(.sky)
+                    .padding(.leading, margin)
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     if !store.profileLoaded {
@@ -91,14 +96,15 @@ struct GuiguiRipplePreview: View {
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: compact ? 78 : 101, alignment: .leading)
+                .guideTarget(.rhythm)
                 .padding(.horizontal, margin)
                 .padding(.bottom, compact ? 10 : 21)
                 HStack(spacing: 0) {
                     link("癸癸", "ripple.chat", onChat)
                     rule
-                    link("命盘", "home.birth", onBirth)
+                    link("命盘", "home.birth", onBirth).guideTarget(.birth)
                     rule
-                    link("命的形状", "home.shape", onShape)
+                    link("命的形状", "home.shape", onShape).guideTarget(.shape)
                 }
                 .frame(height: compact ? 60 : 72)
                 .overlay(alignment: .top) { Color.white.opacity(0.24).frame(height: 0.5) }
@@ -166,7 +172,7 @@ struct GuiguiRipplePreview: View {
                 Image(systemName: "slider.horizontal.3").font(.system(size: 20, weight: .light))
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .accessibilityLabel("设置").accessibilityIdentifier("home.settings")
+            .accessibilityLabel("设置").accessibilityIdentifier("home.settings").guideTarget(.profile)
         }
     }
 
@@ -265,7 +271,6 @@ private struct DaoVerses: View {
     }
 }
 
-#endif
 
 /// Opened by tapping the widget caption. The full app can animate continuously.
 struct RipplePlayback: View {

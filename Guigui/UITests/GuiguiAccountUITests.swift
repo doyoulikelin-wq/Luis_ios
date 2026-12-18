@@ -221,10 +221,13 @@ final class GuiguiAccountUITests: XCTestCase {
         tap(get("profile.save"))
         XCTAssertTrue(get("guide.1").waitForExistence(timeout: 12))
         screenshot("命盘指引")
-        for _ in 0..<3 { tap(get("guide.next")) }
+        for _ in 0..<5 { tap(get("guide.next")) }
         XCTAssertTrue(get("guide.4").waitForExistence(timeout: 4))
         screenshot("聊天指引")
         tap(get("guide.next"))
+        XCTAssertTrue(get("widgetGuide.sample").waitForExistence(timeout: 5))
+        screenshot("首次添加桌面小组件")
+        tap(get("widgetGuide.done"))
         XCTAssertTrue(get("home.shape").waitForExistence(timeout: 8))
         XCTAssertTrue(get("home.birth").isEnabled && get("home.shape").isEnabled)
         let (_, saved) = try await service("profile", token: token)
@@ -240,7 +243,7 @@ final class GuiguiAccountUITests: XCTestCase {
         XCTAssertNotNil(p["birth_longitude"] as? Double)
         XCTAssertEqual((p["pillars"] as? [String:String])?.count, 4)
         app.terminate(); app.launch()
-        XCTAssertTrue(get("home.chartAction").waitForExistence(timeout: 12))
+        XCTAssertTrue(get("ripple.ask").waitForExistence(timeout: 12))
         XCTAssertFalse(get("guide.fill").exists)
         openSettings()
         tap(get("settings.guide"))
@@ -333,10 +336,12 @@ final class GuiguiAccountUITests: XCTestCase {
         XCTAssertTrue(get("home.birth").waitForExistence(timeout: 8))
         XCTAssertTrue(get("home.birth").isEnabled && get("home.shape").isEnabled)
         XCTAssertTrue(get("home.settings").waitForExistence(timeout: 8))
+        tap(get("ripple.chat"))
         let draft = "A draft before reviewing accounts"
         type("chat.input", draft)
         openManagement()
         tap(get("admin.exit"))
+        if get("ripple.chat").waitForExistence(timeout: 2) { tap(get("ripple.chat")) }
         XCTAssertTrue(get("chat.input").waitForExistence(timeout: 8))
         XCTAssertEqual(get("chat.input").value as? String, draft)
         openManagement()
