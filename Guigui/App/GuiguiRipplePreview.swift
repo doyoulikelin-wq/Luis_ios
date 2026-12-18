@@ -179,7 +179,7 @@ struct GuiguiRipplePreview: View {
                 .alert("怎么看生辰核", isPresented: $explaining) {
                     Button("知道了", role: .cancel) {}
                 } message: {
-                    Text("\(stamp)　平稳 \(100 - value.motion)% · 波动 \(value.motion)%\n\n把这张命盘与六十组干支逐一比较，作用越强，波动值越高。平稳时显示平稳值，轻动和脉动时显示波动值。\n\n星砂沿轨迹流动，波动值越高，星砂上下振动的幅度越大。平稳时，轨迹更明亮。数字表示相对强度，供你把握节奏。")
+                    Text("\(stamp)　平稳 \(100 - value.motion)% · 波动 \(value.motion)%\n\n把这张命盘与六十组干支逐一比较，作用越强，波动值越高。平稳时显示平稳值，轻动和脉动时显示波动值。\n\n星砂随生辰核流动。波动值越高，星砂上下振动的幅度越大。平稳时，星砂更明亮。数字表示相对强度，供你把握节奏。")
                 }
                 Text(verbatim: "\(percent)%")
                     .font(.custom("SnellRoundhand-Bold", fixedSize: compact ? 39 : 46))

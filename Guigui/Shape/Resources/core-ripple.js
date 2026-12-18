@@ -66,8 +66,6 @@
     const ctx = canvas.getContext('2d');
     const quiet = matchMedia('(prefers-reduced-motion: reduce)');
     const {sin,cos} = Math;
-    const count = 9001;
-    const px = new Float32Array(count), py = px.slice(), depth = px.slice();
     let width, height, xyz, s, strength, drag, xrot = -.7, yrot = -1.03;
     let frame, last = 0, time = 0;
     const star = sprite();
@@ -83,12 +81,20 @@
               weight, phase:2*Math.PI*(hash-Math.floor(hash)), rate:3.6+1.8*((i*31%73)/72)};
     });
 
-    function paintDust(t, turn, tilt) {
+    function paint(t) {
+      ctx.clearRect(0,0,width,height);
+      ctx.save();
+      ctx.translate(width/2,height/2);
+      ctx.globalCompositeOperation='lighter';
+      // The orbit guides particle positions only. No path or background glow.
+      const turn=xrot+t*.115, tilt=yrot;
+      const segments=xyz.length/3-1;
+      const brightness=1+.28*(1-strength);
       const a=cos(turn), b=sin(turn), c=cos(tilt), d=sin(tilt);
       const amplitude=quiet.matches ? 0 : s*.084*strength*(.44+.56*strength);
       for (const p of dust) {
         const u=(p.u + t*.0021*p.speed)%1;
-        const pos=u*(count-1), j=3*Math.floor(pos), f=pos%1;
+        const pos=u*segments, j=3*Math.floor(pos), f=pos%1;
         const x=xyz[j]+(xyz[j+3]-xyz[j])*f+p.dx;
         const y=xyz[j+1]+(xyz[j+4]-xyz[j+1])*f+p.dy;
         const z=xyz[j+2]+(xyz[j+5]-xyz[j+2])*f+p.dz;
@@ -103,49 +109,9 @@
         const core=Math.min(1,Math.hypot(sx,sy)/(s*.51));
         const diameter=5.75*p.size*(.86+light*.31+glint*.26);
         ctx.globalAlpha=Math.min(1,(.42+glint*.38+.25*p.weight)
-          *light*(.32+.68*core)*Math.min(1,edge/12));
+          *brightness*light*(.32+.68*core)*Math.min(1,edge/12));
         ctx.drawImage(star,sx-diameter/2,sy-diameter/2,diameter,diameter);
       }
-      ctx.globalAlpha=1;
-    }
-
-    function project(turn,tilt){
-      const a=cos(turn),b=sin(turn),c=cos(tilt),d=sin(tilt);
-      for(let i=0;i<count;i++){
-        const x=xyz[i*3],y=xyz[i*3+1],z=xyz[i*3+2],v=b*x+a*y;
-        const near=c*v-d*z, k=1/(1-.075*near);
-        px[i]=(a*x-b*y)*k;py[i]=(v*-d-c*z)*k;depth[i]=near;
-      }
-    }
-    function paint(t){
-      const turn=xrot+t*.115, tilt=yrot;
-      project(turn,tilt);
-      ctx.clearRect(0,0,width,height);ctx.save();ctx.translate(width/2,height/2);
-      ctx.globalCompositeOperation='lighter';
-      const still=1-strength;
-      const aura=ctx.createRadialGradient(0,0,0,0,0,1.24*s);
-      aura.addColorStop(0,'rgba(245,245,245,'+(.029+.054*still)+')');
-      aura.addColorStop(.65,'rgba(245,245,245,'+(.014+.015*still)+')');aura.addColorStop(1,'rgba(245,245,245,0)');
-      ctx.fillStyle=aura;ctx.fillRect(-1.25*s,-1.25*s,2.5*s,2.5*s);
-      // Continuous filament, with the original depth order left intact.
-      const levels=Array.from({length:6},()=>new Path2D());
-      let prev=-1;
-      for(let i=0;i<count-1;i+=2){
-        const k=Math.min(5,Math.max(0,Math.floor(2.7+depth[i]*2.1)));
-        const p=levels[k];
-        if(k!==prev)p.moveTo(px[i]*s,py[i]*s);
-        p.lineTo(px[i+2]*s,py[i+2]*s);prev=k;
-      }
-      const light=.40+.40*still;
-      ctx.lineJoin='round';
-      for(let k=0;k<6;k++){
-        const b=(.21+.165*k)*light;
-        ctx.strokeStyle='rgba(245,245,245,'+b*.037*still+')';ctx.lineWidth=10.4;ctx.stroke(levels[k]);
-        ctx.strokeStyle='rgba(245,245,245,'+b*(.07+.064*still)+')';ctx.lineWidth=4.4;ctx.stroke(levels[k]);
-        ctx.strokeStyle='rgba(245,245,245,'+b*.34+')';ctx.lineWidth=1.65;ctx.stroke(levels[k]);
-        ctx.strokeStyle='rgba(245,245,245,'+b*.83+')';ctx.lineWidth=.68+.17*still;ctx.stroke(levels[k]);
-      }
-      paintDust(t,turn,tilt);
       ctx.restore();
     }
 

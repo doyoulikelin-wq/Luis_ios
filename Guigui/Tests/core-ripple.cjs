@@ -50,25 +50,27 @@ test('pulse labels follow the visual amplitude on both sides of the rank cutoffs
   assert.deepEqual([0,40,41,80,86,87,120].map(step=>band(step/120)),[0,0,1,1,1,2,2]);
 });
 
-test('strength changes vertical particle motion without bending the rotating orbit',()=>{
+test('only grains are drawn, brighter when calm and lifting farther at higher strength',()=>{
   const points=sample(chart,at('21:00'),3).points;
   let frame, tick;
   const noop=()=>{};
+  const star={getContext:()=>({fillRect:noop,createRadialGradient:()=>({addColorStop:noop})})};
   const ctx={
-    setTransform:noop,save:noop,restore:noop,translate:noop,fillRect:noop,
-    createRadialGradient:()=>({addColorStop:noop}),
-    clearRect(){frame={line:[],x:[],y:[],light:0}},
-    stroke(){frame.light+=parseFloat(this.strokeStyle.split(',').pop())},
-    drawImage(_,x,y,d){
+    setTransform:noop,save:noop,restore:noop,translate:noop,
+    clearRect(){frame={x:[],y:[],light:0}},
+    stroke(){assert.fail('visible orbit line')},
+    fillRect(){assert.fail('visible background glow')},
+    drawImage(image,x,y,d){
+      assert.equal(image,star);
+      frame.light+=this.globalAlpha;
       frame.x.push(x+d/2); frame.y.push(y+d/2);
     }
   };
   const canvas={clientWidth:420,clientHeight:420,getContext:()=>ctx};
   Object.assign(app,{
-    document:{createElement:()=>canvas,addEventListener:noop},devicePixelRatio:1,
+    document:{createElement:()=>star,addEventListener:noop},devicePixelRatio:1,
     matchMedia:()=>({matches:false,addEventListener:noop}),ResizeObserver:class{observe(){}},
-    requestAnimationFrame:fn=>{tick=fn},cancelAnimationFrame:noop,
-    Path2D:class{moveTo(){} lineTo(x,y){frame.line.push(x,y)}}
+    requestAnimationFrame:fn=>{tick=fn},cancelAnimationFrame:noop
   });
   const show=app.CoreRipple.orbit(canvas);
   function render(rank){
@@ -79,10 +81,9 @@ test('strength changes vertical particle motion without bending the rotating orb
     return {...frame,initialY:first.y};
   }
   const low=render(0),mid=render(.5),high=render(1);
-  assert.ok(low.light>high.light && low.line.length>0);
+  assert.ok(low.light>mid.light && mid.light>high.light);
   assert.equal(low.x.length,5400);
   for(const other of [mid,high]){
-    assert.ok(other.line.length===low.line.length && other.line.every((v,i)=>v===low.line[i]));
     assert.ok(other.x.length===low.x.length && other.x.every((x,i)=>Math.abs(x-low.x[i])<1e-8));
   }
   const dy=high.y.map((y,i)=>y-low.y[i]);
