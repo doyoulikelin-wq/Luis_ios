@@ -181,9 +181,9 @@ final class GuiguiFlowUITests: XCTestCase {
         let back = app.buttons["ripple.back"]
         XCTAssertTrue(period.waitForExistence(timeout: 15))
         XCTAssertTrue(period.label.hasPrefix("流日 · "))
-        let percentage = app.staticTexts["ripple.percent"]
-        XCTAssertTrue(percentage.waitForExistence(timeout: 5))
-        XCTAssertGreaterThanOrEqual(percentage.frame.minX, app.buttons["home.ripple.info"].frame.maxX)
+        let clarity = app.staticTexts["ripple.clarity"]
+        XCTAssertTrue(clarity.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(clarity.frame.minX, app.buttons["home.ripple.info"].frame.maxX)
         XCTAssertFalse(app.buttons["guigui.character"].exists)
         snapshot("水墨首页")
         let orbit = app.webViews.firstMatch
@@ -223,12 +223,12 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["《道德经》第十五章"].exists)
         XCTAssertTrue(app.staticTexts["《道德经》第二十六章"].exists)
         XCTAssertFalse(app.staticTexts["怎么看生辰核"].exists)
-        snapshot("清浊-道德经")
+        snapshot("道德经")
         tap(close)
         let guidance = app.staticTexts["ripple.guidance"]
         XCTAssertTrue(guidance.waitForExistence(timeout: 4))
         XCTAssertTrue(["宜动", "宜静"].contains(guidance.label))
-        let before = percentage.label
+        let before = clarity.label
         let dayHour = period.label
         XCTAssertTrue(dayHour.contains("流时 · "))
         XCTAssertGreaterThan(period.frame.midY, app.buttons["home.settings"].frame.maxY)
@@ -239,12 +239,10 @@ final class GuiguiFlowUITests: XCTestCase {
             tap(app.buttons[name].firstMatch)
             let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", name), object: period)
             XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
-            let percent = percentage.label
-            let number = Double(percent.dropFirst().dropLast()) ?? -1
-            XCTAssertTrue((50...100).contains(number) && percent.hasSuffix("%"))
-            XCTAssertTrue(number == 50 ? percent.hasPrefix("平") : percent.hasPrefix("清") || percent.hasPrefix("浊"))
+            let label = clarity.label
+            XCTAssertNotNil(label.range(of: "^清([一二三四五六七八九十]|不足一)成$", options: .regularExpression))
             if name == "流日" && period.label == dayHour {
-                XCTAssertEqual(percent, before)
+                XCTAssertEqual(label, before)
             }
         }
         tap(chat)

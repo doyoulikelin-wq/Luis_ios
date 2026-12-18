@@ -165,3 +165,31 @@ final class ShapeEngineTests: XCTestCase {
         XCTAssertTrue(speeds.allSatisfy { $0 > 0 && $0 <= 151_200_000 })
     }
 }
+
+extension ShapeEngineTests {
+    func testRippleScheduleAcrossDayAndExpiration() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let start = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-19T14:59:59+08:00"))
+        let input = BirthInput(birth: "2000-12-22T09:36:00", gender: "male",
+                               pillars: ["庚辰","戊子","甲寅","己巳"], observationZone: zone.identifier)
+        let end = start.addingTimeInterval(9 * 3600)
+        let plan = try RippleSchedule.build(input: input, start: start, until: end, zone: zone)
+        XCTAssertEqual(plan.paths.count, 2)
+        XCTAssertEqual(plan.slot(at: start, zone: zone)?.settle, false)
+        XCTAssertEqual(plan.slot(at: start.addingTimeInterval(1), zone: zone)?.settle, true)
+        XCTAssertEqual(plan.slot(at: start.addingTimeInterval(8 * 3600), zone: zone)?.path, 0)
+        XCTAssertEqual(plan.slot(at: start.addingTimeInterval(8 * 3600 + 1), zone: zone)?.path, 1)
+        XCTAssertNil(plan.slot(at: end, zone: zone))
+        XCTAssertNil(plan.slot(at: start, zone: try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))))
+        let before = RippleDust.render(points: plan.paths[0], rank: 0.14, phase: 0)
+        let after = RippleDust.render(points: plan.paths[0], rank: 0.14, phase: 1)
+        XCTAssertNotEqual(before.pngData(), after.pngData())
+    }
+
+    func testRippleScheduleIncludesSpringClockChange() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let start = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-03-08T01:59:59-05:00"))
+        let cuts = RippleSchedule.boundaries(from: start, until: start.addingTimeInterval(9000), in: zone)
+        XCTAssertEqual(cuts, [start, start.addingTimeInterval(1), start.addingTimeInterval(7201)])
+    }
+}

@@ -54,7 +54,7 @@ function refresh(index) {
     const data = CoreRipple.sample(chart,time,index);
     show(data, sameOrbit);
     shown = {index, pillar, day, hour};
-    bridge.postMessage({...shown, settle:CoreRipple.settle(data.rank), ...CoreRipple.dominant(data.rank)});
+    bridge.postMessage({...shown, settle:CoreRipple.settle(data.rank), clarity:CoreRipple.clarityText(data.rank)});
   } catch {
     shown = undefined;
     bridge.postMessage({index});

@@ -55,6 +55,13 @@ private struct TouchPetButton: View {
 }
 
 @main
+struct GuiguiWidgets: WidgetBundle {
+    var body: some Widget {
+        RippleWidget()
+        GuiguiLiveActivity()
+    }
+}
+
 struct GuiguiLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: GuiguiActivityAttributes.self) { context in

@@ -1,7 +1,7 @@
-#if DEBUG && targetEnvironment(simulator)
 import SwiftUI
 import WebKit
 
+#if DEBUG && targetEnvironment(simulator)
 /// An opt-in landing page. The three links open the original app surfaces.
 struct GuiguiRipplePreview: View {
     @EnvironmentObject private var store: GuiguiStore
@@ -153,8 +153,7 @@ struct GuiguiRipplePreview: View {
     }
 
     private func summary(_ value: RippleReading, compact: Bool) -> some View {
-        let percent = String(format: value.share.rounded() == value.share ? "%.0f%%" : "%.1f%%", value.share)
-        return HStack(spacing: 0) {
+        HStack(spacing: 0) {
             Text(value.settle ? "宜静" : "宜动")
                 .font(.custom("GuiguiXingkai-Regular", fixedSize: compact ? 37 : 43))
                 .fixedSize()
@@ -165,17 +164,10 @@ struct GuiguiRipplePreview: View {
             }
             .accessibilityLabel("道德经").accessibilityIdentifier("home.ripple.info")
             Spacer(minLength: 8)
-            HStack(spacing: 9) {
-                Text(value.quality)
-                    .font(.custom("GuiguiBrush-Regular", fixedSize: compact ? 26 : 30))
-                Text(verbatim: percent)
-                    .font(.custom("SnellRoundhand-Bold", fixedSize: compact ? 34 : 39))
-            }
-            .fixedSize()
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isStaticText)
-            .accessibilityLabel(value.quality + percent)
-            .accessibilityIdentifier("ripple.percent")
+            Text(verbatim: value.clarity)
+                .font(.custom("GuiguiXingkai-Regular", fixedSize: compact ? 34 : 39))
+                .lineLimit(1).minimumScaleFactor(0.80)
+                .accessibilityIdentifier("ripple.clarity")
         }
     }
 
@@ -255,14 +247,53 @@ private struct DaoVerses: View {
     }
 }
 
+#endif
+
+/// Opened by tapping the widget caption. The full app can animate continuously.
+struct RipplePlayback: View {
+    let profile: GuiguiProfile
+    @State private var input: BirthInput?
+    @State private var reading: RippleReading?
+    @State private var failed = false
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if failed {
+                Text("暂时无法绘制生辰核")
+            } else if let input {
+                RippleWeb(input: input, selection: 2, reading: $reading, failed: $failed)
+                    .aspectRatio(1, contentMode: .fit)
+                if let reading {
+                    Text(reading.settle ? "宜静" : "宜动")
+                        .font(.custom("GuiguiXingkai-Regular", fixedSize: 44))
+                        .accessibilityIdentifier("widget.guidance")
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black)
+        .presentationDragIndicator(.visible)
+        .task(id: profile) {
+            do {
+                let resolved = try await Task.detached { try CalendarEngine.orbitInput(profile) }.value
+                if !Task.isCancelled { input = resolved }
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
+        }
+    }
+}
+
 private struct RippleReading {
     let day: String
     let hour: String
     let index: Int
     let pillar: String
     let settle: Bool
-    let quality: String
-    let share: Double
+    let clarity: String
 }
 
 private struct RippleWeb: UIViewRepresentable {
@@ -293,13 +324,12 @@ private struct RippleWeb: UIViewRepresentable {
             guard let payload = message.body as? [String: Any], let i = payload["index"] as? Int, i == index else { return }
             guard let pillar = payload["pillar"] as? String, let day = payload["day"] as? String,
                   let hour = payload["hour"] as? String, let settle = payload["settle"] as? Bool,
-                  let quality = payload["quality"] as? String, ["清", "浊", "平"].contains(quality),
-                  let share = payload["share"] as? Double, (50...100).contains(share) else {
+                  let clarity = payload["clarity"] as? String, clarity.hasPrefix("清"), clarity.hasSuffix("成") else {
                 report(nil)
                 return
             }
             report(RippleReading(day: day, hour: hour, index: i, pillar: pillar,
-                                 settle: settle, quality: quality, share: share))
+                                 settle: settle, clarity: clarity))
         }
     }
 
@@ -335,4 +365,3 @@ private struct RippleWeb: UIViewRepresentable {
         }
     }
 }
-#endif

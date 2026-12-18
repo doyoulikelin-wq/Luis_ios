@@ -69,14 +69,16 @@ test('successive hours resolve on the studio chart without reordering distinct o
   assert.deepEqual(Array.from(ranks.slice(37,39),r=>Math.round(1000*r)/10),[50.1,49.5]);
 });
 
-test('display the dominant share, including the two sides of 50% and an exact tie',()=>{
-  const {dominant}=app.CoreRipple;
-  for(const [rank,quality,share] of [
-    [0.0125,'清',98.8],[0.9875,'浊',98.8],
-    [0.14,'清',86],[719/1440,'清',50.1],[0.5,'平',50],
-    [721/1440,'浊',50.1],[0.976,'浊',97.6]
-  ]) {
-    assert.deepEqual({...dominant(rank)},{quality,share});
+test('clarity uses Chinese tenths of the complement for every rank',()=>{
+  const {clarityText}=app.CoreRipple;
+  assert.equal(clarityText(0.86),'清一成');
+  assert.equal(clarityText(0.14),'清九成');
+  assert.equal(clarityText(0.16),'清八成');
+  assert.equal(clarityText(0.25),'清八成');
+  assert.equal(clarityText(0.976),'清不足一成');
+  const grades=['不足一',...'一二三四五六七八九十'];
+  for(let n=0;n<=1440;n++) {
+    assert.equal(clarityText(n/1440),'清'+grades[Math.round((1440-n)/144)]+'成');
   }
 });
 
@@ -130,4 +132,19 @@ test('only grains are drawn, brighter when calm and lifting farther at higher st
   assert.ok(Math.min(...dy)<-1 && Math.max(...dy)>1);
   const lift=shot=>shot.y.reduce((sum,y,i)=>sum+Math.abs(y-low.y[i]),0);
   assert.ok(lift(mid)>0 && lift(high)>lift(mid));
+});
+
+test('widget uses the same day path and hourly guidance as the home screen at both cutovers',()=>{
+  const times=['20:59:59','21:00','22:59:59','23:00'].map(at);
+  const plan=app.CoreRipple.widgetSchedule(other.input,times);
+  assert.equal(plan.paths.length,2);
+  assert.deepEqual(Array.from(plan.slots,s=>s.path),[0,0,0,1]);
+  for(let i=0;i<times.length;i++) {
+    const expected=sample(other,times[i],2);
+    const slot=plan.slots[i];
+    assert.equal(slot.rank,expected.rank);
+    assert.equal(slot.settle,app.CoreRipple.settle(expected.rank));
+    assert.equal(plan.paths[slot.path].length,5403);
+  }
+  assert.notDeepEqual(plan.paths[0],plan.paths[1]);
 });

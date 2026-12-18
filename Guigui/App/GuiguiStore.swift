@@ -44,6 +44,7 @@ final class GuiguiStore: ObservableObject {
     @Published private(set) var checking = true
     @Published private(set) var restoreIssue: String?
     var canRetryRestore: Bool { restoreIssue != nil }
+    private let rippleSchedule = RippleScheduleSync()
     private let calendarQueue = DispatchQueue(label: "guigui.compute.calendar", qos: .userInitiated)
     @Published private(set) var profile: GuiguiProfile?
     @Published private(set) var chart: GuiguiChart?
@@ -171,7 +172,10 @@ final class GuiguiStore: ObservableObject {
     func start() async {
         guard !initialized else { return }
         initialized = true; checking = true
-        defer { checking = false }
+        defer {
+            checking = false
+            if session == nil, !canRetryRestore { rippleSchedule.clear() }
+        }
         do {
             let cached: GuiguiSession?
             do { cached = try GuiguiVault.load() }
@@ -312,6 +316,7 @@ final class GuiguiStore: ObservableObject {
     }
 
     private func clear() {
+        rippleSchedule.clear()
         sendTask?.cancel(); sendTask = nil; activeTurn = nil
         conversationCreation?.task.cancel(); conversationCreation = nil
         turnIssue = nil; thinkingProgress = nil; streaming.reset()
@@ -404,6 +409,7 @@ final class GuiguiStore: ObservableObject {
             if changed || profileRevision != response.profile_revision { resetShapes() }
             if changed { birthDetails = nil; birthDetailsIssue = nil }
             profile = response.profile; profileRevision = response.profile_revision; profileLoaded = true
+            rippleSchedule.update(profile: profile, deadline: session?.deadline)
             profileLoadIssue = nil
             if let completed = response.guide_completed, guideCompleted != true { guideCompleted = completed }
             if changed {

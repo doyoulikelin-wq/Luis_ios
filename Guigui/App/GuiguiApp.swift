@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct GuiguiApp: App {
     @StateObject private var store = GuiguiStore()
+    @State private var showRipple = false
     @StateObject private var character = GuiguiCharacterController()
     @Environment(\.scenePhase) private var scene
 
@@ -50,6 +51,23 @@ struct GuiguiApp: App {
             .tint(GuiguiStyle.ivory)
             .preferredColorScheme(.dark)
             .task { await store.start() }
+            .onOpenURL { url in
+                guard url.scheme == "guigui", url.host == "ripple" else { return }
+                showRipple = store.checking || (store.session != nil && (!store.profileLoaded || store.canReadBirth))
+            }
+            .onChange(of: store.checking) { _, checking in
+                if !checking && store.session == nil { showRipple = false }
+            }
+            .onChange(of: store.session?.token) { _, token in
+                if token == nil { showRipple = false }
+            }
+            .onChange(of: store.profileLoaded) { _, loaded in
+                if loaded && !store.canReadBirth { showRipple = false }
+            }
+            .sheet(isPresented: Binding(get: { showRipple && store.canReadBirth && store.session != nil },
+                                        set: { showRipple = $0 })) {
+                if let profile = store.profile { RipplePlayback(profile: profile).id(store.session?.token) }
+            }
             .onChange(of: scene) { _, phase in
                 if phase == .active { Task { await store.onForeground() } }
             }

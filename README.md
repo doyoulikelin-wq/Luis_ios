@@ -4,6 +4,7 @@
 
 ## 更改日志
 
+- 2026-12-19 · [水墨首页预览](Guigui/App/GuiguiRipplePreview.swift)改用同款行楷显示「宜动」「宜静」和「清七成」等中文成数，仅对展示值取整。新增[生辰核桌面小组件](Guigui/Island/RippleWidget.swift)，轻点星砂转动，点文字进入连续动画。17 项 Node 测试、4 项 Xcode 测试、默认模拟器测试构建和未签名 iOS Release 构建通过。iPhone Air 模拟器验证桌面交互和跨时辰刷新。
 - 2026-12-19 · [清浊显示](Guigui/Shape/Resources/core-ripple.js)先取较高占比再四舍五入，修正清、浊互补时相差 0.1 个百分点的问题。核对 1,441 个半名次位置（含两端）及 16 项 Node 测试，全部通过。
 - 2026-12-19 · [水墨首页预览](Guigui/App/GuiguiRipplePreview.swift)把流日、流时移到左上方日期下方，点整行可切换年、月、日、时。移除天平，只显示占比过半的清或浊及对应百分数，持平显示「平 50%」。宜动、宜静采用[演示夏行楷](https://github.com/maoken-fonts/slidefont)三字子集，校正字距与重心，随附 OFL 许可。16 项 Node 测试、四层换时与换日、iPhone Air 模拟器交互通过。
 - 2026-12-19 · [水墨首页预览](Guigui/App/GuiguiRipplePreview.swift)放大「清」「浊」，双盘天平随浊度倾斜。浊度显示一位小数，原评分同分时依次比较日时响应差、流时对各柱干支的响应差，仍相同则并列。两轮合成盘共测试 2,771,280 次相邻流时切换，显示重复从 109,220 次降至 1 次。15 项 Node 测试、示例盘连续 60 天换时及 iPhone Air、SE 三代模拟器首页交互通过。

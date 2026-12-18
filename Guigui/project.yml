@@ -43,7 +43,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Config/Guigui.entitlements
       configs:
         LocalDevice:
-          CODE_SIGN_ENTITLEMENTS: ""
+          CODE_SIGN_ENTITLEMENTS: Config/Ripple.entitlements
     info:
       path: Config/App-Info.plist
       properties:
@@ -53,6 +53,8 @@ targets:
         LSRequiresIPhoneOS: true
         UIApplicationSupportsIndirectInputEvents: true
         NSSupportsLiveActivities: true
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [guigui]
         ITSAppUsesNonExemptEncryption: false
         UIUserInterfaceStyle: Dark
         UIAppFonts: [GuiguiShoujin-Regular.ttf, GuiguiInkSong-Regular.ttf, GuiguiBrush-Regular.ttf, GuiguiXingkai-Regular.ttf]
@@ -64,11 +66,18 @@ targets:
   GuiguiIsland:
     type: app-extension
     platform: iOS
-    sources: [Shared, Island]
+    sources:
+      - Shared
+      - Island
+      - path: Shape/Resources/GuiguiXingkai-Regular.ttf
+        buildPhase: resources
+      - path: Shape/Resources/GuiguiXingkai-LICENSE.txt
+        buildPhase: resources
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: com.guoxue.guigui.island
+        CODE_SIGN_ENTITLEMENTS: Config/Ripple.entitlements
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
     info:
@@ -76,6 +85,7 @@ targets:
       properties:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleDisplayName: 癸癸
+        UIAppFonts: [GuiguiXingkai-Regular.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   GuiguiTests:

@@ -1,5 +1,5 @@
 // The selected layer determines geometry. Only today's day and hour
-// determine the preview's 清浊 reading, regardless of the selected layer.
+// determine the preview's clarity reading, regardless of the selected layer.
 (() => {
   // Keep the original opposing energy as the primary key. Break ties
   // by day/hour distance, then by the hourly stem/branch contrast on
@@ -42,10 +42,10 @@
     return rankCycle(pillars)[12*d+h%12];
   }
 
-  // Show the larger share. Guidance and animation still use the original rank.
-  function dominant(rank) {
-    const quality=rank<0.5 ? '清' : rank>0.5 ? '浊' : '平';
-    return {quality, share:Math.round(Math.max(rank,1-rank)*1000)/10};
+  // Round only the displayed complement. Guidance and motion keep the original rank.
+  function clarityText(rank) {
+    const tenths=Math.round(10-rank*10);
+    return tenths===0 ? '清不足一成' : '清'+'一二三四五六七八九十'[tenths-1]+'成';
   }
 
   function settle(rank) { return rank>=2/3; }
@@ -89,6 +89,36 @@
       for(let j=0;j<3;j++) out[i*3+j] = (xyz[k*3+j-3]*(1-fraction)+xyz[k*3+j]*fraction)/r;
     }
     return out;
+  }
+
+  // WidgetKit needs future civil-time boundaries. Evaluate just the isolated
+  // day layer once per distinct day, leaving the interactive clock untouched.
+  function widgetSchedule(input, times) {
+    const chart=TaoModel.chart(input), ranks=rankCycle(chart.pillars);
+    const driveConfig={...TAO_DATA.examples.legacyDrive,...chart.profile.candidate};
+    delete driveConfig.mapping_mode;
+    delete driveConfig.birth_profiles;
+    const paths=[], days=new Map();
+    const slots=times.map(time=>{
+      const flow=TaoModel.pillarsAt(time);
+      const [,,day,hour]=BaziEncodingV05.indices(flow);
+      if(!days.has(day)){
+        const {params}=FlowExperiment.evaluate({
+          birthPillars:chart.pillars, birthParameters:chart.parameters, driveConfig,
+          dayunPillar:null, flowPillars:flow, enabled:[false,false,false,true,false]
+        });
+        const xyz=normalize(FlowExperiment.integrateSync(params,600,90).points);
+        const path=[];
+        // One complete 3D point out of every five, signed bytes encoded as UInt8.
+        for(let i=0;i<xyz.length;i+=15)
+          for(let j=0;j<3;j++) path.push(Math.round(127*xyz[i+j])&255);
+        days.set(day,paths.length);
+        paths.push(path);
+      }
+      const rank=ranks[12*day+hour%12];
+      return {path:days.get(day), rank, settle:settle(rank)};
+    });
+    return {paths,slots};
   }
 
   function sprite() {
@@ -226,5 +256,5 @@
       refresh();
     };
   }
-  globalThis.CoreRipple = {sample, orbit, settle, dominant, turbidity, rankCycle, flowRate};
+  globalThis.CoreRipple = {sample, widgetSchedule, orbit, settle, clarityText, turbidity, rankCycle, flowRate};
 })();
