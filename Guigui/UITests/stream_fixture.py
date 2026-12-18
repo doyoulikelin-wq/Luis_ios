@@ -229,6 +229,11 @@ class ChatFixture(BaseHTTPRequestHandler):
         try:
             self.wfile.write(b": heartbeat\r\n\r\n")
             event("start", {"client_id": key})
+            if content == "ripple followup":
+                assistant.update(content="重复引用时辰" if "shape_context" in body else "本轮没有重复引用", citations=[])
+                event("delta", {"text": assistant["content"]})
+                event("done", reply)
+                return
             if "shape_context" in body:
                 event("delta", {"text": assistant["content"]})
                 event("done", reply)

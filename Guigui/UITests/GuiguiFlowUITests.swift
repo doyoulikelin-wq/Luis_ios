@@ -275,10 +275,47 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(back)
     }
 
+    func testRippleAskPinsReadingBeforeSending() {
+        launchStreamFixture(birthMode: "known", ripple: true)
+        let ask = app.buttons["ripple.ask"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 15))
+        XCTAssertEqual(ask.label, "问癸癸")
+        XCTAssertEqual(app.buttons["ripple.chat"].label, "癸癸")
+        let guidance = app.staticTexts["ripple.guidance"]
+        let clarity = app.staticTexts["ripple.clarity"]
+        XCTAssertGreaterThan(ask.frame.midY, guidance.frame.midY)
+        XCTAssertEqual(ask.frame.midX, app.frame.midX, accuracy: 2)
+        let text = "为什么这个时辰\(guidance.label)？\(clarity.label)是什么意思？"
+        let suffix = "\(guidance.label) · \(clarity.label)"
+        snapshot("问癸癸入口")
+        tap(ask)
+        let field = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        let remove = app.buttons["移除时辰引用"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 6))
+        XCTAssertEqual(field.value as? String, text)
+        let tag = app.staticTexts["chat.shape.attachment"].firstMatch.label
+        XCTAssertTrue(tag.hasSuffix(suffix))
+        snapshot("时辰引用")
+        tap(remove)
+        XCTAssertFalse(app.buttons["chat.send"].isEnabled)
+        tap(app.buttons["ripple.back"])
+        tap(ask)
+        tap(app.buttons["chat.send"])
+        let saved = app.staticTexts["chat.ripple.reading"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 12))
+        XCTAssertEqual(saved.label, tag)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.shape.open.")).firstMatch.exists)
+        snapshot("时辰问答回显")
+        field.tap()
+        field.typeText("ripple followup")
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(app.staticTexts["本轮没有重复引用"].waitForExistence(timeout: 8))
+    }
+
     func testRippleWithoutBirthProfile() {
         launchStreamFixture(birthMode: "empty", ripple: true)
         XCTAssertTrue(app.buttons["ripple.complete"].waitForExistence(timeout: 8))
-        XCTAssertFalse(app.buttons["ripple.period"].exists || app.webViews.firstMatch.exists)
+        XCTAssertFalse(app.buttons["ripple.period"].exists || app.webViews.firstMatch.exists || app.buttons["ripple.ask"].exists)
         tap(app.buttons["ripple.complete"])
         closeSettings()
         tap(app.buttons["ripple.chat"])

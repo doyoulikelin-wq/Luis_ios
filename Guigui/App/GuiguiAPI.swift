@@ -174,6 +174,19 @@ struct GuiguiShapeContext: Codable, Equatable {
     var channel: String?
     var target_slot: Int?
     var split: Bool?
+    // A ripple reading refers to a captured day/hour, never the selected orbit layer.
+    var day: String?
+    var clarity: String?
+    var settle: Bool?
+
+    var isRipple: Bool { layer == "ripple" && screen == "ripple" }
+
+    var prefill: String {
+        if isRipple, let settle, let clarity {
+            return "为什么这个时辰\(settle ? "宜静" : "宜动")？\(clarity)是什么意思？"
+        }
+        return "为我解答这个信息。"
+    }
 
     var observedDate: Date? {
         let iso = ISO8601DateFormatter()
@@ -182,6 +195,9 @@ struct GuiguiShapeContext: Codable, Equatable {
     }
 
     var label: String {
+        if isRipple, let day, let pillar, let settle, let clarity {
+            return "\(day)日 · \(pillar)时 · \(settle ? "宜静" : "宜动") · \(clarity)"
+        }
         let name = ["natal":"生辰核","dayun":"大运","year":"流年","month":"流月","day":"流日","hour":"流时"][layer] ?? "星图"
         if layer == "natal" { return element.map { name + " · " + $0 + "行" } ?? name }
         let date = DateFormatter()

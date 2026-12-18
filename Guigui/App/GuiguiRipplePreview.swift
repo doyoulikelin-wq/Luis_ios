@@ -68,6 +68,24 @@ struct GuiguiRipplePreview: View {
                         Text("暂时无法绘制生辰核").font(song(18))
                     } else if let reading {
                         summary(reading, compact: compact)
+                        if let scope = store.shapeScope {
+                            Button {
+                                let reference = GuiguiShapeContext(profile_revision: scope.revision, layer: "ripple",
+                                    observed_at: reading.observedAt, timezone: reading.timezone, screen: "ripple",
+                                    pillar: reading.hour, day: reading.day, clarity: reading.clarity, settle: reading.settle)
+                                store.rememberShape(reference, scope: scope, explicit: true)
+                                onChat()
+                            } label: {
+                                Text("问癸癸").font(song(compact ? 16 : 17)).tracking(1)
+                                    .padding(.horizontal, 19).frame(height: compact ? 32 : 35)
+                                    .background(GuiguiStyle.ivory.opacity(0.07), in: Capsule())
+                                    .overlay(Capsule().strokeBorder(GuiguiStyle.ivory.opacity(0.38), lineWidth: 0.6))
+                                    .frame(height: 44).contentShape(Capsule())
+                            }
+                            .disabled(store.loadingMessages || store.sending)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("ripple.ask")
+                        }
                     } else {
                         ProgressView()
                     }
@@ -76,7 +94,7 @@ struct GuiguiRipplePreview: View {
                 .padding(.horizontal, margin)
                 .padding(.bottom, compact ? 10 : 21)
                 HStack(spacing: 0) {
-                    link("问癸癸", "ripple.chat", onChat)
+                    link("癸癸", "ripple.chat", onChat)
                     rule
                     link("命盘", "home.birth", onBirth)
                     rule
@@ -288,6 +306,8 @@ struct RipplePlayback: View {
 }
 
 private struct RippleReading {
+    let observedAt: String
+    let timezone: String
     let day: String
     let hour: String
     let index: Int
@@ -322,13 +342,15 @@ private struct RippleWeb: UIViewRepresentable {
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let payload = message.body as? [String: Any], let i = payload["index"] as? Int, i == index else { return }
-            guard let pillar = payload["pillar"] as? String, let day = payload["day"] as? String,
+            guard let observedAt = payload["observed_at"] as? String,
+                  let pillar = payload["pillar"] as? String, let day = payload["day"] as? String,
                   let hour = payload["hour"] as? String, let settle = payload["settle"] as? Bool,
                   let clarity = payload["clarity"] as? String, clarity.hasPrefix("清"), clarity.hasSuffix("成") else {
                 report(nil)
                 return
             }
-            report(RippleReading(day: day, hour: hour, index: i, pillar: pillar,
+            report(RippleReading(observedAt: observedAt, timezone: TimeZone.current.identifier,
+                                 day: day, hour: hour, index: i, pillar: pillar,
                                  settle: settle, clarity: clarity))
         }
     }

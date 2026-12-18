@@ -144,8 +144,8 @@ final class GuiguiStore: ObservableObject {
         reference.mode = explicit ? "explicit" : "implicit"
         shapeCandidate = reference
         shapeRemoved = false
-        if explicit && draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            draft = "为我解答这个信息。"
+        if explicit && (isShapePrefill || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+            draft = context.prefill
             isShapePrefill = true
         }
     }
@@ -156,7 +156,7 @@ final class GuiguiStore: ObservableObject {
     }
 
     private func leaveShapeThread() {
-        if let thread { rememberedShapes[thread.id] = (shapeCandidate, shapeRemoved, messages.last?.id) }
+        if let thread { rememberedShapes[thread.id] = (shapeCandidate?.isRipple == true ? nil : shapeCandidate, shapeRemoved, messages.last?.id) }
         shapeCandidate = nil; shapeRemoved = false
     }
 
@@ -610,7 +610,7 @@ final class GuiguiStore: ObservableObject {
             if let prior = rememberedShapes[conversation.id], prior.lastMessage == result.messages.last?.id {
                 shapeCandidate = prior.value; shapeRemoved = prior.removed
             } else if let last = result.messages.last(where: { $0.role == "user" && $0.hasShapeField }),
-                      var reference = last.shape_context, accepts(reference) {
+                      var reference = last.shape_context, !reference.isRipple, accepts(reference) {
                 reference.mode = "implicit"
                 shapeCandidate = reference
             }
@@ -692,7 +692,11 @@ final class GuiguiStore: ObservableObject {
                 guard activeTurn == run, session?.token == token else { return }
                 messages.removeAll { $0.id == attempt.id || $0.id == reply.user_message.id || $0.id == reply.message.id }
                 messages.append(reply.user_message); messages.append(reply.message)
-                if shapeCandidate == attempt.shape, shapeCandidate?.mode == "explicit" { shapeCandidate?.mode = "implicit" }
+                if shapeCandidate == attempt.shape, let shape = attempt.shape, shape.mode == "explicit" {
+                    // The server resolves follow-ups from the prior answer, even after a clock change.
+                    if shape.isRipple { shapeCandidate = nil }
+                    else { shapeCandidate?.mode = "implicit" }
+                }
                 if attempt.suppressShape { shapeRemoved = false }
                 streaming.reset()
                 self.attempt = nil
@@ -757,7 +761,7 @@ final class GuiguiStore: ObservableObject {
                 // still checks authentication and reads the current account profile itself.
                 try Task.checkCancellation()
                 guard session?.token == token else { throw CancellationError() }
-                if shape?.mode == "explicit" { throw GuiguiFailure.local("暂时无法核对这张星图的生辰资料，请重试。") }
+                if shape?.mode == "explicit" { throw GuiguiFailure.local("暂时无法核对引用的生辰资料，请重试。") }
                 return try await GuiguiAPI.streamAnswer(conversation: conversation, token: token,
                                                         body: body, onProgress: onProgress, onText: onText)
             }
@@ -765,7 +769,7 @@ final class GuiguiStore: ObservableObject {
             if let shape, shape.profile_revision == snapshot.profile_revision, accepts(shape) {
                 body["shape_context"] = try GuiguiAPI.json(shape)
             } else if shape?.mode == "explicit" {
-                throw GuiguiFailure.local("生辰资料已更改，请重新查看星图后再提问。")
+                throw GuiguiFailure.local("生辰资料已更改，请重新查看后再提问。")
             }
             if let profile = snapshot.profile, profile.isComplete,
                let fresh = try? await calculate(profile), fresh.validUntil > Date(),

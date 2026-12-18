@@ -927,7 +927,7 @@ private struct GuiguiHome: View {
                     Spacer()
                     Button { store.removeShape() } label: {
                         Image(systemName: "xmark.circle").frame(width: 44, height: 36)
-                    }.accessibilityLabel("移除星图引用").accessibilityIdentifier("chat.shape.remove")
+                    }.accessibilityLabel(ref.isRipple ? "移除时辰引用" : "移除星图引用").accessibilityIdentifier("chat.shape.remove")
                 }
                 .padding(.horizontal, 20).accessibilityIdentifier("chat.shape.attachment")
             }
@@ -1034,13 +1034,18 @@ private struct GuiguiTranscript: View {
                                         Text(verbatim: message.content).textSelection(.enabled).padding(.vertical, 10).padding(.horizontal, 14)
                                             .background(GuiguiStyle.bubble, in: RoundedRectangle(cornerRadius: 17))
                                     }
-                                    if let ref = message.shape_context {
-                                        Button { onShape(ref) } label: {
-                                            Label(store.accepts(ref) ? ref.label : ref.label + " · 资料已更改", systemImage: "sparkles")
-                                                .font(.footnote).frame(minHeight: 38)
+                                    if let ref = message.shape_context, !ref.isRipple || ref.mode == "explicit" {
+                                        let tag = store.accepts(ref) ? ref.label : ref.label + " · 资料已更改"
+                                        if ref.isRipple {
+                                            Text(tag).font(.footnote).foregroundStyle(GuiguiStyle.secondary)
+                                                .accessibilityIdentifier("chat.ripple.reading")
+                                        } else {
+                                            Button { onShape(ref) } label: {
+                                                Label(tag, systemImage: "sparkles").font(.footnote).frame(minHeight: 38)
+                                            }
+                                            .disabled(!store.accepts(ref))
+                                            .accessibilityIdentifier("chat.shape.open." + message.id)
                                         }
-                                        .disabled(!store.accepts(ref))
-                                        .accessibilityIdentifier("chat.shape.open." + message.id)
                                     }
                                 }
                             }
