@@ -27,7 +27,7 @@
 
 每日简报按设备所在地 23:00 换日。App 在前台时定时刷新，恢复运行时核对时区和有效期。取子初的月支、日支确定建除十二值日及基础分，再结合本命日柱与流日的生克、合冲害调整分数和短语。暂时无法排盘时显示通用运势。分值是首页展示规则，与 GX 取用排名独立。仅在资料完整并取得本命日柱后，发消息时随档案版本传递当日的 `daily_fortune`，包含流日干支、时区、整数分和宜、不宜各两条四字短语。
 
-常规构建使用 `/guigui/api/v1` 的线上服务。登录和完整聊天需要账号与网络。排盘后，客户端按可用信息附带 `profile_revision`、`analysis_input`、`observation_context` 和 `shape_context`。喜用排名请求 `POST /analysis`，对话请求 `POST /conversations/{id}/messages`。
+常规构建使用 `/guigui/api/v1` 的线上服务。App 每次通过服务端身份验证，登录有效期就延长到当时起的 90 天。断网时保留钥匙串凭据，恢复连接后再确认会话。登录和完整聊天需要账号与网络。排盘后，客户端按可用信息附带 `profile_revision`、`analysis_input`、`observation_context` 和 `shape_context`。喜用排名请求 `POST /analysis`，对话请求 `POST /conversations/{id}/messages`。
 
 排查一条回答的出处时，先查看流式 `progress.sources` 和最终 `done.message.citations`。客户端的 `GuiguiCitation` 显示 `book` 和 `chapter`。模型测试、资料评注及索引核对在 [Luis_alg 的服务端](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/server) 进行，可对照 [LLM 说明](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/llm) 与 [资料目录](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/materials)。更改服务端引用结构时需兼容已保存的历史对话。
 

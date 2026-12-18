@@ -168,6 +168,27 @@ final class GuiguiAccountUITests: XCTestCase {
         return try XCTUnwrap(entries.first { $0["username"] as? String == username }?["interaction_count"] as? Int)
     }
 
+    @MainActor func testOfflineRelaunchResumesWithoutEnteringCredentials() async throws {
+        let phone = "139" + String(Int.random(in: 10000000...99999999))
+        let name = "resume" + phone.suffix(7)
+        let (status, _) = try await service("register", body: ["phone": phone, "username": name, "password": passphrase])
+        XCTAssertEqual(status, 200)
+        login(phone, name, passphrase)
+        openSettings()
+        let port = try XCTUnwrap(app.launchEnvironment["GUIGUI_STREAM_TEST_PORT"])
+        app.terminate()
+        app.launchEnvironment["GUIGUI_STREAM_TEST_PORT"] = "0"
+        app.launch()
+        XCTAssertTrue(get("session.retry").waitForExistence(timeout: 18))
+        XCTAssertFalse(get("login.username").exists)
+
+        app.terminate()
+        app.launchEnvironment["GUIGUI_STREAM_TEST_PORT"] = port
+        app.launch()
+        XCTAssertTrue(get("home.settings").waitForExistence(timeout: 15))
+        XCTAssertFalse(get("login.username").exists)
+    }
+
     @MainActor func testGuideProfilePersistenceAndReplay() async throws {
         let phone = "139" + String(Int.random(in: 10000000...99999999))
         let name = "guide" + phone.suffix(7)

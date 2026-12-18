@@ -42,7 +42,8 @@ final class GuiguiStore: ObservableObject {
     private var consentRevision = UUID()
     private var pendingConsentWrite: UUID?
     @Published private(set) var checking = true
-    @Published private(set) var canRetryRestore = false
+    @Published private(set) var restoreIssue: String?
+    var canRetryRestore: Bool { restoreIssue != nil }
     private let calendarQueue = DispatchQueue(label: "guigui.compute.calendar", qos: .userInitiated)
     @Published private(set) var profile: GuiguiProfile?
     @Published private(set) var chart: GuiguiChart?
@@ -103,7 +104,7 @@ final class GuiguiStore: ObservableObject {
     @Published private(set) var shapeCandidate: GuiguiShapeContext?
     private var shapeRemoved = false
     private var rememberedShapes: [String: (value: GuiguiShapeContext?, removed: Bool, lastMessage: String?)] = [:]
-    private var expiryTask: Task<Void, Never>?
+    private var sessionCheck: UUID?
     private var refreshTask: Task<Void, Never>?
     private var selection = UUID()
     private var analysisID = UUID()
@@ -154,21 +155,44 @@ final class GuiguiStore: ObservableObject {
         shapeCandidate = nil; shapeRemoved = false
     }
 
+    // Other authenticated requests also renew the server session. Even an old
+    // 72-hour Keychain deadline may now describe a valid, renewed token.
+    private func validate(_ saved: GuiguiSession) async throws -> GuiguiSession {
+        let me = try await GuiguiAPI.request(GuiguiAPI.Me.self, "GET", ["me"], token: saved.token)
+        guard me.username == saved.username else {
+            throw GuiguiFailure.http(401, "invalid_session", "登录账号不匹配，请重新登录。")
+        }
+        let updated = GuiguiSession(token: saved.token, expires_at: me.expires_at, username: me.username,
+                                    phone: me.phone, role: me.role)
+        guard updated.isRegistered, updated.deadline != nil else { throw GuiguiFailure.local("登录信息无效。") }
+        return updated
+    }
+
     func start() async {
         guard !initialized else { return }
-        initialized = true; canRetryRestore = false; checking = true
+        initialized = true; checking = true
         defer { checking = false }
         do {
-            guard let saved = try GuiguiVault.load() else { return }
-            guard saved.isRegistered, let deadline = saved.deadline, deadline > Date() else { GuiguiVault.remove(); return }
-            let me = try await GuiguiAPI.request(GuiguiAPI.Me.self, "GET", ["me"], token: saved.token)
-            guard me.username == saved.username else { GuiguiVault.remove(); return }
-            let valid = GuiguiSession(token: saved.token, expires_at: me.expires_at, username: me.username, phone: me.phone, role: me.role)
+            let cached: GuiguiSession?
+            do { cached = try GuiguiVault.load() }
+            catch is DecodingError {
+                restoreIssue = nil
+                self.error = "无法读取已保存的登录信息，请重新登录。"
+                return
+            }
+            guard let saved = cached else { restoreIssue = nil; return }
+            guard saved.isRegistered else { GuiguiVault.remove(); restoreIssue = nil; return }
+            let valid = try await validate(saved)
+            guard session == nil else { return }
             try install(valid)
             Task { await loadProfile() }
         } catch {
-            if case GuiguiFailure.http(401, _, _) = error { GuiguiVault.remove() }
-            else { self.error = error.localizedDescription; initialized = false; canRetryRestore = true }
+            guard session == nil else { return }
+            if (error as? GuiguiFailure)?.invalidatesSession == true {
+                GuiguiVault.remove(); restoreIssue = nil
+            } else {
+                initialized = false; restoreIssue = error.localizedDescription
+            }
         }
     }
 
@@ -235,23 +259,17 @@ final class GuiguiStore: ObservableObject {
 
     private func install(_ valid: GuiguiSession) throws {
         guard valid.isRegistered else { throw GuiguiFailure.local("请使用手机号注册的新账号登录。") }
-        guard let expiry = valid.deadline, expiry > Date() else {
-            throw GuiguiFailure.local("登录已过期，请重新登录。")
+        guard valid.deadline != nil else {
+            throw GuiguiFailure.local("登录信息无效。")
         }
         if let previous = session, previous.token != valid.token { clear() }
         try GuiguiVault.save(valid)
-        session = valid; canRetryRestore = false; initialized = true
+        session = valid; restoreIssue = nil; initialized = true
         usageConsent = false; consentLoaded = false
         GuiguiUsage.shared.setConsent(false, token: valid.token)
         Task { await refreshUsageConsent() }
         islandEnabled = UserDefaults.standard.object(forKey: islandKey(valid.username)) as? Bool ?? false
         hapticsEnabled = UserDefaults.standard.object(forKey: "guigui.haptics." + valid.username) as? Bool ?? true
-        expiryTask?.cancel()
-        expiryTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(max(0, expiry.timeIntervalSinceNow)))
-            guard !Task.isCancelled, self?.session?.token == valid.token else { return }
-            self?.clear()
-        }
     }
 
     private func islandKey(_ username: String) -> String { "guigui.islandEnabled." + username }
@@ -269,12 +287,24 @@ final class GuiguiStore: ObservableObject {
     }
 
     func onForeground() async {
+        if canRetryRestore { await start(); return }
         guard let session else { return }
-        if session.deadline.map({ $0 <= Date() }) ?? true { clear(); return }
+        let check = UUID()
+        sessionCheck = check
         if profileLoaded { refreshDailyFortune(natalDay: fortuneNatalDay) }
         if let chart, chart.validUntil <= Date() || chart.observationZone != TimeZone.current.identifier {
             refreshTask?.cancel(); analysisID = UUID()
             self.chart = nil; analysis = nil; analysisBusy = false
+        }
+        do {
+            let updated = try await validate(session)
+            guard sessionCheck == check, self.session?.token == session.token else { return }
+            try GuiguiVault.save(updated)
+            self.session = updated
+        } catch {
+            guard sessionCheck == check else { return }
+            _ = scoped(error, token: session.token)
+            return
         }
         await refreshUsageConsent()
         guard self.session?.token == session.token else { return }
@@ -285,7 +315,7 @@ final class GuiguiStore: ObservableObject {
         sendTask?.cancel(); sendTask = nil; activeTurn = nil
         conversationCreation?.task.cancel(); conversationCreation = nil
         turnIssue = nil; thinkingProgress = nil; streaming.reset()
-        expiryTask?.cancel(); refreshTask?.cancel(); profileOperation?.task.cancel()
+        sessionCheck = nil; refreshTask?.cancel(); profileOperation?.task.cancel()
         fortuneTask?.cancel(); dailyFortune = nil; fortuneNatalDay = nil
         profileOperation = nil; profileRevision = nil; guideCompleted = nil; resetShapes()
         GuiguiVault.remove()
@@ -301,7 +331,7 @@ final class GuiguiStore: ObservableObject {
 
     private func scoped(_ issue: Error, token: String) -> String? {
         guard token == session?.token, !(issue is CancellationError) else { return nil }
-        if case GuiguiFailure.http(401, _, _) = issue {
+        if (issue as? GuiguiFailure)?.invalidatesSession == true {
             clear(); error = "登录已过期，请重新登录。"; return nil
         }
         return issue.localizedDescription

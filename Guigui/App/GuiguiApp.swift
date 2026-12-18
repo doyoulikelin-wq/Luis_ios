@@ -9,7 +9,31 @@ struct GuiguiApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if store.checking {
+                if let issue = store.restoreIssue {
+                    VStack(spacing: 18) {
+                        Text("登录状态已保留").font(.headline)
+                        Text(issue).multilineTextAlignment(.center)
+                        Text("稍后将自动重试。")
+                            .foregroundStyle(GuiguiStyle.secondary)
+                        if store.checking { ProgressView() }
+                        else {
+                            Button("重新连接") { Task { await store.start() } }
+                                .accessibilityIdentifier("session.retry")
+                        }
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(GuiguiStyle.stage)
+                    .task(id: scene) {
+                        guard scene == .active else { return }
+                        var delay = 5
+                        while !Task.isCancelled {
+                            try? await Task.sleep(for: .seconds(delay))
+                            guard !Task.isCancelled, store.canRetryRestore else { return }
+                            await store.start()
+                            delay = min(delay * 2, 60)
+                        }
+                    }
+                } else if store.checking {
                     VStack(spacing: 24) {
                         GuiguiCharacterView(controller: character).frame(width: 110, height: 125)
                         ProgressView()
@@ -184,9 +208,6 @@ private struct GuiguiLogin: View {
                     Button("忘记密码？") { switchMode(.recover) }
                         .font(.subheadline).foregroundStyle(GuiguiStyle.secondary)
                         .disabled(submitting).accessibilityIdentifier("login.recover")
-                }
-                if store.canRetryRestore {
-                    Button("重试已有登录") { Task { await store.start() } }.disabled(submitting)
                 }
             }.padding(.horizontal, 25).padding(.vertical, 26).frame(maxWidth: 500)
             .frame(maxWidth: .infinity)
@@ -568,6 +589,10 @@ private struct GuiguiHome: View {
             syncIsland()
         }
         .onChange(of: store.session?.token) { _, _ in syncIsland() }
+        .onChange(of: store.session?.expires_at) { _, _ in
+            boundToken = nil
+            syncIsland()
+        }
         .onChange(of: store.chart?.validUntil) { _, _ in syncIsland() }
         .onChange(of: favorable) { _, _ in syncIsland() }
         .onChange(of: store.islandEnabled) { _, _ in syncIsland() }

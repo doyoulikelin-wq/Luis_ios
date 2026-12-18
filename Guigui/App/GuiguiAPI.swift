@@ -291,6 +291,12 @@ struct GuiguiAnalysis: Decodable {
 enum GuiguiFailure: LocalizedError {
     case local(String)
     case http(Int, String, String)
+
+    var invalidatesSession: Bool {
+        guard case let .http(401, code, _) = self else { return false }
+        return code == "session_expired" || code == "session_required" || code == "invalid_session"
+    }
+
     var errorDescription: String? {
         switch self {
         case let .local(text), let .http(_, _, text): return text
@@ -308,14 +314,20 @@ struct GuiguiAPI {
     #else
     static let base = URL(string: "https://8.160.185.134/guigui/api/v1")!
     #endif
-    static let session: URLSession = {
+    #if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
+    static var session = makeSession()
+    #else
+    static let session = makeSession()
+    #endif
+
+    private static func makeSession() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 210
         config.timeoutIntervalForResource = 230
         config.urlCache = nil
         config.httpCookieStorage = nil
         return URLSession(configuration: config)
-    }()
+    }
 
     struct Me: Decodable { let username: String; let expires_at: String; let phone: String; let role: String }
     struct Consent: Decodable { let enabled: Bool }
@@ -372,6 +384,7 @@ struct GuiguiAPI {
         guard let endpoint = components?.url else { throw GuiguiFailure.local("接口地址无效。") }
         var req = URLRequest(url: endpoint)
         req.httpMethod = method
+        if path == ["me"] { req.timeoutInterval = 12 }
         if path == ["analytics", "consent"], let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String {
             req.setValue(build, forHTTPHeaderField: "X-Guigui-Build")
         }
