@@ -52,7 +52,7 @@ function refresh(index) {
     const data = CoreRipple.sample(chart,time,index);
     show(data);
     shown = index+pillar;
-    bridge.postMessage({index, pillar, band:CoreRipple.band(data.rank)});
+    bridge.postMessage({index, pillar, band:CoreRipple.band(data.rank), motion:Math.round(100*data.rank)});
   } catch {
     bridge.postMessage({index});
   }

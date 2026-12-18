@@ -149,6 +149,7 @@ struct GuiguiRipplePreview: View {
 
     private func summary(_ value: RippleReading, compact: Bool) -> some View {
         let state = ["平稳", "轻动", "脉动"][value.band]
+        let percent = value.band == 0 ? 100 - value.motion : value.motion
         let stamp = names[value.index] + " · " + value.pillar
         return VStack(alignment: .leading, spacing: 0) {
             Menu {
@@ -178,8 +179,13 @@ struct GuiguiRipplePreview: View {
                 .alert("怎么看生辰核", isPresented: $explaining) {
                     Button("知道了", role: .cancel) {}
                 } message: {
-                    Text("轨迹明亮、连贯，表示流盘作用较轻。出现成串的尖峰时，不妨先停一拍。\n\n用同一张命盘比较六十组干支，\(stamp) 的作用\(["较轻", "居中", "较强"][value.band])。这是节奏提醒，不判断情绪或吉凶。")
+                    Text("\(stamp)　平稳 \(100 - value.motion)% · 波动 \(value.motion)%\n\n把这张命盘与六十组干支逐一比较，作用越强，波动值越高。平稳时显示平稳值，轻动和脉动时显示波动值。\n\n亮起的一小段会沿轨迹前进，经过后回落。数字仅表示相对强度，供你把握节奏。")
                 }
+                Text(verbatim: "\(percent)%")
+                    .font(.custom("SnellRoundhand-Bold", fixedSize: compact ? 39 : 46))
+                    .padding(.leading, 9)
+                    .accessibilityLabel((value.band == 0 ? "平稳" : "波动") + "\(percent)%")
+                    .accessibilityIdentifier("ripple.percent")
             }
             Text(advice[value.index][value.band]).font(song(compact ? 15 : 16)).tracking(0.6)
                 .foregroundStyle(GuiguiStyle.ivory.opacity(0.84))
@@ -192,6 +198,7 @@ private struct RippleReading {
     let index: Int
     let pillar: String
     let band: Int
+    let motion: Int
 }
 
 private struct RippleWeb: UIViewRepresentable {
@@ -220,11 +227,12 @@ private struct RippleWeb: UIViewRepresentable {
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let payload = message.body as? [String: Any], let i = payload["index"] as? Int, i == index else { return }
-            guard let pillar = payload["pillar"] as? String, let band = payload["band"] as? Int, (0...2).contains(band) else {
+            guard let pillar = payload["pillar"] as? String, let band = payload["band"] as? Int, (0...2).contains(band),
+                  let motion = payload["motion"] as? Int, (0...100).contains(motion) else {
                 report(nil)
                 return
             }
-            report(RippleReading(index: i, pillar: pillar, band: band))
+            report(RippleReading(index: i, pillar: pillar, band: band, motion: motion))
         }
     }
 

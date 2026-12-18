@@ -181,6 +181,9 @@ final class GuiguiFlowUITests: XCTestCase {
         let back = app.buttons["ripple.back"]
         XCTAssertTrue(period.waitForExistence(timeout: 15))
         XCTAssertTrue(period.label.hasPrefix("流日 · "))
+        let percentage = app.staticTexts["ripple.percent"]
+        XCTAssertTrue(percentage.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(percentage.frame.minX, app.buttons["home.ripple.info"].frame.maxX)
         XCTAssertFalse(app.buttons["guigui.character"].exists)
         snapshot("水墨首页")
         let orbit = app.webViews.firstMatch
@@ -210,6 +213,10 @@ final class GuiguiFlowUITests: XCTestCase {
             tap(app.buttons[name].firstMatch)
             let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", name), object: period)
             XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
+            let percent = percentage.label
+            let number = Int(percent.filter(\.isNumber)) ?? -1
+            XCTAssertTrue((0...100).contains(number) && percent.contains("%"))
+            XCTAssertTrue(percent.hasPrefix(app.staticTexts["平稳"].exists ? "平稳" : "波动"))
         }
         tap(chat)
         XCTAssertTrue(app.buttons["home.history"].waitForExistence(timeout: 5))
