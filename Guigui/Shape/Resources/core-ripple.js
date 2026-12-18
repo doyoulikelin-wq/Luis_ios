@@ -44,9 +44,8 @@
 
   // Show the larger share. Guidance and animation still use the original rank.
   function dominant(rank) {
-    const tenths=Math.round(rank*1000);
-    const quality=tenths<500 ? '清' : tenths>500 ? '浊' : '平';
-    return {quality, share:Math.max(tenths,1000-tenths)/10};
+    const quality=rank<0.5 ? '清' : rank>0.5 ? '浊' : '平';
+    return {quality, share:Math.round(Math.max(rank,1-rank)*1000)/10};
   }
 
   function settle(rank) { return rank>=2/3; }

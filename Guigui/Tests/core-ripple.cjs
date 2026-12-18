@@ -72,6 +72,7 @@ test('successive hours resolve on the studio chart without reordering distinct o
 test('display the dominant share, including the two sides of 50% and an exact tie',()=>{
   const {dominant}=app.CoreRipple;
   for(const [rank,quality,share] of [
+    [0.0125,'清',98.8],[0.9875,'浊',98.8],
     [0.14,'清',86],[719/1440,'清',50.1],[0.5,'平',50],
     [721/1440,'浊',50.1],[0.976,'浊',97.6]
   ]) {
