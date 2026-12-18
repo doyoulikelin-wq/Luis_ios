@@ -17,6 +17,7 @@
 		1F54E6F6BF364A5F1565622D /* EvolutionSpeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40A7E332540B7353E3EB1DB3 /* EvolutionSpeed.swift */; };
 		20220B488D41F00E0CEF2473 /* GuiguiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EDBA70294AFB729DDC7862E /* GuiguiApp.swift */; };
 		D8429F3C581F981E295B055C /* GuiguiFortuneHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DB188E1EB9FE95E2B518165 /* GuiguiFortuneHeader.swift */; };
+		7E97D98ABBB315DB0C38FBAC /* GuiguiRipplePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A1D02E86D8860D0F3EA843C /* GuiguiRipplePreview.swift */; };
 		D5F8F38DBE893FB3465944AE /* GuiguiInkDispersion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 337BB3F0BD4CAD5ABBA0925F /* GuiguiInkDispersion.swift */; };
 		0DD7F9ACB1D77FD3C8886024 /* GuiguiInkDispersion.metal in Sources */ = {isa = PBXBuildFile; fileRef = F0FF3CCFEACC17BBA59247D4 /* GuiguiInkDispersion.metal */; };
 		3524ECDE6341AF8E3AC1AEDE /* GuiguiAdminView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C283C6216EA49439B5CC7D19 /* GuiguiAdminView.swift */; };
@@ -58,10 +59,12 @@
 		E60017A493F1F40A2D4A0215 /* volume.js in Resources */ = {isa = PBXBuildFile; fileRef = 2E696A521EDEA02E8A27AFD2 /* volume.js */; };
 		DEBB05DA7EA049C1C301B797 /* renderer.js in Resources */ = {isa = PBXBuildFile; fileRef = 28A53F80E4901E4288C044B1 /* renderer.js */; };
 		186B3907DD6BE0BEA0FAFCD6 /* natal-sky.html in Resources */ = {isa = PBXBuildFile; fileRef = EFEF4E6EAC42977867C692F5 /* natal-sky.html */; };
+		B02DFE09CEFCC74A01183FFB /* core-ripple.html in Resources */ = {isa = PBXBuildFile; fileRef = E49F85DBCE97BD3FB947A868 /* core-ripple.html */; };
 		36A9239D3D397AB32FAA07A8 /* natal-sky.css in Resources */ = {isa = PBXBuildFile; fileRef = 60681C3CEDB969C0449D739E /* natal-sky.css */; };
 		633DF980F854AD049092A615 /* shape-paper.png in Resources */ = {isa = PBXBuildFile; fileRef = 96A79A86E60D4B5197678CCE /* shape-paper.png */; };
 		4023F0F266334AF2B333990B /* shape-wash.png in Resources */ = {isa = PBXBuildFile; fileRef = DC43ECBA41A64C338AE16A68 /* shape-wash.png */; };
 		88C30EF695FA479C842B6E20 /* natal-particles.js in Resources */ = {isa = PBXBuildFile; fileRef = 7B85886541F44866B19639A7 /* natal-particles.js */; };
+		0234C77A9B30D5DC62A71DF5 /* core-ripple.js in Resources */ = {isa = PBXBuildFile; fileRef = EE6C86D1AC88181D709083AA /* core-ripple.js */; };
 		05F4F3182366DAB181A3FD98 /* natal-sky.js in Resources */ = {isa = PBXBuildFile; fileRef = CD9EABF7A21ACAFC7F839DBD /* natal-sky.js */; };
 		CCE1207B9173508B4CE54F7F /* GuiguiLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AB26B78BAFCD3DB6BE56CCE /* GuiguiLiveActivity.swift */; };
 		CDDB52720AA358A760CDAD80 /* guigui-pillar-table.js in Resources */ = {isa = PBXBuildFile; fileRef = 8FC05CB1CC66974EC04B3C41 /* guigui-pillar-table.js */; };
@@ -132,6 +135,7 @@
 		2DA24160DFDEF1E7520E1317 /* stream_fixture.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = stream_fixture.py; sourceTree = "<group>"; };
 		2EDBA70294AFB729DDC7862E /* GuiguiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiApp.swift; sourceTree = "<group>"; };
 		8DB188E1EB9FE95E2B518165 /* GuiguiFortuneHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiFortuneHeader.swift; sourceTree = "<group>"; };
+		2A1D02E86D8860D0F3EA843C /* GuiguiRipplePreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiRipplePreview.swift; sourceTree = "<group>"; };
 		337BB3F0BD4CAD5ABBA0925F /* GuiguiInkDispersion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiInkDispersion.swift; sourceTree = "<group>"; };
 		F0FF3CCFEACC17BBA59247D4 /* GuiguiInkDispersion.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = GuiguiInkDispersion.metal; sourceTree = "<group>"; };
 		C283C6216EA49439B5CC7D19 /* GuiguiAdminView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiAdminView.swift; sourceTree = "<group>"; };
@@ -165,10 +169,12 @@
 		2E696A521EDEA02E8A27AFD2 /* volume.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "volume.js"; sourceTree = "<group>"; };
 		28A53F80E4901E4288C044B1 /* renderer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "renderer.js"; sourceTree = "<group>"; };
 		EFEF4E6EAC42977867C692F5 /* natal-sky.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "natal-sky.html"; sourceTree = "<group>"; };
+		E49F85DBCE97BD3FB947A868 /* core-ripple.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "core-ripple.html"; sourceTree = "<group>"; };
 		60681C3CEDB969C0449D739E /* natal-sky.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "natal-sky.css"; sourceTree = "<group>"; };
 		96A79A86E60D4B5197678CCE /* shape-paper.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "shape-paper.png"; sourceTree = "<group>"; };
 		DC43ECBA41A64C338AE16A68 /* shape-wash.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "shape-wash.png"; sourceTree = "<group>"; };
 		7B85886541F44866B19639A7 /* natal-particles.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "natal-particles.js"; sourceTree = "<group>"; };
+		EE6C86D1AC88181D709083AA /* core-ripple.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "core-ripple.js"; sourceTree = "<group>"; };
 		CD9EABF7A21ACAFC7F839DBD /* natal-sky.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "natal-sky.js"; sourceTree = "<group>"; };
 		8FC05CB1CC66974EC04B3C41 /* guigui-pillar-table.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "guigui-pillar-table.js"; sourceTree = "<group>"; };
 		936E36337DBA735BD6A68F37 /* lunar-1.7.7.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "lunar-1.7.7.js"; sourceTree = "<group>"; };
@@ -262,10 +268,12 @@
 				2E696A521EDEA02E8A27AFD2 /* volume.js */,
 				28A53F80E4901E4288C044B1 /* renderer.js */,
 				EFEF4E6EAC42977867C692F5 /* natal-sky.html */,
+				E49F85DBCE97BD3FB947A868 /* core-ripple.html */,
 				60681C3CEDB969C0449D739E /* natal-sky.css */,
 				96A79A86E60D4B5197678CCE /* shape-paper.png */,
 				DC43ECBA41A64C338AE16A68 /* shape-wash.png */,
 				7B85886541F44866B19639A7 /* natal-particles.js */,
+				EE6C86D1AC88181D709083AA /* core-ripple.js */,
 				CD9EABF7A21ACAFC7F839DBD /* natal-sky.js */,
 				5ECDF579394A1F6E5B7140C8 /* taoniq-engine.js */,
 			);
@@ -307,6 +315,7 @@
 				F5947E817614AE64546D68B3 /* GuiguiAPI.swift */,
 				2EDBA70294AFB729DDC7862E /* GuiguiApp.swift */,
 				8DB188E1EB9FE95E2B518165 /* GuiguiFortuneHeader.swift */,
+				2A1D02E86D8860D0F3EA843C /* GuiguiRipplePreview.swift */,
 				337BB3F0BD4CAD5ABBA0925F /* GuiguiInkDispersion.swift */,
 				F0FF3CCFEACC17BBA59247D4 /* GuiguiInkDispersion.metal */,
 				C283C6216EA49439B5CC7D19 /* GuiguiAdminView.swift */,
@@ -555,10 +564,12 @@
 				E60017A493F1F40A2D4A0215 /* volume.js in Resources */,
 				DEBB05DA7EA049C1C301B797 /* renderer.js in Resources */,
 				186B3907DD6BE0BEA0FAFCD6 /* natal-sky.html in Resources */,
+				B02DFE09CEFCC74A01183FFB /* core-ripple.html in Resources */,
 				36A9239D3D397AB32FAA07A8 /* natal-sky.css in Resources */,
 				633DF980F854AD049092A615 /* shape-paper.png in Resources */,
 				4023F0F266334AF2B333990B /* shape-wash.png in Resources */,
 				88C30EF695FA479C842B6E20 /* natal-particles.js in Resources */,
+				0234C77A9B30D5DC62A71DF5 /* core-ripple.js in Resources */,
 				05F4F3182366DAB181A3FD98 /* natal-sky.js in Resources */,
 				CDDB52720AA358A760CDAD80 /* guigui-pillar-table.js in Resources */,
 				EB06AC808F623B348A07C575 /* lunar-1.7.7.js in Resources */,
@@ -614,6 +625,7 @@
 				2AABC1C3214C2DD93506464F /* GuiguiActivityAttributes.swift in Sources */,
 				20220B488D41F00E0CEF2473 /* GuiguiApp.swift in Sources */,
 				D8429F3C581F981E295B055C /* GuiguiFortuneHeader.swift in Sources */,
+				7E97D98ABBB315DB0C38FBAC /* GuiguiRipplePreview.swift in Sources */,
 				D5F8F38DBE893FB3465944AE /* GuiguiInkDispersion.swift in Sources */,
 				0DD7F9ACB1D77FD3C8886024 /* GuiguiInkDispersion.metal in Sources */,
 				3524ECDE6341AF8E3AC1AEDE /* GuiguiAdminView.swift in Sources */,

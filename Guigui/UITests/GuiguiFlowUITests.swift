@@ -112,12 +112,13 @@ final class GuiguiFlowUITests: XCTestCase {
         wait(for: [ready], timeout: 5)
     }
 
-    private func launchStreamFixture(birthMode: String? = nil, observeCompanion: Bool = false) {
+    private func launchStreamFixture(birthMode: String? = nil, observeCompanion: Bool = false, ripple: Bool = false) {
         signalFixture("reset")
         if let birthMode { signalFixture("birth/" + birthMode) }
         if observeCompanion { signalFixture("companion/start") }
         app.launchEnvironment["GUIGUI_STREAM_TEST_PORT"] = fixturePort
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        if ripple { app.launchArguments.append("-GuiguiRipplePreview") }
         app.launch()
         if app.textFields["login.username"].waitForExistence(timeout: 3) {
             let phone = app.textFields["login.phone"]
@@ -171,6 +172,29 @@ final class GuiguiFlowUITests: XCTestCase {
         }
         signalFixture("suggestions/check")
     }
+
+    #if DEBUG
+    func testRipplePreview() {
+        launchStreamFixture(birthMode: "known", ripple: true)
+        let core = app.buttons["home.ripple"]
+        XCTAssertTrue(core.waitForExistence(timeout: 12))
+        tap(app.buttons["home.ripple.info"])
+        tap(app.alerts.buttons["知道了"])
+        tap(core)
+        for (index,layer,period) in [(2,"流日","今天"),(1,"流月","这个月"),(0,"流年","这一年"),(3,"流时","此刻")] {
+            tap(skyControl("ripple.\(index)", [layer]))
+            let stamp = app.webViews.descendants(matching: .any)
+                .matching(NSPredicate(format: "label BEGINSWITH %@", period)).firstMatch
+            XCTAssertTrue(stamp.waitForExistence(timeout: 5))
+        }
+        tap(skyControl("learn", ["怎么看这条轨迹"]))
+        tap(skyControl("ok", ["知道了"]))
+        tap(app.buttons["ripple.close"])
+        XCTAssertTrue(core.waitForExistence(timeout: 5))
+        tap(app.buttons["home.question.0"])
+        XCTAssertTrue(core.waitForNonExistence(timeout: 5))
+    }
+    #endif
 
     func testDailyFortuneOnHomeAndReturnFromConversation() {
         launchStreamFixture(birthMode: "known")
