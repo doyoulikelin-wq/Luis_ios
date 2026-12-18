@@ -33,21 +33,31 @@ test('the hour turns at 21 and the civil day turns with the late Zi hour at 23',
   assert.deepEqual(pair('23:00'),['甲申','甲子']);
 });
 
-test('midrank includes half of ties and follows the natal chart across switches',()=>{
-  // Among 60 raw channel norms, 癸亥 has 27 lower and 2 tied for the
-  // first chart, 40 lower and 2 tied for the second. 甲子 has 52 lower and 1 tied.
-  const rank=(c,time)=>sample(c,at(time),3).rank;
-  assert.equal(rank(chart,'21:00'),28/60);
-  assert.equal(rank(other,'21:00'),41/60);
-  assert.equal(rank(chart,'21:00'),28/60);
-  assert.equal(rank(chart,'23:00'),52.5/60);
+test('only day and hour drive the same natal disagreement rank in every view',()=>{
+  // Independent counts from 720 consecutive two-hour slots starting at
+  // 2024-07-18 00:00 UTC+8. Each tie (including this slot) counts as half.
+  for(const [time,day,hour,below,tied] of [
+    ['20:59:59','癸未','壬戌',42,15],
+    ['21:00','癸未','癸亥',375,5],
+    ['23:00','甲申','甲子',133,13]
+  ]){
+    for(const index of [0,1,2,3]){
+      const slot=sample(other,at(time),index);
+      assert.deepEqual([slot.day,slot.hour],[day,hour]);
+      assert.equal(slot.rank,(below+tied/2)/720);
+    }
+  }
+  // Changing the owner changes the reference distribution too.
+  assert.equal(sample(chart,at('21:00'),2).rank,36/720);
+  assert.equal(sample(other,at('21:00'),2).rank,377.5/720);
 });
 
-test('pulse labels follow the visual amplitude on both sides of the rank cutoffs',()=>{
-  const {band}=app.CoreRipple;
-  // Actual midranks occur in 1/120 steps. 86/120 and 87/120 straddle
-  // the visible pulse threshold, which lies above the upper tercile.
-  assert.deepEqual([0,40,41,80,86,87,120].map(step=>band(step/120)),[0,0,1,1,1,2,2]);
+test('the upper third suggests stillness before rounding for display',()=>{
+  const {settle}=app.CoreRipple;
+  assert.equal(settle(959/1440),false);
+  assert.equal(settle(2/3),true);
+  assert.equal(settle(sample(other,at('16:00'),2).rank),true);
+  assert.equal(settle(sample(other,at('20:00'),2).rank),false);
 });
 
 test('only grains are drawn, brighter when calm and lifting farther at higher strength',()=>{
@@ -77,18 +87,19 @@ test('only grains are drawn, brighter when calm and lifting farther at higher st
     show({points,rank});
     const first=frame;
     tick(100); tick(160);
-    assert.notDeepEqual(frame.x,first.x);
-    return {...frame,initialY:first.y};
+    const travel=frame.x.reduce((sum,x,i)=>sum+Math.abs(x-first.x[i]),0);
+    return {...first,travel};
   }
   const low=render(0),mid=render(.5),high=render(1);
+  assert.ok(low.travel>mid.travel && mid.travel>high.travel && high.travel>0);
   assert.ok(low.light>mid.light && mid.light>high.light);
   assert.equal(low.x.length,5400);
+  // Compare at t=0, before different flow speeds move the grains along the orbit.
   for(const other of [mid,high]){
     assert.ok(other.x.length===low.x.length && other.x.every((x,i)=>Math.abs(x-low.x[i])<1e-8));
   }
   const dy=high.y.map((y,i)=>y-low.y[i]);
   assert.ok(Math.min(...dy)<-1 && Math.max(...dy)>1);
-  assert.ok(dy.some((d,i)=>Math.abs(d-(high.initialY[i]-low.initialY[i]))>.1));
-  const ratios=dy.map((d,i)=>(mid.y[i]-low.y[i])/d).filter(Number.isFinite);
-  assert.ok(ratios.length && ratios.every(r=>r>0 && r<1));
+  const lift=shot=>shot.y.reduce((sum,y,i)=>sum+Math.abs(y-low.y[i]),0);
+  assert.ok(lift(mid)>0 && lift(high)>lift(mid));
 });

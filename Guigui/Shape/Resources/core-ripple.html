@@ -47,13 +47,16 @@ function refresh(index) {
     chart ??= TaoModel.chart(window.rippleInput);
     show ??= CoreRipple.orbit(document.querySelector('canvas'));
     const time = Date.now();
-    const pillar = TaoModel.temporal(chart,time).flowPillars[index];
-    if (shown === index+pillar) return;
+    const flow = TaoModel.temporal(chart,time).flowPillars;
+    const pillar = flow[index], day = flow[2], hour = flow[3];
+    const sameOrbit = shown?.index===index && shown.pillar===pillar;
+    if (sameOrbit && shown.day===day && shown.hour===hour) return;
     const data = CoreRipple.sample(chart,time,index);
-    show(data);
-    shown = index+pillar;
-    bridge.postMessage({index, pillar, band:CoreRipple.band(data.rank), motion:Math.round(100*data.rank)});
+    show(data, sameOrbit);
+    shown = {index, pillar, day, hour};
+    bridge.postMessage({...shown, settle:CoreRipple.settle(data.rank), turbidity:Math.round(100*data.rank)});
   } catch {
+    shown = undefined;
     bridge.postMessage({index});
   }
 }

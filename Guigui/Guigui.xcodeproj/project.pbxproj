@@ -56,6 +56,8 @@
 		2D8073AA93F578BC3DF81EEC /* influence.js in Resources */ = {isa = PBXBuildFile; fileRef = DAFB392E5BF6048EFEBD1689 /* influence.js */; };
 		96AF34A97E71C19089A6A812 /* ink-landscape.js in Resources */ = {isa = PBXBuildFile; fileRef = EDF54AF031DD9FB827750FC3 /* ink-landscape.js */; };
 		07B078452310D735F8A72D00 /* GuiguiInkSong-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 74F91FF807525A93F1412D2E /* GuiguiInkSong-Regular.ttf */; };
+		83FBB7BE31E56EA087525F80 /* GuiguiBrush-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C5496B6532362F21C68BC0A0 /* GuiguiBrush-Regular.ttf */; };
+		83FBB7BE31E56EA087525F81 /* GuiguiBrush-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = C5496B6532362F21C68BC0A1 /* GuiguiBrush-LICENSE.txt */; };
 		E60017A493F1F40A2D4A0215 /* volume.js in Resources */ = {isa = PBXBuildFile; fileRef = 2E696A521EDEA02E8A27AFD2 /* volume.js */; };
 		DEBB05DA7EA049C1C301B797 /* renderer.js in Resources */ = {isa = PBXBuildFile; fileRef = 28A53F80E4901E4288C044B1 /* renderer.js */; };
 		186B3907DD6BE0BEA0FAFCD6 /* natal-sky.html in Resources */ = {isa = PBXBuildFile; fileRef = EFEF4E6EAC42977867C692F5 /* natal-sky.html */; };
@@ -166,6 +168,8 @@
 		DAFB392E5BF6048EFEBD1689 /* influence.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "influence.js"; sourceTree = "<group>"; };
 		EDF54AF031DD9FB827750FC3 /* ink-landscape.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "ink-landscape.js"; sourceTree = "<group>"; };
 		74F91FF807525A93F1412D2E /* GuiguiInkSong-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "GuiguiInkSong-Regular.ttf"; sourceTree = "<group>"; };
+		C5496B6532362F21C68BC0A0 /* GuiguiBrush-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "GuiguiBrush-Regular.ttf"; sourceTree = "<group>"; };
+		C5496B6532362F21C68BC0A1 /* GuiguiBrush-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "GuiguiBrush-LICENSE.txt"; sourceTree = "<group>"; };
 		2E696A521EDEA02E8A27AFD2 /* volume.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "volume.js"; sourceTree = "<group>"; };
 		28A53F80E4901E4288C044B1 /* renderer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "renderer.js"; sourceTree = "<group>"; };
 		EFEF4E6EAC42977867C692F5 /* natal-sky.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "natal-sky.html"; sourceTree = "<group>"; };
@@ -265,6 +269,8 @@
 				DAFB392E5BF6048EFEBD1689 /* influence.js */,
 				EDF54AF031DD9FB827750FC3 /* ink-landscape.js */,
 				74F91FF807525A93F1412D2E /* GuiguiInkSong-Regular.ttf */,
+				C5496B6532362F21C68BC0A0 /* GuiguiBrush-Regular.ttf */,
+				C5496B6532362F21C68BC0A1 /* GuiguiBrush-LICENSE.txt */,
 				2E696A521EDEA02E8A27AFD2 /* volume.js */,
 				28A53F80E4901E4288C044B1 /* renderer.js */,
 				EFEF4E6EAC42977867C692F5 /* natal-sky.html */,
@@ -561,6 +567,8 @@
 				2D8073AA93F578BC3DF81EEC /* influence.js in Resources */,
 				96AF34A97E71C19089A6A812 /* ink-landscape.js in Resources */,
 				07B078452310D735F8A72D00 /* GuiguiInkSong-Regular.ttf in Resources */,
+				83FBB7BE31E56EA087525F80 /* GuiguiBrush-Regular.ttf in Resources */,
+				83FBB7BE31E56EA087525F81 /* GuiguiBrush-LICENSE.txt in Resources */,
 				E60017A493F1F40A2D4A0215 /* volume.js in Resources */,
 				DEBB05DA7EA049C1C301B797 /* renderer.js in Resources */,
 				186B3907DD6BE0BEA0FAFCD6 /* natal-sky.html in Resources */,

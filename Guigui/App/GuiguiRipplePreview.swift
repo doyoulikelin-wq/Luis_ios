@@ -18,20 +18,13 @@ struct GuiguiRipplePreview: View {
     @State private var failed = false
 
     private let names = ["流年", "流月", "流日", "流时"]
-    private let advice = [
-        ["按自己的节奏，把最想做的事做好。", "给今年的计划留一点余地。", "定方向前，先想想还有哪些选择。"],
-        ["一次做好一件事。", "给这个月的日程留几天空白。", "排满日程前，先选一件可以放下的事。"],
-        ["照自己的步子走，做好手头的事。", "今天留点空，给临时的变化。", "重要的决定，留一点时间再答复。"],
-        ["不必赶，照自己的节奏来。", "拿不准的地方，多问一句。", "先停一拍，想清楚再答应。"]
-    ]
-
     private func song(_ size: CGFloat) -> Font {
         .custom("GuiguiInkSong-Regular", fixedSize: size)
     }
 
     var body: some View {
         GeometryReader { geometry in
-            let compact = geometry.size.height < 700
+            let compact = geometry.size.height < 700 || geometry.size.width < 390
             let margin: CGFloat = compact ? 22 : 28
             VStack(spacing: 0) {
                 TimelineView(.everyMinute) { time in
@@ -88,6 +81,12 @@ struct GuiguiRipplePreview: View {
                 .padding(.horizontal, margin - 4)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+        .accessibilityHidden(explaining)
+        .overlay {
+            if explaining {
+                DaoVerses { explaining = false }
+            }
         }
         .buttonStyle(.plain)
         .background(Color.black.ignoresSafeArea())
@@ -148,57 +147,131 @@ struct GuiguiRipplePreview: View {
     }
 
     private func summary(_ value: RippleReading, compact: Bool) -> some View {
-        let state = ["平稳", "轻动", "脉动"][value.band]
-        let percent = value.band == 0 ? 100 - value.motion : value.motion
+        let state = value.settle ? "宜静" : "宜动"
+        let dayHour = switch value.index {
+        case 2: "流时 · " + value.hour
+        case 3: "流日 · " + value.day
+        default: value.day + "日   " + value.hour + "时"
+        }
         let stamp = names[value.index] + " · " + value.pillar
         return VStack(alignment: .leading, spacing: 0) {
-            Menu {
-                ForEach(names.indices, id: \.self) { i in
-                    Button {
-                        selection = i
-                    } label: {
-                        if i == selection { Label(names[i], systemImage: "checkmark") }
-                        else { Text(names[i]) }
-                    }.accessibilityIdentifier("ripple.\(i)")
-                }
-            } label: {
-                HStack(spacing: 10) {
-                    Text(stamp).font(song(17)).tracking(1.8)
-                    Image(systemName: "chevron.down").font(.system(size: 12, weight: .medium))
-                }
-                .frame(minHeight: 44).contentShape(Rectangle())
+            HStack {
+                periodMenu(stamp)
+                Spacer()
+                Text(dayHour).font(song(compact ? 14 : 16)).tracking(1)
+                    .foregroundStyle(.white.opacity(0.70))
+                    .accessibilityIdentifier("ripple.dayHour")
             }
-            .accessibilityLabel(stamp).accessibilityIdentifier("ripple.period")
             HStack(spacing: 0) {
-                Text(state).font(song(compact ? 36 : 42)).tracking(3)
+                Text(state)
+                    .font(.custom("GuiguiBrush-Regular", fixedSize: compact ? 36 : 45))
+                    .tracking(2).fixedSize()
+                    .accessibilityIdentifier("ripple.guidance")
                 Button { explaining = true } label: {
                     Image(systemName: "info.circle").font(.system(size: 16, weight: .light))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .accessibilityLabel("生辰核说明").accessibilityIdentifier("home.ripple.info")
-                .alert("怎么看生辰核", isPresented: $explaining) {
-                    Button("知道了", role: .cancel) {}
-                } message: {
-                    Text("\(stamp)　平稳 \(100 - value.motion)% · 波动 \(value.motion)%\n\n把这张命盘与六十组干支逐一比较，作用越强，波动值越高。平稳时显示平稳值，轻动和脉动时显示波动值。\n\n星砂随生辰核流动。波动值越高，星砂上下振动的幅度越大。平稳时，星砂更明亮。数字表示相对强度，供你把握节奏。")
+                .accessibilityLabel("清浊 · 道德经").accessibilityIdentifier("home.ripple.info")
+                Spacer(minLength: 8)
+                HStack(spacing: 6) {
+                    Text("清")
+                    GeometryReader { proxy in
+                        Rectangle().fill(.white.opacity(0.36))
+                            .frame(height: 0.5)
+                            .overlay(alignment: .leading) {
+                                Circle().frame(width: 6, height: 6)
+                                    .offset(x: (proxy.size.width - 6) * CGFloat(value.turbidity) / 100)
+                            }
+                    }.frame(width: compact ? 32 : 48, height: 0.5)
+                    Text("浊")
                 }
-                Text(verbatim: "\(percent)%")
-                    .font(.custom("SnellRoundhand-Bold", fixedSize: compact ? 39 : 46))
-                    .padding(.leading, 9)
-                    .accessibilityLabel((value.band == 0 ? "平稳" : "波动") + "\(percent)%")
+                .font(.custom("GuiguiBrush-Regular", fixedSize: compact ? 16 : 19))
+                .fixedSize()
+                .accessibilityHidden(true)
+                Text(verbatim: "\(value.turbidity)%")
+                    .font(.custom("SnellRoundhand-Bold", fixedSize: compact ? 32 : 39))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .padding(.leading, 10)
+                    .accessibilityLabel("浊度\(value.turbidity)%")
                     .accessibilityIdentifier("ripple.percent")
             }
-            Text(advice[value.index][value.band]).font(song(compact ? 15 : 16)).tracking(0.6)
-                .foregroundStyle(GuiguiStyle.ivory.opacity(0.84))
-                .padding(.top, compact ? 6 : 11)
+            .padding(.top, compact ? 0 : 5)
+        }
+    }
+
+    private func periodMenu(_ stamp: String) -> some View {
+        Menu {
+            ForEach(names.indices, id: \.self) { i in
+                Button {
+                    selection = i
+                } label: {
+                    if i == selection { Label(names[i], systemImage: "checkmark") }
+                    else { Text(names[i]) }
+                }.accessibilityIdentifier("ripple.\(i)")
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Text(stamp).font(song(17)).tracking(1.8)
+                Image(systemName: "chevron.down").font(.system(size: 12, weight: .medium))
+            }
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(stamp).accessibilityIdentifier("ripple.period")
+    }
+}
+
+private struct DaoVerses: View {
+    let close: () -> Void
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = min(34, (proxy.size.width - 50) / 11)
+            ZStack {
+                Color.black.ignoresSafeArea()
+                VStack(spacing: min(80, proxy.size.height * 0.095)) {
+                    stanza("孰能浊以静之徐清？\n孰能安以久动之徐生？", chapter: "第十五章", size: size)
+                    stanza("重为轻根，静为躁君。", chapter: "第二十六章", size: size)
+                }
+                .frame(width: size * 10.8)
+                .offset(y: -proxy.size.height * 0.025)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: close)
+            .overlay(alignment: .topTrailing) {
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.system(size: 17, weight: .light))
+                        .foregroundStyle(.white.opacity(0.72)).frame(width: 48, height: 48)
+                        .contentShape(Rectangle())
+                }
+                .padding(.trailing, 14)
+                .accessibilityLabel("关闭").accessibilityIdentifier("ripple.verses.close")
+            }
+            .accessibilityAction(.escape, close)
+        }
+    }
+
+    private func stanza(_ words: String, chapter: String, size: CGFloat) -> some View {
+        VStack(alignment: .trailing, spacing: size * 0.73) {
+            Text(words)
+                .font(.custom("GuiguiBrush-Regular", fixedSize: size))
+                .lineSpacing(size * 0.55).tracking(size * 0.04)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("《道德经》" + chapter)
+                .font(.custom("GuiguiBrush-Regular", fixedSize: size * 0.60))
+                .tracking(1).foregroundStyle(.white.opacity(0.66))
+                .padding(.trailing, size * 0.5)
         }
     }
 }
 
 private struct RippleReading {
+    let day: String
+    let hour: String
     let index: Int
     let pillar: String
-    let band: Int
-    let motion: Int
+    let settle: Bool
+    let turbidity: Int
 }
 
 private struct RippleWeb: UIViewRepresentable {
@@ -227,12 +300,14 @@ private struct RippleWeb: UIViewRepresentable {
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let payload = message.body as? [String: Any], let i = payload["index"] as? Int, i == index else { return }
-            guard let pillar = payload["pillar"] as? String, let band = payload["band"] as? Int, (0...2).contains(band),
-                  let motion = payload["motion"] as? Int, (0...100).contains(motion) else {
+            guard let pillar = payload["pillar"] as? String, let day = payload["day"] as? String,
+                  let hour = payload["hour"] as? String, let settle = payload["settle"] as? Bool,
+                  let turbidity = payload["turbidity"] as? Int, (0...100).contains(turbidity) else {
                 report(nil)
                 return
             }
-            report(RippleReading(index: i, pillar: pillar, band: band, motion: motion))
+            report(RippleReading(day: day, hour: hour, index: i, pillar: pillar,
+                                 settle: settle, turbidity: turbidity))
         }
     }
 

@@ -218,7 +218,19 @@ final class GuiguiFlowUITests: XCTestCase {
         start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: 61, dy: 24)))
         XCTAssertTrue(period.label.hasPrefix("流日 · "))
         tap(app.buttons["home.ripple.info"])
-        tap(app.alerts.buttons["知道了"])
+        let close = app.buttons["ripple.verses.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["《道德经》第十五章"].exists)
+        XCTAssertTrue(app.staticTexts["《道德经》第二十六章"].exists)
+        XCTAssertFalse(app.staticTexts["怎么看生辰核"].exists)
+        snapshot("清浊-道德经")
+        tap(close)
+        let guidance = app.staticTexts["ripple.guidance"]
+        XCTAssertTrue(guidance.waitForExistence(timeout: 4))
+        XCTAssertTrue(["宜动", "宜静"].contains(guidance.label))
+        let before = percentage.label
+        let hour = app.staticTexts["ripple.dayHour"].label
+        XCTAssertTrue(hour.hasPrefix("流时 · "))
         for name in ["流时", "流月", "流年", "流日"] {
             tap(period)
             tap(app.buttons[name].firstMatch)
@@ -227,7 +239,10 @@ final class GuiguiFlowUITests: XCTestCase {
             let percent = percentage.label
             let number = Int(percent.filter(\.isNumber)) ?? -1
             XCTAssertTrue((0...100).contains(number) && percent.contains("%"))
-            XCTAssertTrue(percent.hasPrefix(app.staticTexts["平稳"].exists ? "平稳" : "波动"))
+            XCTAssertTrue(percent.hasPrefix("浊度"))
+            if name == "流日" && app.staticTexts["ripple.dayHour"].label == hour {
+                XCTAssertEqual(percent, before)
+            }
         }
         tap(chat)
         XCTAssertTrue(app.buttons["home.history"].waitForExistence(timeout: 5))

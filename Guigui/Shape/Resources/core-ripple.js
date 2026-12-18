@@ -1,20 +1,46 @@
-// One visible layer at a time. Reuse the shape window's single-drive experiment.
-// Strength changes the vertical excursion of each grain after projection.
+// The selected layer determines geometry. Only today's day and hour
+// determine the preview's 清浊 reading, regardless of the selected layer.
 (() => {
+  // Experimental disagreement score. The raw channels are already weighted
+  // by natal position. Only opposing components can cancel each other.
+  function opposition(day, hour) {
+    let total=0;
+    for(let i=0;i<day.length;i++) {
+      if(day[i]*hour[i]<0) total+=Math.min(day[i]**2, hour[i]**2);
+    }
+    return total;
+  }
+
+  function turbidity(pillars, day, hour) {
+    const enc=BaziEncodingV05;
+    const [d,h]=enc.indices([day,hour,day,hour]);
+    const channels=Array.from({length:60},(_,i)=>enc.rawChannels8(pillars,[i,i,i,i])[0]);
+    const observed=opposition(channels[d],channels[h]);
+    let below=0, equal=0;
+    // The 子 hour stem repeats every five days. Each day has twelve
+    // possible hours, so there are 720 legal pairs, not 60 x 60.
+    for(let i=0;i<60;i++){
+      const zi=(i%5)*12;
+      for(let j=0;j<12;j++){
+        const diff=opposition(channels[i],channels[zi+j])-observed;
+        if(Math.abs(diff)<=1e-9) equal++;
+        else if(diff<0) below++;
+      }
+    }
+    return (below+equal/2)/720;
+  }
+
+  function settle(rank) { return rank>=2/3; }
+  function flowRate(rank) { return 1.36-1.03*rank; }
+
   function sample(chart, epochMs, index) {
     const enabled = [0,1,2,3,4].map(i => i === index + 1);
     const run = TaoModel.evaluate({chart, epochMs, enabled});
-    const strength = run.raw_channel_norms[index + 1];
-    let below = 0, equal = 0;
-    for (let i = 0; i < 60; i++) {
-      const vector = BaziEncodingV05.rawChannels8(chart.pillars, Array(4).fill(i))[0];
-      const diff = Math.hypot(...vector) - strength;
-      if (Math.abs(diff) <= 1e-9) equal++;
-      else if (diff < 0) below++;
-    }
-    const rank = (below + equal / 2) / 60;
+    const flow = run.temporal.flowPillars;
+    const day=flow[2], hour=flow[3];
+    const rank=turbidity(chart.pillars,day,hour);
     const points = FlowExperiment.integrateSync(run.params, 600, 90).points;
-    return {pillar:run.temporal.flowPillars[index], points, rank};
+    return {pillar:flow[index], day, hour, points, rank};
   }
 
   function normalize(points) {
@@ -47,10 +73,6 @@
     return out;
   }
 
-  function band(rank) {
-    return rank <= 1/3 ? 0 : rank < .72 ? 1 : 2;
-  }
-
   function sprite() {
     const s = document.createElement('canvas');
     s.width=s.height=48;
@@ -67,7 +89,7 @@
     const quiet = matchMedia('(prefers-reduced-motion: reduce)');
     const {sin,cos} = Math;
     let width, height, xyz, s, strength, drag, xrot = -.7, yrot = -1.03;
-    let frame, last = 0, time = 0;
+    let frame, target, last = 0, time = 0, drift = 0;
     const star = sprite();
     // A grain keeps its own phase as it flows. Deriving phase from arc
     // position would make the grains form a wave travelling along the line.
@@ -87,13 +109,13 @@
       ctx.translate(width/2,height/2);
       ctx.globalCompositeOperation='lighter';
       // The orbit guides particle positions only. No path or background glow.
-      const turn=xrot+t*.115, tilt=yrot;
+      const turn=xrot+drift*.115, tilt=yrot;
       const segments=xyz.length/3-1;
       const brightness=1+.28*(1-strength);
       const a=cos(turn), b=sin(turn), c=cos(tilt), d=sin(tilt);
       const amplitude=quiet.matches ? 0 : s*.084*strength*(.44+.56*strength);
       for (const p of dust) {
-        const u=(p.u + t*.0021*p.speed)%1;
+        const u=(p.u + drift*.0021*p.speed)%1;
         const pos=u*segments, j=3*Math.floor(pos), f=pos%1;
         const x=xyz[j]+(xyz[j+3]-xyz[j])*f+p.dx;
         const y=xyz[j+1]+(xyz[j+4]-xyz[j+1])*f+p.dy;
@@ -134,7 +156,13 @@
       if (document.hidden || quiet.matches) return;
       const elapsed = now - last;
       if (elapsed >= 1000/30 - 1) {
-        if (last) time += Math.min(elapsed, 65)/1000;
+        if (last) {
+          const dt=Math.min(elapsed,65)/1000;
+          // Keep the grain positions continuous as a new hour starts.
+          strength+=(target-strength)*(1-Math.exp(-3*dt));
+          time+=dt;
+          drift+=dt*flowRate(strength);
+        }
         last = now;
         draw();
       }
@@ -164,18 +192,21 @@
     };
     canvas.onpointerup = e => {
       if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) {
-        time = 0;
+        time = drift = 0;
         draw();
       }
       drag = null;
     };
     canvas.onlostpointercapture = () => { drag = null; };
-    return data => {
-      xyz = normalize(data.points);
-      strength = data.rank;
-      time = 0;
+    return (data, sameOrbit=false) => {
+      target=data.rank;
+      if (!sameOrbit) {
+        xyz=normalize(data.points);
+        time=drift=0;
+      }
+      if (!sameOrbit || quiet.matches) strength=target;
       refresh();
     };
   }
-  globalThis.CoreRipple = {sample, orbit, band};
+  globalThis.CoreRipple = {sample, orbit, settle, turbidity, flowRate};
 })();

@@ -37,6 +37,7 @@
 	<array>
 		<string>GuiguiShoujin-Regular.ttf</string>
 		<string>GuiguiInkSong-Regular.ttf</string>
+		<string>GuiguiBrush-Regular.ttf</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict>
