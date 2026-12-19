@@ -1,6 +1,6 @@
 # 癸癸 iPhone 应用
 
-当前工程为 1.0（19），支持 iOS 17 及以上。用 Xcode 26.3 打开 [Guigui.xcodeproj](Guigui.xcodeproj)，选择 `Guigui` 和 iPhone 模拟器。工程已生成，修改目标、版本号或资源配置时同步更新 [project.yml](project.yml) 和 Xcode 工程。开发设备如仅需本地实时活动，可用 `Guigui-LocalDevice` 方案。
+当前工程为 1.0（20），支持 iOS 17 及以上。用 Xcode 26.3 打开 [Guigui.xcodeproj](Guigui.xcodeproj)，选择 `Guigui` 和 iPhone 模拟器。工程已生成，修改目标、版本号或资源配置时同步更新 [project.yml](project.yml) 和 Xcode 工程。开发设备如仅需本地实时活动，可用 `Guigui-LocalDevice` 方案。
 
 [仓库更改日志](../README.md) · [后端与算法](https://github.com/doyoulikelin-wq/Luis_alg) · [原问道示例](../ios/README.md)
 
