@@ -1,16 +1,19 @@
-name: Guigui calendar and shape
+name: Guigui app and contracts
 on:
   push:
-    branches: [main]
+    branches: [main, 'readme-check/**']
   pull_request:
 permissions:
   contents: read
 jobs:
-  guigui:
+  contracts:
+    name: Guigui contracts
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           sparse-checkout: |
             Guigui/Tests
             Guigui/CalendarResources
@@ -19,3 +22,32 @@ jobs:
         with:
           node-version: '22'
       - run: node --test Guigui/Tests/*.cjs
+      - uses: actions/checkout@v4
+        with:
+          repository: doyoulikelin-wq/Luis_alg
+          ref: main
+          path: Luis_alg
+          persist-credentials: false
+          sparse-checkout: |
+            server
+            shape
+      - name: Compare the shipping JavaScript with server calculations
+        run: GUIGUI_IOS="$GITHUB_WORKSPACE/Guigui" node Luis_alg/shape/test_ripple.cjs
+
+  swift:
+    name: Guigui Swift
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: Guigui
+      - name: Build the app and widget, then run isolated unit tests
+        run: |
+          xcodebuild -version
+          xcodebuild -project Guigui/Guigui.xcodeproj -scheme Guigui -configuration Debug \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest' \
+            -derivedDataPath "$RUNNER_TEMP/guigui" \
+            -parallel-testing-enabled NO -only-testing:GuiguiTests \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) GUIGUI_STREAM_TEST' test

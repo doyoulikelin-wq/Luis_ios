@@ -1,0 +1,425 @@
+import Foundation
+import Combine
+
+/// Publish the first model fragment immediately, then coalesce bursts into readable UI updates.
+@MainActor
+final class GuiguiStreamingText: ObservableObject {
+    @Published private(set) var text = ""
+    private var pending = ""
+    private var flushTask: Task<Void, Never>?
+
+    func append(_ fragment: String) {
+        guard !fragment.isEmpty else { return }
+        if text.isEmpty { text = fragment; return }
+        pending += fragment
+        guard flushTask == nil else { return }
+        flushTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(70))
+            guard !Task.isCancelled else { return }
+            self?.flush()
+        }
+    }
+
+    func flush() {
+        flushTask?.cancel()
+        flushTask = nil
+        if !pending.isEmpty { text += pending; pending = "" }
+    }
+
+    func reset() {
+        flushTask?.cancel()
+        flushTask = nil
+        pending = ""
+        text = ""
+    }
+}
+
+extension GuiguiStore {
+    var history: [GuiguiConversation] { chat.history }
+    var thread: GuiguiConversation? { chat.thread }
+    var messages: [GuiguiMessage] { chat.messages }
+    var chatStarted: Bool { chat.chatStarted }
+    var sending: Bool { chat.sending }
+    var thinkingProgress: GuiguiThinkingProgress? { chat.thinkingProgress }
+    var loadingMessages: Bool { chat.loadingMessages }
+    var failedDraft: String? { chat.failedDraft }
+    var turnIssue: String? { chat.turnIssue }
+    var streaming: GuiguiStreamingText { chat.streaming }
+    var selection: UUID { chat.selection }
+    var shapeCandidate: GuiguiShapeContext? { chat.shapeCandidate }
+    var canEditFailed: Bool { chat.canEditFailed }
+
+    var draft: String {
+        get { chat.draft }
+        set { chat.draft = newValue }
+    }
+
+    var draftImage: Data? {
+        get { chat.draftImage }
+        set { chat.draftImage = newValue }
+    }
+
+    struct ShapeScope: Equatable {
+        let username: String
+        let revision: String
+        let selection: UUID
+    }
+
+    var shapeScope: ShapeScope? {
+        guard let username = session?.username, let revision = profileRevision, canReadBirth else { return nil }
+        return ShapeScope(username: username, revision: revision, selection: selection)
+    }
+
+    func accepts(_ context: GuiguiShapeContext) -> Bool {
+        shapeScope?.revision == context.profile_revision && (1...2).contains(context.version) && context.observedDate != nil
+    }
+
+    func rememberShape(_ context: GuiguiShapeContext, scope: ShapeScope, explicit: Bool) {
+        guard !loadingMessages, shapeScope == scope, accepts(context) else { return }
+        chat.rememberShape(context, explicit: explicit)
+    }
+
+    func removeShape() { chat.removeShape() }
+    func loadHistory() async { await chat.loadHistory(store: self) }
+    func searchMemory(_ query: String) async throws -> [GuiguiMemoryItem] {
+        try await chat.searchMemory(query, store: self)
+    }
+    func deleteMemory(_ conversation: GuiguiConversation) async throws {
+        try await chat.deleteMemory(conversation, store: self)
+    }
+    func startNew() { chat.startNew() }
+    func open(_ conversation: GuiguiConversation) async { await chat.open(conversation, store: self) }
+    func editFailed() { chat.editFailed(store: self) }
+    func send(retrying: Bool = false, question: String? = nil) async {
+        await chat.send(store: self, retrying: retrying, question: question)
+    }
+    func stopAnswer() { chat.stopAnswer() }
+}
+
+@MainActor
+final class GuiguiChatStore: ObservableObject {
+    @Published private(set) var history: [GuiguiConversation] = []
+    @Published private(set) var thread: GuiguiConversation?
+    @Published private(set) var messages: [GuiguiMessage] = []
+    @Published private(set) var chatStarted = false
+    @Published private(set) var sending = false
+    @Published private(set) var thinkingProgress: GuiguiThinkingProgress?
+    @Published private(set) var loadingMessages = false
+    @Published private(set) var failedDraft: String?
+    @Published private(set) var turnIssue: String?
+    let streaming = GuiguiStreamingText()
+    private var activeTurn: UUID?
+    private var sendTask: Task<Void, Never>?
+    private var conversationCreation: (selection: UUID, task: Task<GuiguiConversation, Error>)?
+    @Published var draft = "" {
+        didSet { if draft != oldValue { isShapePrefill = false } }
+    }
+    @Published var draftImage: Data?
+    private var isShapePrefill = false
+    private(set) var selection = UUID()
+
+    @MainActor
+    private final class Turn {
+        let id = UUID().uuidString
+        let text: String
+        let image: Data?
+        let shape: GuiguiShapeContext?
+        let suppressShape: Bool
+        private var sent = false
+        private var attached: GuiguiShapeContext?
+
+        init(text: String, image: Data?, shape: GuiguiShapeContext?, suppressShape: Bool) {
+            self.text = text
+            self.image = image
+            self.shape = shape
+            self.suppressShape = suppressShape
+        }
+
+        var content: String { text.isEmpty ? "请帮我看看这张图片。" : text }
+
+        // The server checks the original content, image and reference for every client_id.
+        // Freeze the actual wire fields only once the request is ready to send.
+        func addMessage(to body: inout [String: Any], verifiedShape: GuiguiShapeContext?) throws {
+            body["client_id"] = id
+            body["content"] = content
+            if let image { body["image_jpeg"] = image.base64EncodedString() }
+            if !sent { attached = verifiedShape }
+            if let attached { body["shape_context"] = try GuiguiAPI.json(attached) }
+            else if suppressShape { body["shape_context"] = NSNull() }
+            sent = true
+        }
+
+        var needsVerifiedShape: Bool { shape?.mode == "explicit" || attached != nil }
+    }
+
+    private var attempt: Turn?
+    @Published private(set) var shapeCandidate: GuiguiShapeContext?
+    private var shapeRemoved = false
+    private var rememberedShapes: [String: (value: GuiguiShapeContext?, removed: Bool, lastMessage: String?)] = [:]
+
+    func clear() {
+        sendTask?.cancel(); sendTask = nil; activeTurn = nil
+        conversationCreation?.task.cancel(); conversationCreation = nil
+        turnIssue = nil; thinkingProgress = nil; streaming.reset()
+        selection = UUID()
+        resetShapes()
+        history = []; thread = nil; messages = []; chatStarted = false; sending = false; loadingMessages = false
+        draft = ""; draftImage = nil; attempt = nil; failedDraft = nil
+    }
+
+    fileprivate func rememberShape(_ context: GuiguiShapeContext, explicit: Bool) {
+        var reference = context
+        reference.mode = explicit ? "explicit" : "implicit"
+        shapeCandidate = reference
+        shapeRemoved = false
+        if explicit && (isShapePrefill || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+            draft = context.prefill
+            isShapePrefill = true
+        }
+    }
+
+    func removeShape() {
+        if isShapePrefill { draft = "" }
+        shapeCandidate = nil; shapeRemoved = true
+    }
+
+    private func leaveShapeThread() {
+        if let thread { rememberedShapes[thread.id] = (shapeCandidate?.isRipple == true ? nil : shapeCandidate, shapeRemoved, messages.last?.id) }
+        shapeCandidate = nil; shapeRemoved = false
+    }
+
+    func resetShapes() {
+        rememberedShapes.removeAll()
+        if isShapePrefill { draft = "" }
+        shapeCandidate = nil; shapeRemoved = false
+    }
+
+    func loadHistory(store: GuiguiStore) async {
+        guard let token = store.session?.token else { return }
+        do {
+            let reply = try await GuiguiAPI.request(GuiguiAPI.History.self, "GET", ["conversations"], token: token)
+            if store.session?.token == token { history = reply.conversations }
+        } catch {
+            if let text = store.scoped(error, token: token) { store.error = text }
+        }
+    }
+
+    func searchMemory(_ query: String, store: GuiguiStore) async throws -> [GuiguiMemoryItem] {
+        guard let token = store.session?.token else { throw CancellationError() }
+        do {
+            let r = try await GuiguiAPI.request(GuiguiAPI.SearchResults.self, "GET", ["memory", "search"], token: token,
+                                                queryItems: [URLQueryItem(name: "q", value: query)])
+            try Task.checkCancellation()
+            guard store.session?.token == token else { throw CancellationError() }
+            return r.messages
+        } catch {
+            if let text = store.scoped(error, token: token) { throw GuiguiFailure.local(text) }
+            throw CancellationError()
+        }
+    }
+
+    func deleteMemory(_ conversation: GuiguiConversation, store: GuiguiStore) async throws {
+        guard let token = store.session?.token else { throw CancellationError() }
+        guard !(sending && thread?.id == conversation.id) else { throw GuiguiFailure.local("请等本次回答完成。") }
+        do {
+            _ = try await GuiguiAPI.request(GuiguiAPI.OK.self, "DELETE", ["conversations", conversation.id], token: token)
+            guard store.session?.token == token else { throw CancellationError() }
+            history.removeAll { $0.id == conversation.id }
+            if thread?.id == conversation.id { startNew() }
+            rememberedShapes.removeValue(forKey: conversation.id)
+        } catch {
+            if let text = store.scoped(error, token: token) { throw GuiguiFailure.local(text) }
+            throw CancellationError()
+        }
+    }
+
+    func startNew() {
+        guard !sending else { return }
+        leaveShapeThread()
+        selection = UUID(); thread = nil; messages = []; chatStarted = false; draft = ""; draftImage = nil
+        failedDraft = nil; attempt = nil; loadingMessages = false; turnIssue = nil; streaming.reset()
+    }
+
+    func open(_ conversation: GuiguiConversation, store: GuiguiStore) async {
+        guard let token = store.session?.token, !sending else { return }
+        let target = UUID(); selection = target; loadingMessages = true
+        defer { if selection == target { loadingMessages = false } }
+        do {
+            let result = try await GuiguiAPI.request(GuiguiAPI.Messages.self, "GET", ["conversations", conversation.id, "messages"], token: token)
+            guard selection == target, store.session?.token == token else { return }
+            leaveShapeThread()
+            thread = conversation; messages = result.messages; chatStarted = true
+            if let prior = rememberedShapes[conversation.id], prior.lastMessage == result.messages.last?.id {
+                shapeCandidate = prior.value; shapeRemoved = prior.removed
+            } else if let last = result.messages.last(where: { $0.role == "user" && $0.hasShapeField }),
+                      var reference = last.shape_context, !reference.isRipple, store.accepts(reference) {
+                reference.mode = "implicit"
+                shapeCandidate = reference
+            }
+            draft = ""; draftImage = nil; failedDraft = nil; attempt = nil; turnIssue = nil; streaming.reset()
+        } catch {
+            if selection == target, let text = store.scoped(error, token: token) { store.error = text }
+        }
+    }
+
+    var canEditFailed: Bool {
+        failedDraft != nil && attempt != nil && !sending && draft.isEmpty && draftImage == nil
+    }
+
+    func editFailed(store: GuiguiStore) {
+        guard canEditFailed, let attempt else { return }
+        messages.removeAll { $0.id == attempt.id }
+        draft = attempt.text; draftImage = attempt.image; failedDraft = nil
+        shapeCandidate = attempt.shape.flatMap { store.accepts($0) ? $0 : nil }
+        shapeRemoved = attempt.suppressShape
+        self.attempt = nil; turnIssue = nil; streaming.reset()
+    }
+
+    func send(store: GuiguiStore, retrying: Bool = false, question: String? = nil) async {
+        guard let token = store.session?.token, !sending, !loadingMessages else { return }
+        if retrying {
+            guard failedDraft != nil else { return }
+        } else {
+            let text = (question ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
+            let image = question == nil ? draftImage : nil
+            guard !text.isEmpty || image != nil else { return }
+            if let image, image.count > 2 * 1024 * 1024 {
+                store.error = "图片过大，请选择 2 MB 以内的图片。"
+                return
+            }
+            let shape = question == nil ? shapeCandidate.flatMap { store.accepts($0) ? $0 : nil } : nil
+            let skipShape = image != nil && shape?.mode != "explicit"
+            if failedDraft != nil, let previous = attempt {
+                messages.removeAll { $0.id == previous.id }
+            }
+            attempt = Turn(text: text, image: image, shape: skipShape ? nil : shape,
+                           suppressShape: skipShape || (question == nil && shapeRemoved))
+            GuiguiUsage.shared.record("chat.send")
+        }
+        guard let attempt else { return }
+        let content = attempt.content
+        let target = selection
+        let run = UUID()
+        thinkingProgress = GuiguiThinkingProgress(phase: .understanding)
+        activeTurn = run; sending = true; chatStarted = true; failedDraft = nil; turnIssue = nil
+        streaming.reset()
+        if !retrying && question == nil { draft = ""; draftImage = nil }
+        messages.removeAll { $0.id == attempt.id }
+        messages.append(GuiguiMessage(pending: attempt.id, content: content, localImage: attempt.image))
+        let task = Task {
+            defer {
+                if activeTurn == run { thinkingProgress = nil; sending = false; activeTurn = nil; sendTask = nil }
+            }
+            do {
+                let conversation = try await conversationForTurn(store: store, content: content, target: target, token: token)
+                try Task.checkCancellation()
+                let updateProgress: @MainActor (GuiguiThinkingProgress) -> Void = { [weak self] next in
+                    guard let self, self.activeTurn == run, let current = self.thinkingProgress, current != next else { return }
+                    self.thinkingProgress = next
+                }
+                let append: @MainActor (String) -> Void = { [weak self] text in
+                    guard let self, self.activeTurn == run else { return }
+                    self.streaming.append(text)
+                    if self.thinkingProgress != nil, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        self.streaming.flush()
+                        self.thinkingProgress = nil
+                    }
+                }
+                let reply: GuiguiAPI.Answer
+                do {
+                    reply = try await postTurn(attempt, store: store, conversation: conversation.id, token: token, onProgress: updateProgress, onText: append)
+                } catch GuiguiFailure.http(409, "profile_changed", _) {
+                    try Task.checkCancellation()
+                    guard activeTurn == run else { return }
+                    streaming.reset()
+                    thinkingProgress = GuiguiThinkingProgress(phase: .understanding)
+                    reply = try await postTurn(attempt, store: store, conversation: conversation.id, token: token, onProgress: updateProgress, onText: append)
+                }
+                guard activeTurn == run, store.session?.token == token else { return }
+                messages.removeAll { $0.id == attempt.id || $0.id == reply.user_message.id || $0.id == reply.message.id }
+                messages.append(reply.user_message); messages.append(reply.message)
+                if shapeCandidate == attempt.shape, let shape = attempt.shape, shape.mode == "explicit" {
+                    // The server resolves follow-ups from the prior answer, even after a clock change.
+                    if shape.isRipple { shapeCandidate = nil }
+                    else { shapeCandidate?.mode = "implicit" }
+                }
+                if attempt.suppressShape { shapeRemoved = false }
+                streaming.reset()
+                self.attempt = nil
+            } catch {
+                guard activeTurn == run, let text = store.scoped(error, token: token) else { return }
+                streaming.flush()
+                failedDraft = content; turnIssue = text
+            }
+        }
+        sendTask = task
+        await task.value
+    }
+
+    func stopAnswer() {
+        guard sending, let attempt else { return }
+        activeTurn = nil
+        sendTask?.cancel(); sendTask = nil
+        streaming.flush()
+        thinkingProgress = nil; sending = false; failedDraft = attempt.content; turnIssue = "已停止生成"
+    }
+
+    private func conversationForTurn(store: GuiguiStore, content: String, target: UUID, token: String) async throws -> GuiguiConversation {
+        if let thread { return thread }
+        let creation: Task<GuiguiConversation, Error>
+        if let pending = conversationCreation, pending.selection == target {
+            creation = pending.task
+        } else {
+            creation = Task {
+                try await GuiguiAPI.request(GuiguiAPI.NewChat.self, "POST", ["conversations"], token: token,
+                                           body: ["title": String(content.prefix(36))]).conversation
+            }
+            conversationCreation = (target, creation)
+        }
+        defer { if conversationCreation?.selection == target { conversationCreation = nil } }
+        let created = try await creation.value
+        guard selection == target, store.session?.token == token else { throw CancellationError() }
+        thread = created
+        return created
+    }
+
+    private func postTurn(_ turn: Turn, store: GuiguiStore, conversation: String, token: String,
+                          onProgress: @escaping @MainActor (GuiguiThinkingProgress) -> Void,
+                          onText: @escaping @MainActor (String) -> Void) async throws -> GuiguiAPI.Answer {
+        while true {
+            // Refresh even previously empty profiles: the account can be edited on another device.
+            try Task.checkCancellation()
+            var body: [String: Any] = [:]
+            var verifiedShape: GuiguiShapeContext?
+            let snapshot: GuiguiAPI.ProfileResponse?
+            do { snapshot = try await store.birth.syncProfile(store: store, token: token) }
+            catch is CancellationError { throw CancellationError() }
+            catch let GuiguiFailure.http(status, code, message) where status == 401 || status == 403 {
+                throw GuiguiFailure.http(status, code, message)
+            } catch {
+                // Without a fresh profile an implicit retry may reuse its original attachment.
+                // Explicit references must always be checked before posting.
+                if turn.shape?.mode == "explicit" {
+                    throw GuiguiFailure.local("暂时无法核对引用的生辰资料，请重试。")
+                }
+                snapshot = nil
+            }
+            if let snapshot {
+                guard let context = try await store.birth.messageContext(snapshot) else { continue }
+                body = context
+            }
+            try Task.checkCancellation()
+            guard store.session?.token == token else { throw CancellationError() }
+            if let shape = turn.shape {
+                if store.accepts(shape) {
+                    if snapshot?.profile_revision == shape.profile_revision { verifiedShape = shape }
+                } else if turn.needsVerifiedShape {
+                    throw GuiguiFailure.local("生辰资料已更改，请重新查看后再提问。")
+                }
+            }
+            try turn.addMessage(to: &body, verifiedShape: verifiedShape)
+            return try await GuiguiAPI.streamAnswer(conversation: conversation, token: token, body: body, onProgress: onProgress, onText: onText)
+        }
+    }
+
+}

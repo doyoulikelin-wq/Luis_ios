@@ -86,6 +86,12 @@ private final class SessionProtocol: URLProtocol {
         case offline, renewed(String), gateway(Int), rejected
     }
     static let reply = OSAllocatedUnfairLock<Reply>(initialState: .offline)
+    // Mirror test_shape_chat.py's PROFILE and DAILY so both suites exercise the same turn.
+    static let revision = "ba0b44b89d6a549e18f50d49141255123513327e7003d4ab08279b49111a03ac"
+    enum ProfileReply {
+        case empty, unavailable, saved(String)
+    }
+    static let profile = OSAllocatedUnfairLock<ProfileReply>(initialState: .empty)
     static let posts = OSAllocatedUnfairLock<[Data]>(initialState: [])
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -111,7 +117,23 @@ private final class SessionProtocol: URLProtocol {
                 status = 401
                 body = #"{"error":{"code":"session_expired","message":"登录已过期"}}"#
             }
-        case "profile": body = #"{"profile":null,"guide_completed":true}"#
+        case "profile":
+            switch Self.profile.withLock({ $0 }) {
+            case .empty:
+                body = #"{"profile":null,"guide_completed":true}"#
+            case .unavailable:
+                status = 503
+                body = "Gateway error"
+            case .saved(let revision):
+                body = """
+                {"profile_revision":"\(revision)","guide_completed":true,"profile":{
+                    "calendar":"solar","year":2000,"month":1,"day":1,"gender":"female","birthplace":"上海",
+                    "birth_longitude":121.47,"birth_timezone":"Asia/Shanghai","hour_known":true,
+                    "hour":12,"minute":0,"leap_month":false,
+                    "pillars":{"year":"己卯","month":"丙子","day":"戊午","hour":"戊午"}}}
+                """
+            }
+        case "analysis": body = #"{"status":"ok","citations":[]}"#
         case "consent": body = #"{"enabled":false}"#
         case "messages" where request.httpMethod == "GET":
             body = """
@@ -151,7 +173,9 @@ private final class SessionProtocol: URLProtocol {
 
 @MainActor
 final class SessionRenewalTests: XCTestCase {
-    func testImageHistoryRetryAndTextIsolation() async throws {
+    private func withChat(profile: SessionProtocol.ProfileReply = .empty,
+                          perform: (GuiguiStore) async throws -> Void) async throws {
+        SessionProtocol.profile.withLock { $0 = profile }
         let original = GuiguiAPI.session
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [SessionProtocol.self]
@@ -161,12 +185,14 @@ final class SessionRenewalTests: XCTestCase {
             GuiguiAPI.session = original
             GuiguiVault.remove()
             SessionProtocol.posts.withLock { $0.removeAll() }
+            SessionProtocol.profile.withLock { $0 = .empty }
         }
         let expiry = "2099-01-01T00:00:00Z"
         SessionProtocol.reply.withLock { $0 = .renewed(expiry) }
         try GuiguiVault.save(GuiguiSession(token: "renewal-test", expires_at: expiry,
                                           username: "fixture", phone: "00000000000", role: "user"))
         let store = GuiguiStore()
+        defer { store.birth.clearSchedule() }
         await store.start()
         let ready = expectation(description: "Mock profile and consent loaded")
         let observer = store.$profileLoaded.combineLatest(store.$consentLoaded)
@@ -174,43 +200,137 @@ final class SessionRenewalTests: XCTestCase {
         await fulfillment(of: [ready], timeout: 5)
         observer.cancel()
 
-        let image = Data([0xff, 0xd8, 0xff, 0xd9])
-        store.draftImage = image
-        await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
-        XCTAssertNil(store.draftImage)
-        XCTAssertEqual(store.messages.map(\.image_id), [nil, "image-1"])
-        XCTAssertNil(store.messages.last?.localImage)
+        if case .saved = profile {
+            let analyzed = expectation(description: "Initial chart loaded")
+            let response = store.birth.$analysis.compactMap { $0 }.first().sink { _ in analyzed.fulfill() }
+            await fulfillment(of: [analyzed], timeout: 10)
+            response.cancel()
+        }
+        try await perform(store)
+    }
 
-        store.draftImage = image
-        await store.send()
-        XCTAssertNil(store.draftImage)
-        XCTAssertEqual(store.messages.last?.localImage, image)
-        XCTAssertNotNil(store.failedDraft)
-        await store.send(retrying: true)
-        XCTAssertEqual(store.messages.count, 3)
-        store.editFailed()
-        XCTAssertEqual(store.messages.count, 2)
-        XCTAssertEqual(store.draftImage, image)
-        XCTAssertTrue(store.draft.isEmpty)
-
-        await store.send(question: "普通提问")
-        XCTAssertEqual(store.draftImage, image)
-        XCTAssertNil(store.messages.last?.localImage)
-        let posts = try SessionProtocol.posts.withLock { $0 }.map {
+    private func requestBodies() throws -> [[String: Any]] {
+        try SessionProtocol.posts.withLock { $0 }.map {
             try XCTUnwrap(JSONSerialization.jsonObject(with: $0) as? [String: Any])
         }
-        guard posts.count == 3 else { return XCTFail("Expected image, retry and text requests") }
-        let id = try XCTUnwrap(posts[0]["client_id"] as? String)
-        for post in posts.prefix(2) {
-            XCTAssertEqual(post["client_id"] as? String, id)
-            XCTAssertEqual(post["image_jpeg"] as? String, image.base64EncodedString())
-            XCTAssertTrue(post["shape_context"] is NSNull)
+    }
+
+    func testImageHistoryRetryAndTextIsolation() async throws {
+        try await withChat { store in
+            let image = Data([0xff, 0xd8, 0xff, 0xd9])
+            store.draftImage = image
+            await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
+            XCTAssertNil(store.draftImage)
+            XCTAssertEqual(store.messages.map(\.image_id), [nil, "image-1"])
+            XCTAssertNil(store.messages.last?.localImage)
+
+            store.draftImage = image
+            await store.send()
+            XCTAssertNil(store.draftImage)
+            XCTAssertEqual(store.messages.last?.localImage, image)
+            XCTAssertNotNil(store.failedDraft)
+            await store.send(retrying: true)
+            XCTAssertEqual(store.messages.count, 3)
+            store.editFailed()
+            XCTAssertEqual(store.messages.count, 2)
+            XCTAssertEqual(store.draftImage, image)
+            XCTAssertTrue(store.draft.isEmpty)
+
+            await store.send(question: "普通提问")
+            XCTAssertEqual(store.draftImage, image)
+            XCTAssertNil(store.messages.last?.localImage)
+            let posts = try self.requestBodies()
+            guard posts.count == 3 else { return XCTFail("Expected image, retry and text requests") }
+            let id = try XCTUnwrap(posts[0]["client_id"] as? String)
+            for post in posts.prefix(2) {
+                XCTAssertEqual(post["client_id"] as? String, id)
+                XCTAssertEqual(post["image_jpeg"] as? String, image.base64EncodedString())
+                XCTAssertTrue(post["shape_context"] is NSNull)
+            }
+            XCTAssertEqual(posts[2]["content"] as? String, "普通提问")
+            XCTAssertNil(posts[2]["image_jpeg"])
+            store.startNew()
+            XCTAssertNil(store.draftImage)
+            XCTAssertNil(store.failedDraft)
         }
-        XCTAssertEqual(posts[2]["content"] as? String, "普通提问")
-        XCTAssertNil(posts[2]["image_jpeg"])
-        store.startNew()
-        XCTAssertNil(store.draftImage)
-        XCTAssertNil(store.failedDraft)
+    }
+
+    func testEditingFailedTurnPreservesNewTextAndImage() async throws {
+        try await withChat { store in
+            await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
+            store.draft = "第一条"
+            await store.send()
+            XCTAssertTrue(store.canEditFailed)
+
+            store.draft = "新的输入"
+            XCTAssertFalse(store.canEditFailed)
+            store.editFailed()
+            XCTAssertEqual(store.draft, "新的输入")
+            XCTAssertEqual(store.failedDraft, "第一条")
+
+            store.draft = ""
+            let newImage = Data([0xff, 0xd8, 0xff, 0xd9])
+            store.draftImage = newImage
+            XCTAssertFalse(store.canEditFailed)
+            store.editFailed()
+            XCTAssertEqual(store.draftImage, newImage)
+            XCTAssertTrue(store.draft.isEmpty)
+            XCTAssertEqual(store.failedDraft, "第一条")
+
+            store.draftImage = nil
+            store.editFailed()
+            XCTAssertEqual(store.draft, "第一条")
+            XCTAssertNil(store.failedDraft)
+        }
+    }
+
+    func testRetryFreezesTransmittedReferenceAcrossProfileOutages() async throws {
+        let revision = SessionProtocol.revision
+        try await withChat(profile: .saved(revision)) { store in
+            await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
+            let scope = try XCTUnwrap(store.shapeScope)
+            let shape = GuiguiShapeContext(profile_revision: revision, layer: "day",
+                observed_at: "2023-12-27T04:00:00Z", timezone: "Asia/Shanghai", screen: "map",
+                pillar: "己未", channel: "stem", target_slot: 2)
+            for initiallyOnline in [true, false] {
+                store.rememberShape(shape, scope: scope, explicit: false)
+                store.draft = "帮我解释一下复利"
+                SessionProtocol.profile.withLock { $0 = initiallyOnline ? .saved(revision) : .unavailable }
+                await store.send()
+                XCTAssertNotNil(store.failedDraft)
+                SessionProtocol.profile.withLock { $0 = initiallyOnline ? .unavailable : .saved(revision) }
+                await store.send(retrying: true)
+            }
+            let posts = try self.requestBodies()
+            guard posts.count == 4 else { return XCTFail("Expected two initial sends and two retries") }
+            let ids = try posts.map { try XCTUnwrap($0["client_id"] as? String) }
+            XCTAssertEqual(ids[0], ids[1])
+            XCTAssertEqual(ids[2], ids[3])
+            XCTAssertNotEqual(ids[0], ids[2])
+            for post in posts {
+                XCTAssertEqual(post["content"] as? String, "帮我解释一下复利")
+            }
+            let expected = try GuiguiAPI.json(shape) as NSDictionary
+            for post in posts.prefix(2) {
+                XCTAssertEqual(post["shape_context"] as? NSDictionary, expected)
+            }
+            for post in posts.suffix(2) {
+                XCTAssertNil(post["shape_context"])
+            }
+
+            store.rememberShape(shape, scope: scope, explicit: true)
+            store.draft = "为我解答这个信息。"
+            await store.send()
+            let submitted = try self.requestBodies()
+            XCTAssertEqual(submitted.count, 5)
+            let attached = try XCTUnwrap(submitted.last?["shape_context"] as? [String: Any])
+            XCTAssertEqual(attached["mode"] as? String, "explicit")
+            XCTAssertEqual(attached["profile_revision"] as? String, revision)
+            SessionProtocol.profile.withLock { $0 = .saved("changed") }
+            await store.send(retrying: true)
+            XCTAssertNotNil(store.failedDraft)
+            XCTAssertEqual(try self.requestBodies().count, 5, "An outdated explicit reference must not be resent")
+        }
     }
 
     func testOfflineLaunchForegroundRenewalAndRevocation() async throws {

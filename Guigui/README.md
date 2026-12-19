@@ -16,7 +16,10 @@
 
 | 要查什么 | 从这里开始 |
 | --- | --- |
-| 登录、首页、对话、出处展开 | [界面与入口](App/GuiguiApp.swift) → [会话、档案和发送逻辑](App/GuiguiStore.swift) → [API 与流式事件解析](App/GuiguiAPI.swift) |
+| 登录与首页 | [应用入口](App/GuiguiApp.swift) · [登录](App/GuiguiLogin.swift) · [首页](App/GuiguiHome.swift) · [会话](App/GuiguiStore.swift) · [钥匙串](App/GuiguiSession.swift) |
+| 聊天与媒体 | [输入](App/GuiguiChatComposer.swift) · [听写](App/GuiguiDictation.swift) · [图片](App/GuiguiChatMedia.swift) · [消息和出处](App/GuiguiTranscript.swift) |
+| 发送、重试与历史 | [对话状态](App/GuiguiChatStore.swift) → [消息模型](App/GuiguiChatModels.swift) → [请求](App/GuiguiAPI.swift) → [流式解析](App/GuiguiAnswerStream.swift) |
+| 档案读写与排盘刷新 | [生辰字段](App/GuiguiProfile.swift) · [快照与时点](App/GuiguiProfileStore.swift) |
 | 每日运势、宜与不宜 | [评分和短语](Calendar/GuiguiDailyFortune.swift) · [题字](App/GuiguiFortuneHeader.swift) · [散墨](App/GuiguiInkDispersion.metal) · [字体许可](Artwork/GuiguiShoujin-LICENSE.txt) |
 | 账号、喜用排名、用户管理 | [设置](App/GuiguiSettings.swift)、[管理员界面](App/GuiguiAdminView.swift)、[使用统计](App/GuiguiUsage.swift) |
 | 出生信息与排盘 | [命盘页面](App/GuiguiBirthWindow.swift)、[历法计算](Calendar/CalendarEngine.swift)、[历法资源](CalendarResources/) |
@@ -25,7 +28,7 @@
 
 ## 生辰与首次使用
 
-登录后从[个人档案](App/GuiguiStore.swift)读取账号的 `guide_completed`。初次使用可在[指引](App/GuiguiGuide.swift)中填写生辰，了解命盘、命的形状、水墨首页、历史和对话，再体验桌面小组件。资料不足时跳过流盘切换，聊天照常可用。最后在小组件指引页点「完成」才会提交 `PUT /guide`，提前关闭仅跳过本次。
+登录后从[个人档案](App/GuiguiProfileStore.swift)读取账号的 `guide_completed`。初次使用可在[指引](App/GuiguiGuide.swift)中填写生辰，了解命盘、命的形状、水墨首页、历史和对话，再体验桌面小组件。资料不足时跳过流盘切换，聊天照常可用。最后在小组件指引页点「完成」才会提交 `PUT /guide`，提前关闭仅跳过本次。
 
 已完成旧指引的账号首次升级会看到精简的新功能指引。关闭或完成后，本机按账号记住选择。设置中的「回看使用指引」和「桌面小组件」可以随时重看，不改变档案版本或问答记录。
 
@@ -37,7 +40,7 @@
 
 登录后打开水墨首页。资料齐全时，成数下方的「问癸癸」附上这一刻的流日、流时、动静与成数。输入框保留手写草稿，空白时给出可改的问题。点发送才提交，移除标签可取消引用。底部「癸癸」进入普通聊天。
 
-[显示取样](Shape/Resources/core-ripple.html)把同一次取样的时间交给[首页](App/GuiguiRipplePreview.swift)，由[对话](App/GuiguiStore.swift)发送一次。历史保留原标签，下一轮是否沿用结论由[后端](https://github.com/doyoulikelin-wq/Luis_alg/blob/main/shape/README.md#清浊与宜动宜静)判断。
+[显示取样](Shape/Resources/core-ripple.html)把同一次取样的时间交给[首页](App/GuiguiRipplePreview.swift)，由[对话](App/GuiguiChatStore.swift)发送一次。历史保留原标签，下一轮是否沿用结论由[后端](https://github.com/doyoulikelin-wq/Luis_alg/blob/main/shape/README.md#清浊与宜动宜静)判断。
 
 ## 生辰核桌面小组件
 
@@ -51,6 +54,8 @@
 
 ## 从 App 追到服务器
 
+同一条消息从第一次实际发送起固定 `client_id`、正文、图片和星图引用。首次未附引用、明确移除和附带引用三种状态在断流重试时分别保留。已知资料版本变更时须重新核对引用。编辑框有新文字或图片时，保留新草稿并暂停「重新编辑」，清空后可恢复失败的消息。
+
 每日简报按设备所在地 23:00 换日。App 在前台时定时刷新，恢复运行时核对时区和有效期。取子初的月支、日支确定建除十二值日及基础分，再结合本命日柱与流日的生克、合冲害调整分数和短语。暂时无法排盘时显示通用运势。分值是首页展示规则，与 GX 取用排名独立。仅在资料完整并取得本命日柱后，发消息时随档案版本传递当日的 `daily_fortune`，包含流日干支、时区、整数分和宜、不宜各两条四字短语。
 
 常规构建使用 `/guigui/api/v1` 的线上服务。App 每次通过服务端身份验证，登录有效期就延长到当时起的 90 天。断网时保留钥匙串凭据，恢复连接后再确认会话。登录和完整聊天需要账号与网络。排盘后，客户端按可用信息附带 `profile_revision`、`analysis_input`、`observation_context` 和 `shape_context`。喜用排名请求 `POST /analysis`，对话请求 `POST /conversations/{id}/messages`。
@@ -58,6 +63,8 @@
 排查一条回答的出处时，先查看流式 `progress.sources` 和最终 `done.message.citations`。客户端的 `GuiguiCitation` 显示 `book` 和 `chapter`。模型测试、资料评注及索引核对在 [Luis_alg 的服务端](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/server) 进行，可对照 [LLM 说明](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/llm) 与 [资料目录](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/materials)。更改服务端引用结构时需兼容已保存的历史对话。
 
 ## 本地检查
+
+[自动检查](../.github/workflows/guigui.yml)运行 Node 测试，用 App 实际资源与后端主分支校验清浊结果，并在 iPhone 17 Pro 模拟器串行运行 GuiguiTests。模拟器测试附加 `GUIGUI_STREAM_TEST` 编译条件，档案和重试测试通过 URLProtocol 模拟响应。
 
 在本目录执行以下命令。Node 测试覆盖历法信息与本命粒子。Xcode 命令仅编译 App、扩展和测试目标，不安装应用。
 

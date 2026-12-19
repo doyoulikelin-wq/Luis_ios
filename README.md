@@ -4,6 +4,8 @@
 
 ## 更改日志
 
+- 2026-12-19 · 拆分登录、首页、对话、档案和网络模块。重试沿用首次发送的星图引用状态，重新编辑保留当前草稿。发布前自动检查癸癸模拟器和跨端算法。40 项 Swift 单测、17 项 Node 测试和 4,320 组日时对照通过，模拟器验证断流重试及旧档案入口。
+
 - 2026-12-19 · [癸癸对话](Guigui/README.md#对话输入)在风水短答下并列显示「出处」和「详细分析」，长文展开时定位到开头。17 项 Node 测试、消息兼容性单测与 iOS 模拟器展开收起测试通过，使用离线回复。
 - 2026-12-19 · [生辰核桌面小组件](Guigui/README.md#生辰核桌面小组件)的星砂沿三维轨迹自动流转，轻点放大后可拖动旋转。设置内的示例同步自动播放。17 项 Node 测试、9 项形状与时辰单测、2 项桌面与指引界面测试通过。iPhone Air 模拟器退出 App 后录制近 18 秒，星砂持续转动，无黑帧。
 - 2026-12-19 · 1.0（19）启用水墨首页，新增[升级指引和首次使用指引](Guigui/App/GuiguiGuide.swift)及[生辰核桌面小组件指引](Guigui/App/GuiguiSettings.swift)。可试转星砂，返回应用时核对添加状态。Release 归档通过。37 项 iOS 单元测试、17 项 Node 测试和 5 项界面测试通过，覆盖首次填档、完成状态保存、回看、资料缺失和带时辰提问。
@@ -55,7 +57,7 @@
 
 ## 癸癸 iPhone 应用
 
-当前维护工程在 [Guigui](Guigui/README.md)，支持 iOS 17 及以上。打开 [Guigui.xcodeproj](Guigui/Guigui.xcodeproj)，选择 Guigui 方案。App 使用服务器登录、排盘上下文与流式对话。查看 [App 入口](Guigui/App/GuiguiApp.swift)、[对话请求](Guigui/App/GuiguiStore.swift)、[排盘](Guigui/Calendar/)、[形状](Guigui/Shape/) 和 [角色素材署名](Guigui/Character/GuiguiCharacterAssets/ASSET-LICENSE.md)。
+当前维护工程在 [Guigui](Guigui/README.md)，支持 iOS 17 及以上。打开 [Guigui.xcodeproj](Guigui/Guigui.xcodeproj)，选择 Guigui 方案。App 使用服务器登录、排盘上下文与流式对话。查看 [App 入口](Guigui/App/GuiguiApp.swift)、[对话请求](Guigui/App/GuiguiChatStore.swift)、[排盘](Guigui/Calendar/)、[形状](Guigui/Shape/) 和 [角色素材署名](Guigui/Character/GuiguiCharacterAssets/ASSET-LICENSE.md)。
 
 ## 问道离线应用
 
