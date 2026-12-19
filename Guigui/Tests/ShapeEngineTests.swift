@@ -181,9 +181,13 @@ extension ShapeEngineTests {
         XCTAssertEqual(plan.slot(at: start.addingTimeInterval(8 * 3600 + 1), zone: zone)?.path, 1)
         XCTAssertNil(plan.slot(at: end, zone: zone))
         XCTAssertNil(plan.slot(at: start, zone: try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))))
-        let before = RippleDust.render(points: plan.paths[0], rank: 0.14, phase: 0)
-        let after = RippleDust.render(points: plan.paths[0], rank: 0.14, phase: 1)
-        XCTAssertNotEqual(before.pngData(), after.pngData())
+        let loop = try (0...RippleDust.frameCount).map { phase in
+            try XCTUnwrap(RippleDust.render(points: plan.paths[0], rank: 0.14, phase: phase).pngData())
+        }
+        XCTAssertEqual(loop.first, loop.last)
+        XCTAssertEqual(Set(loop.dropLast()).count, RippleDust.frameCount)
+        let restless = RippleDust.render(points: plan.paths[0], rank: 0.92, phase: 0)
+        XCTAssertNotEqual(loop.first, restless.pngData())
     }
 
     func testRippleScheduleIncludesSpringClockChange() throws {

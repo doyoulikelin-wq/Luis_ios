@@ -154,11 +154,11 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["和癸癸聊聊"].waitForExistence(timeout: 5))
         snapshot("语音与图片指引")
         tap(next)
-        let sample = app.buttons["widgetGuide.sample"]
+        let sample = app.descendants(matching: .any).matching(identifier: "widgetGuide.sample").firstMatch
         XCTAssertTrue(sample.waitForExistence(timeout: 6))
-        let angle = sample.value as? String
-        tap(sample)
-        XCTAssertNotEqual(angle, sample.value as? String)
+        let initial = sample.screenshot().pngRepresentation
+        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssertNotEqual(initial, sample.screenshot().pngRepresentation, "星砂应自行流动")
         snapshot("桌面小组件指引")
         tap(app.buttons["widgetGuide.done"])
         tap(app.buttons["ripple.chat"])
@@ -168,6 +168,38 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(app.buttons["settings.guide"])
         tap(app.buttons["guide.close"])
         XCTAssertTrue(app.buttons["ripple.back"].waitForExistence(timeout: 6))
+    }
+
+    // Opt in on a dedicated simulator with the small widget already on page one.
+    func testHomeScreenRippleRunsAndOpens() throws {
+        let input = ProcessInfo.processInfo.environment["GUIGUI_WIDGET_CENTER"] ?? ""
+        let xy = input.split(separator: ",").compactMap { Double($0) }
+        guard xy.count == 2 else { throw XCTSkip("需指定测试桌面上小组件的中心点。") }
+        launchStreamFixture(birthMode: "known", ripple: true)
+        XCTAssertTrue(app.buttons["ripple.ask"].waitForExistence(timeout: 12))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 8))
+        Thread.sleep(forTimeInterval: 7)
+        let point = CGPoint(x: xy[0], y: xy[1])
+        let rect = CGRect(x: point.x - 54, y: point.y - 67, width: 108, height: 100)
+        func core() throws -> Data {
+            let screen = XCUIScreen.main.screenshot().image
+            let scale = screen.size.width * screen.scale / springboard.frame.width
+            let crop = try XCTUnwrap(screen.cgImage?.cropping(to: rect.applying(.init(scaleX: scale, y: scale))))
+            return try XCTUnwrap(UIImage(cgImage: crop).pngData())
+        }
+        var frames = Set<Data>()
+        for _ in 0..<6 {
+            frames.insert(try core())
+            Thread.sleep(forTimeInterval: 0.38)
+        }
+        XCTAssertGreaterThanOrEqual(frames.count, 5, "不点按时也应持续转动")
+        springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: xy[0], dy: xy[1])).tap()
+        XCTAssertTrue(app.staticTexts["widget.guidance"].waitForExistence(timeout: 10))
+        let view = app.webViews.firstMatch
+        let start = view.coordinate(withNormalizedOffset: CGVector(dx: 0.32, dy: 0.45))
+        start.press(forDuration: 0.16, thenDragTo: start.withOffset(CGVector(dx: 90, dy: 29)))
+        snapshot("桌面进入可旋转生辰核")
     }
 
     func testWaterGuideWithoutProfile() {

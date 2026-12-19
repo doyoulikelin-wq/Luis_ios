@@ -39,7 +39,11 @@
 
 ## 生辰核桌面小组件
 
-打开「设置 → 桌面小组件」可试转星砂、查看添加步骤，回到 App 后自动检查是否已添加。星砂随流日改变形状，宜动、宜静与[水墨首页](App/GuiguiRipplePreview.swift)用同一份日时计算。点星砂更换视角，点下方文字打开连续动画。WidgetKit 控制桌面上的动画与刷新时间。
+打开「设置 → 桌面小组件」可预览星砂自动流转、查看添加步骤，回到 App 后自动检查是否已添加。桌面上的生辰核自行旋转，轻点任意位置即可进入 App，拖动大图调整视角。形状随流日改变，宜动、宜静与[水墨首页](App/GuiguiRipplePreview.swift)使用同一份日时计算。
+
+[星砂渲染](Shared/RippleDust.swift)按个人轨迹生成 50 帧灰度图，每帧 168 × 168 像素、2700 粒星砂。[小组件](Island/RippleWidget.swift)在 iOS 18 及以上用 SwiftUI [时间数据源](https://developer.apple.com/documentation/swiftui/timedatasource)和 [RippleDial 字体](Island/RippleDial.ttf)生成遮罩，按十分之一秒选帧，约 5 秒一圈。iOS 17 按整秒选帧。系统控制实际刷新频率。启用「减弱动态效果」或屏幕变暗时保留静帧。仅在重新生成字体时需要 fontTools，运行 `python3 Tests/build_ripple_dial.py` 即可。
+
+时间线按时辰更新。当前和随后两个时段包含动画。若系统延迟刷新，余下时段用静帧显示对应的形状和宜动、宜静。桌面界面测试需先将小组件放在模拟器首屏，并在测试进程设置 `GUIGUI_WIDGET_CENTER=x,y`，坐标为小组件中心的屏幕点数。
 
 [主应用](App/RippleScheduleSync.swift)加载完整生辰资料后，在本机预生成最多 72 小时的轨迹和时段。资料不全、退出登录或缓存到期时，小组件提示打开癸癸。真机签名前，主应用和 GuiguiIsland 扩展都需要启用 App Groups 并关联 `group.com.guoxue.guigui`。共享区只写入轨迹点、时段和显示参数。
 

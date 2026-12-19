@@ -153,7 +153,6 @@ struct GuiguiWidgetGuide: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var installed = false
-    @State private var phase = 0
 
     var body: some View {
         NavigationStack {
@@ -161,7 +160,7 @@ struct GuiguiWidgetGuide: View {
                 VStack(spacing: 22) {
                     VStack(spacing: 12) {
                         sample
-                        Text("示例 · 轻点星砂，转动生辰核")
+                        Text(reduceMotion ? "示例 · 减弱动态效果已开启" : "示例 · 星砂自动流转")
                             .font(.footnote).foregroundStyle(GuiguiStyle.secondary)
                     }
                     VStack(alignment: .leading, spacing: 18) {
@@ -174,8 +173,8 @@ struct GuiguiWidgetGuide: View {
                             step("三", "搜索「癸癸」，选择「生辰核」，点「添加小组件」，放好后点「完成」。")
                         }
                         Divider()
-                        Text("生辰核随时辰显示「宜动」或「宜静」。在桌面轻点星砂可换个角度，轻点下方的字可回到癸癸看连续动画。")
-                        Text("如果显示「打开癸癸」，请打开 App，确认已登录并在设置里补齐生辰资料。")
+                        Text("主屏幕上的生辰核会自行旋转，随时辰显示「宜动」或「宜静」。轻点小组件可放大，再拖动星砂调整视角。")
+                        Text("系统节能或开启「减弱动态效果」时，动画可能放慢或暂停。若显示「打开癸癸」，请登录并补齐生辰资料。")
                             .font(.footnote).foregroundStyle(GuiguiStyle.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -206,25 +205,19 @@ struct GuiguiWidgetGuide: View {
     }
 
     private var sample: some View {
-        Button {
-            phase = (phase + 1) % 12
-        } label: {
-            VStack(spacing: 0) {
+        VStack(spacing: 0) {
+            TimelineView(.animation(minimumInterval: 0.1, paused: reduceMotion || scenePhase != .active)) { tick in
+                let phase = reduceMotion ? 0 : Int(tick.date.timeIntervalSinceReferenceDate * 10) % RippleDust.frameCount
                 Image(uiImage: RippleDust.render(points: RippleDust.sample, rank: 0.24, phase: phase))
-                    .resizable().scaledToFit().frame(height: 120)
-                    .rotationEffect(.degrees(reduceMotion ? 0 : Double(phase % 4) * 9 - 13.5))
-                    .contentTransition(.opacity)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: phase)
-                Text("宜动").font(.custom("GuiguiXingkai-Regular", fixedSize: 28))
-                    .frame(height: 42)
+                    .resizable().scaledToFit().frame(height: 124)
             }
-            .frame(width: 172, height: 172)
-            .overlay(RoundedRectangle(cornerRadius: 36, style: .continuous).stroke(GuiguiStyle.line))
-            .contentShape(Rectangle())
+            Text("宜动").font(.custom("GuiguiXingkai-Regular", fixedSize: 28))
+                .frame(height: 40)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("转动生辰核示例")
-        .accessibilityValue("视角 \(phase + 1)")
+        .frame(width: 172, height: 172)
+        .overlay(RoundedRectangle(cornerRadius: 36, style: .continuous).stroke(GuiguiStyle.line))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("生辰核示例，宜动")
         .accessibilityIdentifier("widgetGuide.sample")
     }
 

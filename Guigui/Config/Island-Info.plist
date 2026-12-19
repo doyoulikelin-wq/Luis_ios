@@ -23,6 +23,7 @@
 	<key>UIAppFonts</key>
 	<array>
 		<string>GuiguiXingkai-Regular.ttf</string>
+		<string>RippleDial.ttf</string>
 	</array>
 	<key>NSExtension</key>
 	<dict>

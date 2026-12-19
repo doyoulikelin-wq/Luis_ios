@@ -88,7 +88,7 @@ targets:
       properties:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleDisplayName: 癸癸
-        UIAppFonts: [GuiguiXingkai-Regular.ttf]
+        UIAppFonts: [GuiguiXingkai-Regular.ttf, RippleDial.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   GuiguiTests:
