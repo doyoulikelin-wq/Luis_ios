@@ -211,7 +211,11 @@ class ChatFixture(BaseHTTPRequestHandler):
         assistant = dict(id="a-" + key, role="assistant", content="收到完整回答：" + content,
                          citations=[dict(book="测试典籍", chapter="测试章节")], created_at="")
         if content == "layout":
-            assistant.update(content="先看床头能否靠实墙。", detail="先检查床头。\n\n" + "门边留出通道。\n\n" * 36 + "最后再看采光。")
+            assistant.update(content="你家过道窄，屏风先别买。站在门外看看，开门时要是能一眼看到屋里，可以先试试半透帘，既挡视线也不挤占通道。",
+                             detail="先看门内外的通路。\n\n" + "门边留出通道。\n\n" * 36 + "最后再看采光。",
+                             citations=[dict(book="阳宅指南", chapter="第五开门引路诀", source_kind="classic",
+                                             quote="既辨门时更辨路，内路外路须兼顾"),
+                                        dict(book="癸癸风水规则", chapter="入口与通行", source_kind="rule")])
         reply = dict(user_message=user, message=assistant)
         if (count > 1 and "shape_context" not in body) or content in ("next", "chart visit"):
             return self.json_reply(reply)  # Legacy content negotiation + same-ID replay.

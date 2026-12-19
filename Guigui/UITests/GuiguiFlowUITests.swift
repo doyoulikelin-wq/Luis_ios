@@ -1350,12 +1350,19 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(app.buttons["chat.send"])
         let detail = app.buttons["chat.detail"]
         let text = app.staticTexts["chat.detail.text"]
-        let citation = app.staticTexts["《测试典籍》 · 测试章节"]
+        let citation = app.staticTexts["《阳宅指南》 · 第五开门引路诀"]
         XCTAssertTrue(detail.waitForExistence(timeout: 8))
-        XCTAssertTrue(app.staticTexts["先看床头能否靠实墙。"].exists)
+        XCTAssertTrue(app.staticTexts["你家过道窄，屏风先别买。站在门外看看，开门时要是能一眼看到屋里，可以先试试半透帘，既挡视线也不挤占通道。"].exists)
         XCTAssertFalse(text.exists)
         tap(app.buttons["chat.citations"])
         XCTAssertTrue(citation.exists)
+        let quote = app.staticTexts["原文「既辨门时更辨路，内路外路须兼顾」"]
+        XCTAssertTrue(quote.exists)
+        XCTAssertTrue(app.staticTexts["癸癸风水规则 · 入口与通行"].exists)
+        XCTAssertFalse(app.staticTexts["《癸癸风水规则》 · 入口与通行"].exists)
+        quote.press(forDuration: 0.8)
+        XCTAssertTrue(app.buttons["复制原文"].waitForExistence(timeout: 3))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.83)).tap()
         tap(detail)
         XCTAssertTrue(text.waitForExistence(timeout: 3))
         XCTAssertTrue(text.label.hasSuffix("最后再看采光。"))
@@ -1364,6 +1371,8 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(detail)
         XCTAssertFalse(text.exists)
         XCTAssertTrue(citation.exists)
+        tap(app.buttons["chat.citations"])
+        XCTAssertFalse(quote.exists)
     }
 
     func testIncrementalTextScrollStopRetryAndTruncatedStream() throws {

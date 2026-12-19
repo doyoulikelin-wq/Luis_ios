@@ -22,6 +22,23 @@ final class ProfileContractTests: XCTestCase {
         }
     }
 
+    func testCitationsDistinguishRulesFromBooksAndPreserveQuotes() throws {
+        let sources = """
+        [
+            {"book":"阳宅指南","chapter":"第五开门引路诀","source_kind":"classic","quote":"既辨门时更辨路，内路外路须兼顾"},
+            {"book":"癸癸风水规则","chapter":"入口与通行"},
+            {"book":"居住建议","chapter":"床位","source_kind":"rule"},
+            {"book":"道德经","chapter":"第十五章"}
+        ]
+        """
+        let citations = try JSONDecoder().decode([GuiguiCitation].self, from: Data(sources.utf8))
+        XCTAssertEqual(citations.map(\.title), ["《阳宅指南》", "癸癸风水规则", "居住建议", "《道德经》"])
+        XCTAssertEqual(citations[0].quote, "既辨门时更辨路，内路外路须兼顾")
+        XCTAssertNil(citations[3].quote)
+        let progress = GuiguiThinkingProgress(phase: .reading, sources: citations)
+        XCTAssertEqual(progress.captions[1], "癸癸正在核对入口与通行")
+    }
+
     func testProfileFieldRoundTripAndAllChartInputsAgree() throws {
         var draft = fixture
         draft.prepareForSave()

@@ -291,13 +291,29 @@ struct GuiguiCitations: View {
                 }
                 if expanded {
                     ForEach(Array(citations.enumerated()), id: \.offset) { _, entry in
-                        Text("《\(entry.book)》 · \(entry.chapter)")
-                            .font(.footnote).foregroundStyle(GuiguiStyle.secondary).textSelection(.enabled)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("\(entry.title) · \(entry.chapter)")
+                                .foregroundStyle(GuiguiStyle.secondary)
+                            if !entry.isRule, let quote = entry.quote, !quote.isEmpty {
+                                Text("原文「\(quote)」")
+                                    .foregroundStyle(GuiguiStyle.ivory)
+                                    .contextMenu {
+                                        Button("复制原文") { UIPasteboard.general.string = quote }
+                                    }
+                            }
+                        }
+                        .font(.footnote).textSelection(.enabled)
                     }
                 }
                 if readingDetail, let detail {
+                    let panel = RoundedRectangle(cornerRadius: 14, style: .continuous)
                     GuiguiAnswerText(text: detail, streaming: false)
                         .accessibilityIdentifier("chat.detail.text")
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .background(GuiguiStyle.field, in: panel)
+                        .overlay { panel.strokeBorder(GuiguiStyle.line, lineWidth: 1).allowsHitTesting(false) }
+                        .padding(.top, expanded ? 6 : 0)
                 }
             }
             .onChange(of: readingDetail) { _, isOpen in

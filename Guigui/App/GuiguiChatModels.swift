@@ -3,6 +3,13 @@ import Foundation
 struct GuiguiCitation: Codable, Hashable {
     let book: String
     let chapter: String
+    let source_kind: String?
+    let quote: String?
+
+    // Historical layout answers predate the source_kind field.
+    var isRule: Bool { source_kind == "rule" || book == "癸癸风水规则" }
+
+    var title: String { isRule ? book : "《\(book)》" }
 }
 
 struct GuiguiThinkingProgress: Decodable, Equatable {
@@ -17,7 +24,7 @@ struct GuiguiThinkingProgress: Decodable, Equatable {
                 let book = source.book.trimmingCharacters(in: .whitespacesAndNewlines)
                 let chapter = source.chapter.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !book.isEmpty, !chapter.isEmpty else { return nil }
-                return "癸癸正在查看《\(book)》·\(chapter)"
+                return source.isRule ? "癸癸正在核对\(chapter)" : "癸癸正在查看《\(book)》·\(chapter)"
             }
             if !books.isEmpty { return books + ["癸癸正在梳理这段文字和你问题的关系"] }
             return ["癸癸正在整理回答", "癸癸正在斟酌措辞"]
