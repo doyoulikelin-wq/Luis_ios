@@ -1031,9 +1031,13 @@ private struct GuiguiTranscript: View {
     @State private var scrollRequest: UInt = 0
 
     var body: some View {
+        ScrollViewReader { proxy in transcript(proxy) }
+    }
+
+    private func transcript(_ proxy: ScrollViewProxy) -> some View {
         let recentStart = max(0, store.messages.count - Self.historyPageSize)
         let start = min(firstVisibleIndex ?? recentStart, store.messages.count)
-        GeometryReader { viewport in
+        return GeometryReader { viewport in
             ScrollView {
                 // A completed answer can span many screens. Its real height must survive
                 // the handoff from the streaming row and the next keyboard transition.
@@ -1080,7 +1084,11 @@ private struct GuiguiTranscript: View {
                             VStack(alignment: .leading, spacing: 7) {
                                 GuiguiAnswerText(text: message.content, streaming: false)
                                     .accessibilityIdentifier("chat.answer." + message.id)
-                                GuiguiCitations(citations: message.citations)
+                                GuiguiCitations(citations: message.citations, detail: message.detail) {
+                                    // Keep the conclusion and the beginning of a long analysis in view.
+                                    followsBottom = false
+                                    proxy.scrollTo(message.id, anchor: .top)
+                                }
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
@@ -1101,7 +1109,7 @@ private struct GuiguiTranscript: View {
             }
             .coordinateSpace(name: "transcript")
             .scrollDismissesKeyboard(.interactively)
-            .modifier(GuiguiFollowScroll(follows: $followsBottom, nearBottom: $nearBottom,
+            .modifier(GuiguiFollowScroll(proxy: proxy, follows: $followsBottom, nearBottom: $nearBottom,
                                          request: scrollRequest, stream: store.streaming))
             .overlay(alignment: .bottomTrailing) {
                 if !followsBottom && !nearBottom {
@@ -1145,6 +1153,7 @@ private struct GuiguiTranscript: View {
 }
 
 private struct GuiguiFollowScroll: ViewModifier {
+    let proxy: ScrollViewProxy
     @Binding var follows: Bool
     @Binding var nearBottom: Bool
     let request: UInt
@@ -1156,30 +1165,28 @@ private struct GuiguiFollowScroll: ViewModifier {
         if #available(iOS 18.0, *) {
             content.modifier(GuiguiEdgeScroll(follows: $follows, nearBottom: $nearBottom, request: request, stream: stream))
         } else {
-            ScrollViewReader { proxy in
-                content
-                    .onPreferenceChange(GuiguiNearBottom.self) { near in
-                        nearBottom = near
-                        if userScrolling { follows = near }
-                    }
-                    .simultaneousGesture(DragGesture(minimumDistance: 4).onChanged { value in
-                        userScrolling = true
-                        if value.translation.height > 3 { follows = false }
-                    }.onEnded { _ in
-                        userScrolling = false
-                        follows = nearBottom
-                    })
-                    .onReceive(stream.$text.dropFirst()) { _ in
-                        if follows && !userScrolling { legacyRevision &+= 1 }
-                    }
-                    .onChange(of: request) { _, _ in legacyRevision &+= 1 }
-                    .task(id: legacyRevision) {
-                        // On iOS 17 the proxy may only resolve an ID after the view update finishes.
-                        await Task.yield()
-                        guard !Task.isCancelled, follows, !userScrolling else { return }
-                        proxy.scrollTo("bottom", anchor: .bottom)
-                    }
-            }
+            content
+                .onPreferenceChange(GuiguiNearBottom.self) { near in
+                    nearBottom = near
+                    if userScrolling { follows = near }
+                }
+                .simultaneousGesture(DragGesture(minimumDistance: 4).onChanged { value in
+                    userScrolling = true
+                    if value.translation.height > 3 { follows = false }
+                }.onEnded { _ in
+                    userScrolling = false
+                    follows = nearBottom
+                })
+                .onReceive(stream.$text.dropFirst()) { _ in
+                    if follows && !userScrolling { legacyRevision &+= 1 }
+                }
+                .onChange(of: request) { _, _ in legacyRevision &+= 1 }
+                .task(id: legacyRevision) {
+                    // On iOS 17 the proxy may only resolve an ID after the view update finishes.
+                    await Task.yield()
+                    guard !Task.isCancelled, follows, !userScrolling else { return }
+                    proxy.scrollTo("bottom", anchor: .bottom)
+                }
         }
     }
 }
@@ -1312,26 +1319,63 @@ private struct GuiguiAnswerText: View {
 
 struct GuiguiCitations: View {
     let citations: [GuiguiCitation]
+    var detail: String? = nil
+    var onReadDetail: () -> Void = {}
     @State private var expanded = false
+    @State private var readingDetail = false
+
     var body: some View {
-        if !citations.isEmpty {
+        if !citations.isEmpty || hasDetail {
             VStack(alignment: .leading, spacing: 6) {
-                Button { withAnimation(.easeOut(duration: 0.16)) { expanded.toggle() } } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "book")
-                        Text("出处")
-                        Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption2)
-                    }.padding(.horizontal, 11).padding(.vertical, 6)
-                    .background(GuiguiStyle.field, in: Capsule())
-                    .overlay { Capsule().strokeBorder(GuiguiStyle.line, lineWidth: 0.65) }
-                }.accessibilityIdentifier("chat.citations")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { controls }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 4) { controls }
+                }
                 if expanded {
                     ForEach(Array(citations.enumerated()), id: \.offset) { _, entry in
-                        Text("《\(entry.book)》 · \(entry.chapter)").foregroundStyle(GuiguiStyle.secondary).textSelection(.enabled)
+                        Text("《\(entry.book)》 · \(entry.chapter)")
+                            .font(.footnote).foregroundStyle(GuiguiStyle.secondary).textSelection(.enabled)
                     }
                 }
-            }.font(.footnote).foregroundStyle(GuiguiStyle.ivory).buttonStyle(.plain)
+                if readingDetail, let detail {
+                    GuiguiAnswerText(text: detail, streaming: false)
+                        .accessibilityIdentifier("chat.detail.text")
+                }
+            }
+            .onChange(of: readingDetail) { _, isOpen in
+                if isOpen { onReadDetail() }
+            }
         }
+    }
+
+    private var hasDetail: Bool { detail?.isEmpty == false }
+
+    @ViewBuilder private var controls: some View {
+        if !citations.isEmpty {
+            control("出处", icon: "book", isOpen: $expanded.animation(.easeOut(duration: 0.16)))
+                .accessibilityIdentifier("chat.citations")
+        }
+        if hasDetail {
+            control("详细分析", icon: "text.alignleft", isOpen: $readingDetail)
+                .accessibilityIdentifier("chat.detail")
+        }
+    }
+
+    private func control(_ title: String, icon: String, isOpen: Binding<Bool>) -> some View {
+        Button { isOpen.wrappedValue.toggle() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                Text(title)
+                Image(systemName: isOpen.wrappedValue ? "chevron.up" : "chevron.down").font(.caption2)
+            }.padding(.horizontal, 11).padding(.vertical, 6)
+            .background(GuiguiStyle.field, in: Capsule())
+            .overlay { Capsule().strokeBorder(GuiguiStyle.line, lineWidth: 0.65) }
+            .frame(minHeight: hasDetail ? 44 : nil)
+            .contentShape(Rectangle())
+        }
+        .font(.footnote).foregroundStyle(GuiguiStyle.ivory).buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(isOpen.wrappedValue ? "已展开" : "已收起")
     }
 }
 

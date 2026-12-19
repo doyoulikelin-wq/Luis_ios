@@ -210,6 +210,8 @@ class ChatFixture(BaseHTTPRequestHandler):
             user["shape_context"] = body["shape_context"]
         assistant = dict(id="a-" + key, role="assistant", content="收到完整回答：" + content,
                          citations=[dict(book="测试典籍", chapter="测试章节")], created_at="")
+        if content == "layout":
+            assistant.update(content="先看床头能否靠实墙。", detail="先检查床头。\n\n" + "门边留出通道。\n\n" * 36 + "最后再看采光。")
         reply = dict(user_message=user, message=assistant)
         if (count > 1 and "shape_context" not in body) or content in ("next", "chart visit"):
             return self.json_reply(reply)  # Legacy content negotiation + same-ID replay.
@@ -229,6 +231,10 @@ class ChatFixture(BaseHTTPRequestHandler):
         try:
             self.wfile.write(b": heartbeat\r\n\r\n")
             event("start", {"client_id": key})
+            if content == "layout":
+                event("delta", {"text": assistant["content"]})
+                event("done", reply)
+                return
             if content == "ripple followup":
                 assistant.update(content="重复引用时辰" if "shape_context" in body else "本轮没有重复引用", citations=[])
                 event("delta", {"text": assistant["content"]})

@@ -1343,6 +1343,29 @@ final class GuiguiFlowUITests: XCTestCase {
     }
 
     /// Run with stream_fixture.py listening locally and GUIGUI_STREAM_TEST compiled into both targets.
+    func testShortAnswerWithIndependentCitationsAndAnalysis() {
+        launchStreamFixture()
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        input.tap(); input.typeText("layout")
+        tap(app.buttons["chat.send"])
+        let detail = app.buttons["chat.detail"]
+        let text = app.staticTexts["chat.detail.text"]
+        let citation = app.staticTexts["《测试典籍》 · 测试章节"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["先看床头能否靠实墙。"].exists)
+        XCTAssertFalse(text.exists)
+        tap(app.buttons["chat.citations"])
+        XCTAssertTrue(citation.exists)
+        tap(detail)
+        XCTAssertTrue(text.waitForExistence(timeout: 3))
+        XCTAssertTrue(text.label.hasSuffix("最后再看采光。"))
+        XCTAssertTrue(detail.isHittable, "展开长文后应从开头阅读")
+        XCTAssertTrue(citation.exists)
+        tap(detail)
+        XCTAssertFalse(text.exists)
+        XCTAssertTrue(citation.exists)
+    }
+
     func testIncrementalTextScrollStopRetryAndTruncatedStream() throws {
         launchStreamFixture()
         let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch

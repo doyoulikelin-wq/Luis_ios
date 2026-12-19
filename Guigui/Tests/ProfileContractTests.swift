@@ -7,6 +7,21 @@ final class ProfileContractTests: XCTestCase {
         birth_timezone: "Asia/Shanghai", date_known: true, birth_country: "CN", birth_province: "上海市",
         birth_city: "上海市", birth_district: "浦东新区", birth_address: "世纪大道")
 
+    func testAnalysisSurvivesCompletedAnswerAndHistoryAlongsideLegacyMessages() throws {
+        let user = #"{"id":"u","role":"user","content":"床头怎么摆？","citations":[],"created_at":""}"#
+        let old = #"{"id":"old","role":"assistant","content":"你好","citations":[],"created_at":""}"#
+        let answer = #"{"id":"a","role":"assistant","content":"先看实墙。","detail":"床头靠实墙，避开门口动线。","citations":[{"book":"测试规则","chapter":"卧室"}],"created_at":""}"#
+        let decoder = JSONDecoder()
+        let completed = try decoder.decode(GuiguiAPI.Answer.self, from: Data(#"{"user_message":\#(user),"message":\#(answer)}"#.utf8))
+        let history = try decoder.decode(GuiguiAPI.Messages.self, from: Data(#"{"messages":[\#(old),\#(user),\#(answer)]}"#.utf8))
+        XCTAssertNil(history.messages.first?.detail)
+        for message in [completed.message, try XCTUnwrap(history.messages.last)] {
+            XCTAssertEqual(message.content, "先看实墙。")
+            XCTAssertEqual(message.detail, "床头靠实墙，避开门口动线。")
+            XCTAssertEqual(message.citations.first?.chapter, "卧室")
+        }
+    }
+
     func testProfileFieldRoundTripAndAllChartInputsAgree() throws {
         var draft = fixture
         draft.prepareForSave()

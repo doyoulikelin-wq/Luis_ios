@@ -218,6 +218,7 @@ struct GuiguiMessage: Decodable, Identifiable {
     let id: String
     let role: String
     let content: String
+    let detail: String?
     let citations: [GuiguiCitation]
     let created_at: String
     let shape_context: GuiguiShapeContext?
@@ -225,12 +226,12 @@ struct GuiguiMessage: Decodable, Identifiable {
     let image_id: String?
     let localImage: Data?
 
-    private enum CodingKeys: String, CodingKey { case id, role, content, citations, created_at, shape_context, image_id }
+    private enum CodingKeys: String, CodingKey { case id, role, content, detail, citations, created_at, shape_context, image_id }
 
     init(pending id: String, content: String, localImage: Data? = nil) {
         self.localImage = localImage; image_id = nil
         self.id = id; self.content = content
-        role = "user"; citations = []; created_at = ""
+        role = "user"; detail = nil; citations = []; created_at = ""
         shape_context = nil; hasShapeField = false
     }
 
@@ -239,6 +240,7 @@ struct GuiguiMessage: Decodable, Identifiable {
         id = try fields.decode(String.self, forKey: .id)
         role = try fields.decode(String.self, forKey: .role)
         content = try fields.decode(String.self, forKey: .content)
+        detail = try fields.decodeIfPresent(String.self, forKey: .detail)?.trimmingCharacters(in: .whitespacesAndNewlines)
         citations = try fields.decode([GuiguiCitation].self, forKey: .citations)
         created_at = try fields.decode(String.self, forKey: .created_at)
         // An explicit null cuts off earlier references. Legacy turns omit the field.
