@@ -42,7 +42,10 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: Config/Guigui.entitlements
       configs:
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: "GuiguiDemo*"
         LocalDevice:
+          EXCLUDED_SOURCE_FILE_NAMES: "GuiguiDemo*"
           CODE_SIGN_ENTITLEMENTS: Config/Ripple.entitlements
     info:
       path: Config/App-Info.plist
