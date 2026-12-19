@@ -30,10 +30,6 @@
 		C3D79C626B9D7779FD3520A0 /* RippleDust.swift in Sources */ = {isa = PBXBuildFile; fileRef = D58E802319917673A3A20DB6 /* RippleDust.swift */; };
 		EB657E7D9CD849E0838771FA /* RippleSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D8639DE608E881339730306 /* RippleSchedule.swift */; };
 		2DBDB963354EB4B3454862EA /* GuiguiCharacter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2261B143BF1A5A825C4D096D /* GuiguiCharacter.swift */; };
-		DEE08488C89CF644E7A616D5 /* GuiguiDemoRig.metal in Sources */ = {isa = PBXBuildFile; fileRef = 43FD677F37636A516864AD8C /* GuiguiDemoRig.metal */; };
-		68E2FDAD46817086B1CB877E /* GuiguiDemoInteraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = B28CE45BDEEFDFA2383D6637 /* GuiguiDemoInteraction.swift */; };
-		EAB7169372C291E6F362AFA0 /* GuiguiDemoVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A784A7EC93FF8A34CB39ACA /* GuiguiDemoVoice.swift */; };
-		9251318CF5E86BF369C98E52 /* GuiguiDemoStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC1ADF702DA8A2AB8610E029 /* GuiguiDemoStage.swift */; };
 		2FA2132E7ECF67825C7164FB /* GuiguiShapeWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EAF6122F2CB120673C9833F /* GuiguiShapeWindow.swift */; };
 		3E63A1E35EA102503130A161 /* ShapeEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB13F108AF87CE35E5C0C4D2 /* ShapeEngineTests.swift */; };
 		3E7C50B4C4CF429C56A931F7 /* guigui-calendar.js in Resources */ = {isa = PBXBuildFile; fileRef = F2C1AC7CE7DA7F03D3AF41D7 /* guigui-calendar.js */; };
@@ -175,10 +171,6 @@
 		0F8913D125AD86E71FEF8D4D /* GuiguiIsland.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = GuiguiIsland.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		2153169C0B8315E312222ACD /* OrbitEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitEngine.swift; sourceTree = "<group>"; };
 		2261B143BF1A5A825C4D096D /* GuiguiCharacter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiCharacter.swift; sourceTree = "<group>"; };
-		43FD677F37636A516864AD8C /* GuiguiDemoRig.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = GuiguiDemoRig.metal; sourceTree = "<group>"; };
-		B28CE45BDEEFDFA2383D6637 /* GuiguiDemoInteraction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiDemoInteraction.swift; sourceTree = "<group>"; };
-		7A784A7EC93FF8A34CB39ACA /* GuiguiDemoVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiDemoVoice.swift; sourceTree = "<group>"; };
-		BC1ADF702DA8A2AB8610E029 /* GuiguiDemoStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiDemoStage.swift; sourceTree = "<group>"; };
 		2DA24160DFDEF1E7520E1317 /* stream_fixture.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = stream_fixture.py; sourceTree = "<group>"; };
 		2EDBA70294AFB729DDC7862E /* GuiguiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiApp.swift; sourceTree = "<group>"; };
 		8DB188E1EB9FE95E2B518165 /* GuiguiFortuneHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiFortuneHeader.swift; sourceTree = "<group>"; };
@@ -407,10 +399,6 @@
 			isa = PBXGroup;
 			children = (
 				2261B143BF1A5A825C4D096D /* GuiguiCharacter.swift */,
-				43FD677F37636A516864AD8C /* GuiguiDemoRig.metal */,
-				B28CE45BDEEFDFA2383D6637 /* GuiguiDemoInteraction.swift */,
-				7A784A7EC93FF8A34CB39ACA /* GuiguiDemoVoice.swift */,
-				BC1ADF702DA8A2AB8610E029 /* GuiguiDemoStage.swift */,
 				CB6D7F551008889743781F93 /* GuiguiIslandController.swift */,
 			);
 			path = Character;
@@ -727,10 +715,6 @@
 				885F9E6F427D43B48CFD26AF /* GuiguiBirthDetails.swift in Sources */,
 				5ED190DF2EC7EEEBE8756858 /* GuiguiBirthWindow.swift in Sources */,
 				2DBDB963354EB4B3454862EA /* GuiguiCharacter.swift in Sources */,
-				DEE08488C89CF644E7A616D5 /* GuiguiDemoRig.metal in Sources */,
-				68E2FDAD46817086B1CB877E /* GuiguiDemoInteraction.swift in Sources */,
-				EAB7169372C291E6F362AFA0 /* GuiguiDemoVoice.swift in Sources */,
-				9251318CF5E86BF369C98E52 /* GuiguiDemoStage.swift in Sources */,
 				8DBA1FA2929C2546420310B2 /* GuiguiIslandController.swift in Sources */,
 				6561B75A57F9ABB45CD84516 /* GuiguiSettings.swift in Sources */,
 				2FA2132E7ECF67825C7164FB /* GuiguiShapeWindow.swift in Sources */,
@@ -870,7 +854,6 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Config/Guigui.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				EXCLUDED_SOURCE_FILE_NAMES = "GuiguiDemo*";
 				INFOPLIST_FILE = "Config/App-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -985,7 +968,6 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Config/Ripple.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				EXCLUDED_SOURCE_FILE_NAMES = "GuiguiDemo*";
 				INFOPLIST_FILE = "Config/App-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

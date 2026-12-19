@@ -14,43 +14,6 @@ final class GuiguiFlowUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testGuiguiInteractionDemo() {
-        app.launchArguments.append("-GuiguiInteractionDemo")
-        app.launch()
-        let stage = app.otherElements["demo.stage"]
-        XCTAssertTrue(stage.waitForExistence(timeout: 6))
-        func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-            stage.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
-        }
-        func whisper(_ pattern: String, line: UInt = #line) {
-            let match = NSPredicate(format: "identifier == %@ AND label MATCHES %@", "demo.whisper", "(?s).*(\(pattern)).*")
-            XCTAssertTrue(app.staticTexts.matching(match).firstMatch.waitForExistence(timeout: 2), pattern, line: line)
-        }
-
-        tap(app.buttons["demo.still"], 3)
-        XCTAssertTrue(app.buttons["demo.still"].isSelected)
-        tap(app.buttons["demo.active"], 3)
-        point(0.09, 0.47).press(forDuration: 0.28, thenDragTo: point(0.92, 0.42),
-                               withVelocity: .slow, thenHoldForDuration: 0.45)
-        point(0.5, 0.32).press(forDuration: 1.3)
-        whisper("好舒服")
-        point(0.60, 0.50).doubleTap()
-        whisper("躲")
-        point(0.78, 0.68).press(forDuration: 0.15, thenDragTo: point(0.97, 0.74))
-        whisper("先写")
-        tap(app.buttons["demo.sample"], 3)
-        tap(app.buttons["demo.source"], 22)
-        let quote = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "孰能")).firstMatch
-        XCTAssertTrue(quote.waitForExistence(timeout: 3))
-        tap(app.buttons["demo.expand"], 3)
-        tap(app.buttons["demo.collapse"], 3)
-        XCTAssertTrue(quote.exists)
-        tap(app.buttons["demo.reset"], 3)
-        tap(app.buttons["demo.sample"], 3)
-        tap(app.buttons["demo.cancel"], 3)
-        XCTAssertTrue(app.buttons["demo.sample"].waitForExistence(timeout: 3))
-    }
-
     private func fixture() throws -> Fixture {
         guard let file = ProcessInfo.processInfo.environment["GUIGUI_UI_FIXTURE"], !file.isEmpty else {
             throw XCTSkip("仅在显式提供独立验收账号时运行。")

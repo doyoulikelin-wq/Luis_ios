@@ -9,87 +9,75 @@ struct GuiguiApp: App {
 
     var body: some Scene {
         WindowGroup {
-            #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-GuiguiInteractionDemo") {
-                GuiguiDemoInteraction().preferredColorScheme(.dark)
-            } else {
-                application
-            }
-            #else
-            application
-            #endif
-        }
-    }
-
-    private var application: some View {
-        Group {
-            if let issue = store.restoreIssue {
-                VStack(spacing: 18) {
-                    Text("登录状态已保留").font(.headline)
-                    Text(issue).multilineTextAlignment(.center)
-                    Text("稍后将自动重试。")
-                        .foregroundStyle(GuiguiStyle.secondary)
-                    if store.checking { ProgressView() }
-                    else {
-                        Button("重新连接") { Task { await store.start() } }
-                            .accessibilityIdentifier("session.retry")
+            Group {
+                if let issue = store.restoreIssue {
+                    VStack(spacing: 18) {
+                        Text("登录状态已保留").font(.headline)
+                        Text(issue).multilineTextAlignment(.center)
+                        Text("稍后将自动重试。")
+                            .foregroundStyle(GuiguiStyle.secondary)
+                        if store.checking { ProgressView() }
+                        else {
+                            Button("重新连接") { Task { await store.start() } }
+                                .accessibilityIdentifier("session.retry")
+                        }
                     }
-                }
-                .padding()
-                .frame(maxWidth: .infinity, maxHeight: .infinity).background(GuiguiStyle.stage)
-                .task(id: scene) {
-                    guard scene == .active else { return }
-                    var delay = 5
-                    while !Task.isCancelled {
-                        try? await Task.sleep(for: .seconds(delay))
-                        guard !Task.isCancelled, store.canRetryRestore else { return }
-                        await store.start()
-                        delay = min(delay * 2, 60)
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(GuiguiStyle.stage)
+                    .task(id: scene) {
+                        guard scene == .active else { return }
+                        var delay = 5
+                        while !Task.isCancelled {
+                            try? await Task.sleep(for: .seconds(delay))
+                            guard !Task.isCancelled, store.canRetryRestore else { return }
+                            await store.start()
+                            delay = min(delay * 2, 60)
+                        }
                     }
+                } else if store.checking {
+                    VStack(spacing: 24) {
+                        GuiguiCharacterView(controller: character).frame(width: 110, height: 125)
+                        ProgressView()
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity).background(GuiguiStyle.stage)
                 }
-            } else if store.checking {
-                VStack(spacing: 24) {
-                    GuiguiCharacterView(controller: character).frame(width: 110, height: 125)
-                    ProgressView()
-                }.frame(maxWidth: .infinity, maxHeight: .infinity).background(GuiguiStyle.stage)
+                else if let session = store.session {
+                    GuiguiSignedIn().id(session.token)
+                }
+                else { GuiguiLogin() }
             }
-            else if let session = store.session {
-                GuiguiSignedIn().id(session.token)
+            .environmentObject(store)
+            .environmentObject(character)
+            .onReceive(store.$hapticsEnabled) { character.hapticsEnabled = $0 }
+            .tint(GuiguiStyle.ivory)
+            .preferredColorScheme(.dark)
+            .task { await store.start() }
+            .onOpenURL { url in
+                guard url.scheme == "guigui", url.host == "ripple" else { return }
+                showRipple = store.checking || (store.session != nil && (!store.profileLoaded || store.canReadBirth))
             }
-            else { GuiguiLogin() }
+            .onChange(of: store.checking) { _, checking in
+                if !checking && store.session == nil { showRipple = false }
+            }
+            .onChange(of: store.session?.token) { _, token in
+                if token == nil { showRipple = false }
+            }
+            .onChange(of: store.profileLoaded) { _, loaded in
+                if loaded && !store.canReadBirth { showRipple = false }
+            }
+            .sheet(isPresented: Binding(get: { showRipple && store.canReadBirth && store.session != nil },
+                                        set: { showRipple = $0 })) {
+                if let profile = store.profile { RipplePlayback(profile: profile).id(store.session?.token) }
+            }
+            .onChange(of: scene) { _, phase in
+                if phase == .active { Task { await store.onForeground() } }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+                if scene == .active { Task { await store.onForeground() } }
+            }
+            .alert("提示", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
+                Button("好") { store.error = nil }
+            } message: { Text(store.error ?? "") }
         }
-        .environmentObject(store)
-        .environmentObject(character)
-        .onReceive(store.$hapticsEnabled) { character.hapticsEnabled = $0 }
-        .tint(GuiguiStyle.ivory)
-        .preferredColorScheme(.dark)
-        .task { await store.start() }
-        .onOpenURL { url in
-            guard url.scheme == "guigui", url.host == "ripple" else { return }
-            showRipple = store.checking || (store.session != nil && (!store.profileLoaded || store.canReadBirth))
-        }
-        .onChange(of: store.checking) { _, checking in
-            if !checking && store.session == nil { showRipple = false }
-        }
-        .onChange(of: store.session?.token) { _, token in
-            if token == nil { showRipple = false }
-        }
-        .onChange(of: store.profileLoaded) { _, loaded in
-            if loaded && !store.canReadBirth { showRipple = false }
-        }
-        .sheet(isPresented: Binding(get: { showRipple && store.canReadBirth && store.session != nil },
-                                    set: { showRipple = $0 })) {
-            if let profile = store.profile { RipplePlayback(profile: profile).id(store.session?.token) }
-        }
-        .onChange(of: scene) { _, phase in
-            if phase == .active { Task { await store.onForeground() } }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
-            if scene == .active { Task { await store.onForeground() } }
-        }
-        .alert("提示", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
-            Button("好") { store.error = nil }
-        } message: { Text(store.error ?? "") }
     }
 }
 
