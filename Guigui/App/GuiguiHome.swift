@@ -60,7 +60,7 @@ struct GuiguiHome: View {
             let lineHeight = max(44, suggestionHeight)
             let inputHeight = min(h * 0.39, max(84, homeFieldHeight + (focused ? 26 : 0)))
             let mediaHeight: CGFloat = (photoAttached ? 64 : 0) + (dictation.status == nil ? 0 : 44)
-            let homePanelHeight = inputHeight + mediaHeight + 24 + (attached ? 36 : 0) + (showSuggestions ? 3 * lineHeight + 6 : 0)
+            let homePanelHeight = inputHeight + mediaHeight + 24 + (attached ? 44 : 0) + (showSuggestions ? 3 * lineHeight + 6 : 0)
             let headerH = thinking ? min(450, h * 0.51) : chat ? min(114, h * 0.22) : max(54, h - homePanelHeight)
             let captionH = min(captionSpace, headerH * 0.30)
             let inkUnit = min(24, (w - 34) / 17.2)
@@ -169,7 +169,7 @@ struct GuiguiHome: View {
                         .accessibilityIdentifier(companionExpanded ? "home.companion.close" : "home.companion.expand")
                     }
                 }
-                HStack(spacing: 4) {
+                HStack(spacing: w < 390 ? 2 : 4) {
                     if guide == nil {
                         Button {
                             focused = false
@@ -182,19 +182,19 @@ struct GuiguiHome: View {
                     Button { GuiguiUsage.shared.record("history.open"); focused = false; sheet = .history } label: {
                         Image(systemName: "text.bubble").frame(width: 44, height: 44)
                     }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history").guideTarget(.history)
-                    Spacer()
+                    Spacer(minLength: 0)
                     Button {
                         openShape()
                     } label: {
                         Text("命的形状").frame(minHeight: 44).contentShape(Rectangle())
                     }
-                    .font(.subheadline.weight(.medium))
+                    .font(.system(size: w < 390 ? 14 : 15, weight: .medium))
                     .accessibilityIdentifier("home.shape")
                     .guideTarget(.shape)
                     Button(action: openBirth) {
                         Text("命盘").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
-                    .font(.subheadline.weight(.medium))
+                    .font(.system(size: w < 390 ? 14 : 15, weight: .medium))
                     .accessibilityLabel("基本信息与排盘").accessibilityIdentifier("home.birth")
                     .guideTarget(.birth)
                     Button(action: openSettings) {
@@ -202,8 +202,12 @@ struct GuiguiHome: View {
                     }.accessibilityLabel("设置").accessibilityIdentifier("home.settings").guideTarget(.profile)
                 }
                 .font(.system(size: 18, weight: .regular)).foregroundStyle(GuiguiStyle.ivory)
-                .padding(.horizontal, 9)
+                .lineLimit(1)
+                .padding(.horizontal, w < 390 ? 7 : 9)
             }
+            // The icon labels already include their tap targets. System button
+            // chrome would add padding over the centered character and editor.
+            .buttonStyle(.plain)
         }
     }
 

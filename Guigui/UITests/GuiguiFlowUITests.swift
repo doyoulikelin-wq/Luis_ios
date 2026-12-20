@@ -154,11 +154,11 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["和癸癸聊聊"].waitForExistence(timeout: 5))
         snapshot("语音与图片指引")
         tap(next)
-        let sample = app.descendants(matching: .any).matching(identifier: "widgetGuide.sample").firstMatch
+        let sample = app.buttons["widgetGuide.sample"]
         XCTAssertTrue(sample.waitForExistence(timeout: 6))
-        let initial = sample.screenshot().pngRepresentation
-        Thread.sleep(forTimeInterval: 0.6)
-        XCTAssertNotEqual(initial, sample.screenshot().pngRepresentation, "星砂应自行流动")
+        let angle = sample.value as? String
+        tap(sample)
+        XCTAssertNotEqual(angle, sample.value as? String)
         snapshot("桌面小组件指引")
         tap(app.buttons["widgetGuide.done"])
         tap(app.buttons["ripple.chat"])
@@ -168,38 +168,6 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(app.buttons["settings.guide"])
         tap(app.buttons["guide.close"])
         XCTAssertTrue(app.buttons["ripple.back"].waitForExistence(timeout: 6))
-    }
-
-    // Opt in on a dedicated simulator with the small widget already on page one.
-    func testHomeScreenRippleRunsAndOpens() throws {
-        let input = ProcessInfo.processInfo.environment["GUIGUI_WIDGET_CENTER"] ?? ""
-        let xy = input.split(separator: ",").compactMap { Double($0) }
-        guard xy.count == 2 else { throw XCTSkip("需指定测试桌面上小组件的中心点。") }
-        launchStreamFixture(birthMode: "known", ripple: true)
-        XCTAssertTrue(app.buttons["ripple.ask"].waitForExistence(timeout: 12))
-        XCUIDevice.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 8))
-        Thread.sleep(forTimeInterval: 7)
-        let point = CGPoint(x: xy[0], y: xy[1])
-        let rect = CGRect(x: point.x - 54, y: point.y - 67, width: 108, height: 100)
-        func core() throws -> Data {
-            let screen = XCUIScreen.main.screenshot().image
-            let scale = screen.size.width * screen.scale / springboard.frame.width
-            let crop = try XCTUnwrap(screen.cgImage?.cropping(to: rect.applying(.init(scaleX: scale, y: scale))))
-            return try XCTUnwrap(UIImage(cgImage: crop).pngData())
-        }
-        var frames = Set<Data>()
-        for _ in 0..<6 {
-            frames.insert(try core())
-            Thread.sleep(forTimeInterval: 0.38)
-        }
-        XCTAssertGreaterThanOrEqual(frames.count, 5, "不点按时也应持续转动")
-        springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: xy[0], dy: xy[1])).tap()
-        XCTAssertTrue(app.staticTexts["widget.guidance"].waitForExistence(timeout: 10))
-        let view = app.webViews.firstMatch
-        let start = view.coordinate(withNormalizedOffset: CGVector(dx: 0.32, dy: 0.45))
-        start.press(forDuration: 0.16, thenDragTo: start.withOffset(CGVector(dx: 90, dy: 29)))
-        snapshot("桌面进入可旋转生辰核")
     }
 
     func testWaterGuideWithoutProfile() {
@@ -1343,6 +1311,41 @@ final class GuiguiFlowUITests: XCTestCase {
     }
 
     /// Run with stream_fixture.py listening locally and GUIGUI_STREAM_TEST compiled into both targets.
+    func testReadingInCompactChatWithPrefilledReference() {
+        launchStreamFixture(birthMode: "known")
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        paste("接下来一个月我的财运怎么样", into: input)
+        tap(app.buttons["chat.send"])
+        let expand = app.buttons["chat.detail"]
+        XCTAssertTrue(expand.waitForExistence(timeout: 12))
+        XCTAssertFalse(app.buttons["chat.citations"].exists)
+        XCTAssertFalse(app.staticTexts["chat.detail.text"].exists)
+        let shape = app.buttons["home.shape"]
+        XCTAssertEqual(shape.label, "命的形状")
+        XCTAssertGreaterThanOrEqual(shape.frame.minX, app.frame.midX + 26)
+        for id in ["ripple.back", "home.history", "home.shape", "home.birth", "home.settings"] {
+            XCTAssertLessThanOrEqual(app.buttons[id].frame.height, 45, id)
+        }
+        snapshot("专业短答")
+        tap(expand)
+        XCTAssertTrue(app.staticTexts["chat.detail.text"].waitForExistence(timeout: 3))
+        snapshot("专业详解")
+        tap(expand)
+        tap(app.buttons["ripple.back"])
+        let ask = app.buttons["ripple.ask"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 10))
+        tap(ask)
+        let remove = app.buttons["chat.shape.remove"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 6))
+        let photo = app.buttons["chat.image.add"]
+        XCTAssertLessThanOrEqual(photo.frame.maxX, input.frame.minX + 1)
+        XCTAssertLessThanOrEqual(input.frame.maxX, app.buttons["chat.mic"].frame.minX + 1)
+        XCTAssertLessThanOrEqual(remove.frame.width, 45)
+        snapshot("时辰引用与财运")
+        tap(photo)
+        XCTAssertTrue(app.buttons["chat.image.library"].waitForExistence(timeout: 3))
+    }
+
     func testShortAnswerWithIndependentCitationsAndAnalysis() {
         launchStreamFixture()
         let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch

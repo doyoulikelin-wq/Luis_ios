@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		15AFEEE46D3121C33245019B /* RippleDial.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 15AFEEE46D3121C33245019A /* RippleDial.ttf */; };
 		15A94142583BA661FC09D602 /* PillarTableTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD1BF183145D1958F53AB5DC /* PillarTableTests.swift */; };
 		D4AA8FAD7DA0F892A79A5409 /* BirthPickerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F1B52446604450B386F4AA3 /* BirthPickerTests.swift */; };
 		08598D113714BC47DCA27ADF /* BirthplaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44A407350D53C2D0DA2AA621 /* BirthplaceTests.swift */; };
@@ -149,7 +148,6 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		15AFEEE46D3121C33245019A /* RippleDial.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = RippleDial.ttf; sourceTree = "<group>"; };
 		03B002ECC15909EBCCFFC099 /* OrbitModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitModels.swift; sourceTree = "<group>"; };
 		E2198D24C2E831A0DABA370B /* GuiguiAnswerStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiAnswerStream.swift; sourceTree = "<group>"; };
 		E23C9D1AF6EA63B535BE9172 /* GuiguiChatComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiChatComposer.swift; sourceTree = "<group>"; };
@@ -256,7 +254,6 @@
 			children = (
 				F594D6871453565CADCCBD8D /* Assets.xcassets */,
 				6AB26B78BAFCD3DB6BE56CCE /* GuiguiLiveActivity.swift */,
-				15AFEEE46D3121C33245019A /* RippleDial.ttf */,
 				88AFEF95DD0DF6E16E7EAA27 /* RippleWidget.swift */,
 			);
 			path = Island;
@@ -594,7 +591,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				15AFEEE46D3121C33245019B /* RippleDial.ttf in Resources */,
 				FC9EADE41501E95AEFFC5DDF /* Assets.xcassets in Resources */,
 				4749B8CFA9DE75395B10AB92 /* GuiguiXingkai-LICENSE.txt in Resources */,
 				E7AD1D2185E4696089F2C8FD /* GuiguiXingkai-Regular.ttf in Resources */,
@@ -935,7 +931,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_LANGUAGE = "zh-Hans";
 				DEVELOPMENT_TEAM = 52BRF299Y7;
@@ -1066,7 +1062,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_LANGUAGE = "zh-Hans";
 				DEVELOPMENT_TEAM = 52BRF299Y7;
@@ -1128,7 +1124,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_LANGUAGE = "zh-Hans";
 				DEVELOPMENT_TEAM = 52BRF299Y7;

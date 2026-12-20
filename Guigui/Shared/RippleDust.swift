@@ -19,87 +19,74 @@ enum RippleDust {
         return data
     }()
 
-    static let frameCount = 50
-    private static let side = 168
-    private static let grains = 2700
-    private static let stridePerTurn = 54
-
-    // After one revolution, each grain takes the starting position and
-    // lighting of the grain one stride ahead, including at the loop seam.
     private struct Grain {
-        let dx, dy, dz, weight, seed, rate, radius: Double
-    }
-
-    private static let pattern: [Grain] = (0..<stridePerTurn).map { i in
-        let n = Double(i)
-        let weight = Double(i * 37 % 101) / 100
-        let spread = 0.006 + 0.012 * weight + 0.053 * pow(weight, 4)
-        let spin = (n + 0.5) * 2.399963
-        let size = sin(n * 743.71)
-        let seed = sin(n * 78.233 + 1.17) * 43758.5453
-        return Grain(dx: cos(spin) * spread, dy: sin(spin) * spread, dz: size * spread,
-                     weight: weight, seed: 2 * .pi * seed, rate: Double(2 + i % 3),
-                     radius: 1.0 + 0.36 * size)
+        let x, y, radius, intensity: Double
     }
 
     static func render(points: Data, rank: Double, phase: Int) -> UIImage {
         let path = (points.count >= 6 ? points : sample).map { Double(Int8(bitPattern: $0)) / 127 }
         let segments = path.count / 3 - 1
-        let turn = Double(phase % frameCount) / Double(frameCount)
-        let angle = 2 * Double.pi * turn
+        let angle = Double(phase % 12) * .pi / 6
         let a = cos(angle - 0.7), b = sin(angle - 0.7)
-        // Precess the viewing axis so the depth stays visible even for near-axial paths.
-        let tilt = -1.03 + 0.27 * cos(angle)
-        let roll = 0.32 * sin(angle)
-        let c = cos(tilt), d = sin(tilt)
-        let cr = cos(roll), sr = sin(roll)
+        let c = cos(-1.03), d = sin(-1.03)
         let amplitude = 0.084 * rank * (0.44 + 0.56 * rank)
         let brightness = 1 + 0.28 * (1 - rank)
-        // One byte per pixel. Use the same camera distance for all views.
-        let center = Double(side - 1) * 0.5, zoom = center * 0.91
-        var pixels = [UInt8](repeating: 0, count: side * side)
-        for i in 0..<grains {
-            let grain = pattern[i % stridePerTurn]
-            let u = (Double(i) + turn * Double(stridePerTurn)) / Double(grains)
+        var cloud = [Grain]()
+        cloud.reserveCapacity(2400)
+        var left = Double.infinity, right = -Double.infinity
+        var top = Double.infinity, bottom = -Double.infinity
+        for i in 0..<2400 {
+            let n = Double(i)
+            let weight = Double(i * 37 % 101) / 100
+            let spread = 0.006 + 0.012 * weight + 0.053 * pow(weight, 4)
+            let u = n * 0.618033989 + Double(i % 7 + 1) * angle * 0.003
             let position = (u - floor(u)) * Double(segments)
             let j = Int(position) * 3, fraction = position - floor(position)
             func interpolate(_ k: Int) -> Double {
                 path[k] + (path[k + 3] - path[k]) * fraction
             }
-            let x = interpolate(j) + grain.dx
-            let y = interpolate(j + 1) + grain.dy
-            let z = interpolate(j + 2) + grain.dz
-            let lateral = b * x + a * y
-            let depth = c * lateral - d * z
+            let spin = (n + 0.5) * 2.399963
+            let size = sin(n * 743.71)
+            let x = interpolate(j) + cos(spin) * spread
+            let y = interpolate(j + 1) + sin(spin) * spread
+            let z = interpolate(j + 2) + size * spread
+            let side = b * x + a * y
+            let depth = c * side - d * z
             let scale = 1 / (1 - 0.075 * depth)
-            let pulse = sin(grain.seed + angle * grain.rate)
-            let horizontal = scale * (a * x - b * y)
-            let vertical = scale * (-d * lateral - c * z)
-            let px = cr * horizontal - sr * vertical
-            let py = sr * horizontal + cr * vertical + amplitude * (0.35 + 0.65 * grain.weight) * pulse
+            let flicker = sin(n * 78.233 + 1.17) * 43758.5453
+            let pulse = sin(2 * .pi * flicker + angle * Double(1 + i % 4))
+            let px = scale * (a * x - b * y)
+            let py = scale * (-d * side - c * z) + amplitude * (0.35 + 0.65 * weight) * pulse
             let glint = pow(max(0, pulse), 6)
             let light = max(0.22, 0.70 + 0.36 * depth)
             let core = min(1, hypot(px, py) / 0.51)
-            let intensity = (0.55 + 0.45 * glint + 0.25 * grain.weight) * brightness * light * (0.37 + 0.63 * core)
-            let radius = grain.radius * (0.87 + 0.3 * light + 0.3 * glint)
-            let sx = center + zoom * px, sy = center + zoom * py
-            let cx = Int(sx.rounded()), cy = Int(sy.rounded())
-            guard cx >= 1, cy >= 1, cx < side - 1, cy < side - 1 else { continue }
-            for row in cy-1...cy+1 {
-                let dy = Double(row) - sy
-                for col in cx-1...cx+1 {
-                    let dx = Double(col) - sx
-                    let glow = max(0, 1 - (dx * dx + dy * dy) / (radius * radius))
-                    let offset = row * side + col
-                    pixels[offset] = UInt8(min(255, Int(pixels[offset]) + Int(intensity * glow * glow * 238)))
-                }
+            let intensity = (0.55 + 0.45 * glint + 0.25 * weight) * brightness * light * (0.37 + 0.63 * core)
+            let radius = (3.5 + 1.4 * size) * (0.83 + 0.32 * light + 0.3 * glint)
+            cloud.append(Grain(x: px, y: py, radius: radius, intensity: min(1, intensity)))
+            left = min(left, px)
+            right = max(right, px)
+            top = min(top, py)
+            bottom = max(bottom, py)
+        }
+
+        let zoom = 336 / max(right - left, bottom - top)
+        let midX = (left + right) / 2, midY = (top + bottom) / 2
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        format.preferredRange = .standard
+        return UIGraphicsImageRenderer(size: CGSize(width: 360, height: 360), format: format).image { renderer in
+            let context = renderer.cgContext
+            context.setBlendMode(.plusLighter)
+            let stops = [1.0, 0.95, 0.38, 0.095, 0].map { CGColor(gray: 1, alpha: $0) }
+            guard let star = CGGradient(colorsSpace: CGColorSpaceCreateDeviceGray(), colors: stops as CFArray,
+                                        locations: [0, 0.14, 0.26, 0.46, 1]) else { return }
+            for grain in cloud {
+                let p = CGPoint(x: 180 + (grain.x - midX) * zoom, y: 180 + (grain.y - midY) * zoom)
+                context.setAlpha(grain.intensity)
+                context.drawRadialGradient(star, startCenter: p, startRadius: 0,
+                                           endCenter: p, endRadius: grain.radius, options: [])
             }
         }
-        let provider = CGDataProvider(data: Data(pixels) as CFData)!
-        let image = CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 8,
-                            bytesPerRow: side, space: CGColorSpaceCreateDeviceGray(),
-                            bitmapInfo: [], provider: provider, decode: nil, shouldInterpolate: true,
-                            intent: .defaultIntent)!
-        return UIImage(cgImage: image)
     }
 }

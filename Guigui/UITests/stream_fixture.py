@@ -210,6 +210,10 @@ class ChatFixture(BaseHTTPRequestHandler):
             user["shape_context"] = body["shape_context"]
         assistant = dict(id="a-" + key, role="assistant", content="收到完整回答：" + content,
                          citations=[dict(book="测试典籍", chapter="测试章节")], created_at="")
+        if content == "接下来一个月我的财运怎么样":
+            assistant.update(content="这一个月先看回款。谈好多少钱只是第一步，付款日期和验收条件也要一起定下来。",
+                             detail="你问的是接下来一个月。先分开看谈成的机会和实际到账的时间。\n\n盘里财星透出，可以把它当成一个提醒，先把报价谈清楚。遇到要分期的合作，尤其要留意每一笔钱什么时候能收回来。",
+                             citations=[])
         if content == "layout":
             assistant.update(content="你家过道窄，屏风先别买。站在门外看看，开门时要是能一眼看到屋里，可以先试试半透帘，既挡视线也不挤占通道。",
                              detail="先看门内外的通路。\n\n" + "门边留出通道。\n\n" * 36 + "最后再看采光。",
@@ -235,7 +239,7 @@ class ChatFixture(BaseHTTPRequestHandler):
         try:
             self.wfile.write(b": heartbeat\r\n\r\n")
             event("start", {"client_id": key})
-            if content == "layout":
+            if "detail" in assistant:
                 event("delta", {"text": assistant["content"]})
                 event("done", reply)
                 return

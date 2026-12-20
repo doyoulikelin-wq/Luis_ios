@@ -1,12 +1,24 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
+
+struct TurnRippleIntent: AppIntent {
+    static let title: LocalizedStringResource = "转动生辰核"
+    static let isDiscoverable = false
+    static var phase: Int { UserDefaults.standard.integer(forKey: "ripple.angle") }
+
+    func perform() async throws -> some IntentResult {
+        UserDefaults.standard.set((Self.phase + 1) % 12, forKey: "ripple.angle")
+        return .result()
+    }
+}
 
 private struct RippleEntry: TimelineEntry {
     let date: Date
     let path: Data?
     var rank = 0.0
     var settle = false
-    var animated = true
+    var phase = 0
 
     static let sample = RippleEntry(date: .now, path: RippleDust.sample, rank: 0.24)
 }
@@ -21,100 +33,64 @@ private struct RippleProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<RippleEntry>) -> Void) {
         let now = Date()
         let timeline = entries(at: now)
-        let policy: TimelineReloadPolicy = timeline.count > 2 ? .after(timeline[1].date) : .never
+        let policy: TimelineReloadPolicy = timeline.count > 1 ? .after(now.addingTimeInterval(4 * 3600)) : .never
         completion(Timeline(entries: timeline, policy: policy))
     }
 
     private func entries(at now: Date) -> [RippleEntry] {
-        guard let schedule = RippleSchedule.load(), let current = schedule.slot(at: now) else {
+        guard let schedule = RippleSchedule.load(), schedule.slot(at: now) != nil else {
             return [RippleEntry(date: now, path: nil)]
         }
-        // Only chart changes belong on the timeline. The display clock advances the particles.
-        let slots = [current] + schedule.slots.filter { $0.date > now }
-        // Archive motion for the current and next two readings. Keep the remaining
-        // readings as stills so even a delayed reload changes the hour on time.
-        var entries = slots.enumerated().map { index, slot in
-            RippleEntry(date: max(now, slot.date), path: schedule.paths[slot.path],
-                        rank: slot.rank, settle: slot.settle, animated: index < 3)
+        // The next four hours include intermediate viewpoints. Also schedule
+        // each remaining hour boundary in case the system defers a reload.
+        var dates = [now] + schedule.slots.map(\.date).filter { $0 > now }
+        let step: TimeInterval = 20 * 60
+        var angleDate = Date(timeIntervalSince1970: (floor(now.timeIntervalSince1970 / step) + 1) * step)
+        while angleDate < min(schedule.expires, now.addingTimeInterval(4 * 3600)) {
+            if !dates.contains(where: { abs($0.timeIntervalSince(angleDate)) < 300 }) {
+                dates.append(angleDate)
+            }
+            angleDate.addTimeInterval(step)
+        }
+        let offset = TurnRippleIntent.phase
+        var entries = dates.sorted().compactMap { date -> RippleEntry? in
+            guard let slot = schedule.slot(at: date) else { return nil }
+            let phase = (Int(date.timeIntervalSince1970 / step) + offset) % 12
+            return RippleEntry(date: date, path: schedule.paths[slot.path], rank: slot.rank,
+                               settle: slot.settle, phase: phase)
         }
         entries.append(RippleEntry(date: schedule.expires, path: nil))
         return entries
     }
 }
 
-private struct RippleClock: View {
-    let entry: RippleEntry
-    let points: Data
-    let side: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.isLuminanceReduced) private var dimmed
-    @Environment(\.redactionReasons) private var redaction
-
-    private var stride: Int {
-        if !entry.animated || reduceMotion || dimmed || !redaction.isEmpty { return RippleDust.frameCount }
-        if #available(iOS 18, *) { return 1 }
-        return 5
-    }
-
-    // The last clock glyph is a stencil, never a visible clock. The bundled
-    // RippleDial font maps s.t to one cell; iOS 17 uses the seconds digit.
-    private var time: Text {
-        if #available(iOS 18, *) {
-            return Text(.currentDate, format: .dateTime.minute(.twoDigits).second(.twoDigits)
-                .secondFraction(.fractional(1)))
-        }
-        return Text(timerInterval: entry.date...entry.date.addingTimeInterval(86400),
-                    countsDown: false, showsHours: false)
-    }
-
-    private func window(_ frame: Int) -> some View {
-        let cell: CGFloat = 30
-        return time
-            .environment(\.locale, Locale(identifier: "en_US_POSIX"))
-            .font(.custom("RippleDial-Regular", fixedSize: cell))
-            .multilineTextAlignment(.trailing)
-            .lineLimit(1)
-            .frame(width: cell * 8, height: cell, alignment: .trailing)
-            .frame(width: cell, height: cell, alignment: .trailing).clipped()
-            .scaleEffect(x: 10 * side / cell, y: 5 * side / cell, anchor: .topLeading)
-            .offset(x: -CGFloat(frame % 10) * side, y: -CGFloat(frame / 10) * side)
-            .frame(width: side, height: side, alignment: .topLeading).clipped()
-    }
-
-    var body: some View {
-        let step = stride
-        ZStack {
-            ForEach(0..<(RippleDust.frameCount / step), id: \.self) { index in
-                let frame = index * step
-                let image = Image(uiImage: RippleDust.render(points: points, rank: entry.rank, phase: frame))
-                    .resizable().frame(width: side, height: side)
-                if frame == 0 {
-                    image
-                } else {
-                    image.mask { window(frame) }
-                }
-            }
-        }.accessibilityHidden(true)
-    }
-}
-
 private struct RippleTile: View {
     let entry: RippleEntry
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { bounds in
             let side = min(bounds.size.width, bounds.size.height)
             if let points = entry.path {
                 VStack(spacing: 0) {
-                    RippleClock(entry: entry, points: points, side: side * 0.74)
+                    Button(intent: TurnRippleIntent()) {
+                        Image(uiImage: RippleDust.render(points: points, rank: entry.rank, phase: entry.phase))
+                            .resizable().scaledToFit()
+                            .rotationEffect(.degrees(reduceMotion ? 0 : Double(entry.phase % 4) * 9 - 13.5))
+                            .contentTransition(.opacity)
+                            .animation(reduceMotion ? nil : .easeInOut(duration: 1.8), value: entry.phase)
+                            .frame(width: side, height: side * 0.70)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("转动生辰核")
                     Text(entry.settle ? "宜静" : "宜动")
                         .font(.custom("GuiguiXingkai-Regular", fixedSize: side * 0.165))
                         .foregroundStyle(.white)
-                        .frame(height: side * 0.22)
-                        .accessibilityHint("打开生辰核，可拖动旋转")
+                        .frame(height: side * 0.24)
+                        .accessibilityHint("打开连续动画")
                 }
                 .frame(width: bounds.size.width, height: bounds.size.height)
-                .background(.black)
                 .privacySensitive()
             } else {
                 Text("打开癸癸").font(.subheadline).foregroundStyle(.white)
@@ -132,7 +108,7 @@ struct RippleWidget: Widget {
             RippleTile(entry: entry)
         }
         .configurationDisplayName("生辰核")
-        .description("星砂自动流转，随时辰看宜动、宜静。轻点可放大并拖动旋转。")
+        .description("随流时查看宜动、宜静，轻点星砂转动视角。")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }

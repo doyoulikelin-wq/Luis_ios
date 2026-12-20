@@ -52,8 +52,11 @@ struct GuiguiChatComposer: View {
                 if let first = providers.first { attach(.paste(first)) }
             }.accessibilityIdentifier("chat.image.paste")
         } label: {
-            Image(systemName: "photo.badge.plus").frame(width: 44, height: 44)
+            Image(systemName: "photo.badge.plus").frame(width: 44, height: 44).contentShape(Rectangle())
         }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
         .accessibilityLabel(store.draftImage == nil ? "添加图片" : "更换图片")
         .accessibilityIdentifier("chat.image.add")
         .disabled(store.sending || store.loadingMessages || photoTask != nil || dictation.isActive)
@@ -96,6 +99,24 @@ struct GuiguiChatComposer: View {
         .onDisappear { dictation.discard() }
     }
 
+    @ViewBuilder private var sendControls: some View {
+        microphone
+        Button {
+            if store.sending { store.stopAnswer() }
+            else { focused = false; Task { await store.send() } }
+        } label: {
+            Image(systemName: store.sending ? "stop.fill" : "arrow.up").font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(canSend || store.sending ? GuiguiStyle.stage : GuiguiStyle.secondary)
+                .frame(width: 34, height: 34)
+                .background(canSend || store.sending ? GuiguiStyle.ivory : GuiguiStyle.bubble, in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!canSend && !store.sending)
+        .accessibilityLabel(store.sending ? "停止生成" : "发送")
+        .accessibilityIdentifier(store.sending ? "chat.stop" : "chat.send")
+    }
+
     @ViewBuilder private var mediaRows: some View {
         if let status = dictation.status {
             HStack {
@@ -133,12 +154,13 @@ struct GuiguiChatComposer: View {
             if !store.sending, let ref = store.shapeCandidate, ref.mode == "explicit" {
                 HStack {
                     Label(ref.label, systemImage: "sparkles").font(.footnote)
+                        .accessibilityIdentifier("chat.shape.attachment")
                     Spacer()
                     Button { store.removeShape() } label: {
-                        Image(systemName: "xmark.circle").frame(width: 44, height: 36)
+                        Image(systemName: "xmark.circle").frame(width: 44, height: 44).contentShape(Rectangle())
                     }.accessibilityLabel(ref.isRipple ? "移除时辰引用" : "移除星图引用").accessibilityIdentifier("chat.shape.remove")
                 }
-                .padding(.horizontal, 20).accessibilityIdentifier("chat.shape.attachment")
+                .padding(.horizontal, 20)
             }
             if let _ = store.failedDraft {
                 HStack {
@@ -151,51 +173,39 @@ struct GuiguiChatComposer: View {
                 }.padding(.horizontal, 20).padding(.vertical, 7)
                 .disabled(dictation.isActive || photoTask != nil)
             }
-            ZStack(alignment: expanded ? .topLeading : .leading) {
-                RoundedRectangle(cornerRadius: expanded ? 22 : 24)
-                    .fill(GuiguiStyle.field)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: expanded ? 22 : 24)
-                            .strokeBorder(GuiguiStyle.line, lineWidth: 0.75)
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture { if !dictation.isActive { focused = true } }
-                    .accessibilityHidden(true)
+            let outline = RoundedRectangle(cornerRadius: expanded ? 22 : 24)
+            HStack(spacing: 0) {
+                if !expanded { photoMenu }
                 TextField("和癸癸聊聊…", text: $store.draft,
                           prompt: Text("和癸癸聊聊…").foregroundColor(GuiguiStyle.secondary), axis: .vertical)
                     .focused($focused).lineLimit(1...3).disabled(dictation.isActive)
                     .foregroundStyle(GuiguiStyle.ivory)
-                    .padding(.leading, expanded ? 18 : 51).padding(.trailing, expanded ? 18 : 96)
-                    .padding(.top, expanded ? 11 : 0).padding(.bottom, expanded ? 39 : 0)
+                    .padding(.horizontal, expanded ? 12 : 4)
+                    .padding(.top, expanded ? 11 : 6)
+                    .padding(.bottom, expanded ? 44 : 6)
                     .accessibilityIdentifier("chat.input")
+                if !expanded { sendControls }
             }
-            .overlay(alignment: expanded ? .bottomLeading : .leading) {
-                HStack(spacing: 0) {
-                    if expanded { GuiguiTaiji().frame(width: 24, height: 24).padding(.horizontal, 12) }
-                    photoMenu
-                }.padding(.leading, 6).padding(.bottom, expanded ? 2 : 0)
-            }
-            .overlay(alignment: expanded ? .bottomTrailing : .trailing) {
-                microphone.padding(.trailing, 50).padding(.bottom, expanded ? 2 : 0)
-            }
-            .overlay(alignment: expanded ? .bottomTrailing : .trailing) {
-                Button {
-                    if store.sending { store.stopAnswer() }
-                    else { focused = false; Task { await store.send() } }
-                } label: {
-                    Image(systemName: store.sending ? "stop.fill" : "arrow.up").font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(canSend || store.sending ? GuiguiStyle.stage : GuiguiStyle.secondary)
-                        .frame(width: 34, height: 34)
-                        .background(canSend || store.sending ? GuiguiStyle.ivory : GuiguiStyle.bubble, in: Circle())
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+            .frame(minHeight: expanded ? homeHeight : 48, maxHeight: expanded ? homeHeight : nil,
+                   alignment: expanded ? .top : .center)
+            .overlay(alignment: .bottom) {
+                if expanded {
+                    HStack(spacing: 0) {
+                        GuiguiTaiji().frame(width: 24, height: 24).padding(.horizontal, 12)
+                        photoMenu
+                        Spacer(minLength: 0)
+                        sendControls
+                    }.padding(.bottom, 2)
                 }
-                .buttonStyle(.plain).disabled(!canSend && !store.sending)
-                .padding(.trailing, 6).padding(.bottom, expanded ? 2 : 0)
-                .accessibilityLabel(store.sending ? "停止生成" : "发送")
-                .accessibilityIdentifier(store.sending ? "chat.stop" : "chat.send")
             }
-            .frame(minHeight: expanded ? homeHeight : 48, maxHeight: expanded ? homeHeight : (store.draft.count > 30 ? 80 : 50))
+            .padding(.horizontal, 6)
+            .background {
+                outline.fill(GuiguiStyle.field)
+                    .contentShape(Rectangle())
+                    .onTapGesture { if !dictation.isActive { focused = true } }
+                    .accessibilityHidden(true)
+            }
+            .overlay { outline.strokeBorder(GuiguiStyle.line, lineWidth: 0.75).allowsHitTesting(false) }
             .guideTarget(.chat)
             .padding(.horizontal, 16).padding(.top, expanded ? 8 : 7).padding(.bottom, expanded ? 16 : 4)
         }

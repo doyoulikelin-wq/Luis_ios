@@ -272,7 +272,7 @@ private struct DaoVerses: View {
 }
 
 
-/// The widget opens the interactive view with free camera rotation.
+/// Opened by tapping the widget caption. The full app can animate continuously.
 struct RipplePlayback: View {
     let profile: GuiguiProfile
     @State private var input: BirthInput?

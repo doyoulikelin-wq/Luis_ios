@@ -1,6 +1,6 @@
 # 癸癸 iPhone 应用
 
-当前工程为 1.0（20），支持 iOS 17 及以上。用 Xcode 26.3 打开 [Guigui.xcodeproj](Guigui.xcodeproj)，选择 `Guigui` 和 iPhone 模拟器。工程已生成，修改目标、版本号或资源配置时同步更新 [project.yml](project.yml) 和 Xcode 工程。开发设备如仅需本地实时活动，可用 `Guigui-LocalDevice` 方案。
+当前工程为 1.0（21），支持 iOS 17 及以上。用 Xcode 26.3 打开 [Guigui.xcodeproj](Guigui.xcodeproj)，选择 `Guigui` 和 iPhone 模拟器。工程已生成，修改目标、版本号或资源配置时同步更新 [project.yml](project.yml) 和 Xcode 工程。开发设备如仅需本地实时活动，可用 `Guigui-LocalDevice` 方案。
 
 [仓库更改日志](../README.md) · [后端与算法](https://github.com/doyoulikelin-wq/Luis_alg) · [原问道示例](../ios/README.md)
 
@@ -10,7 +10,7 @@
 
 点输入框左侧的「添加图片」图标可从相册选择、拍照或粘贴一张图片。可单发图片，或搭配文字与听写。发送前可预览和移除。App 把图片转为最长边不超过 2,048 像素、最大 2 MiB 的 JPEG。发图当轮将图片发给模型识别，历史图片可点击放大，删除会话会删除附件。
 
-风水短答尽量在 50 字内说清，保留关键条件时可放宽至 100 字，含标点。「出处」和「详细分析」分别展开，分析正文有独立圆角边框，打开长文时保留开头。出处留在框外，按可选字段 `source_kind` 区分古籍和癸癸规则。古籍原句 `quote` 可长按复制。服务端随完成事件及历史消息返回可选的 `detail`，展开不再请求模型。旧消息和普通回答沿用原有显示方式。
+八字、流年、风水和清浊等专业解读先显示短答，尽量在 50 字内说清，保留关键条件时可放宽至 100 字，含标点。「出处」和「详细分析」分别展开，分析正文有独立圆角边框，打开长文时保留开头。出处留在框外，按可选字段 `source_kind` 区分古籍和癸癸规则。古籍原句 `quote` 可长按复制。服务端随完成事件及历史消息返回可选的 `detail`，展开不再请求模型。旧消息和普通回答沿用原有显示方式。
 
 ## 按功能找代码
 
@@ -44,11 +44,7 @@
 
 ## 生辰核桌面小组件
 
-打开「设置 → 桌面小组件」可预览星砂自动流转、查看添加步骤，回到 App 后自动检查是否已添加。桌面上的生辰核自行旋转，轻点任意位置即可进入 App，拖动大图调整视角。形状随流日改变，宜动、宜静与[水墨首页](App/GuiguiRipplePreview.swift)使用同一份日时计算。
-
-[星砂渲染](Shared/RippleDust.swift)按个人轨迹生成 50 帧灰度图，每帧 168 × 168 像素、2700 粒星砂。[小组件](Island/RippleWidget.swift)在 iOS 18 及以上用 SwiftUI [时间数据源](https://developer.apple.com/documentation/swiftui/timedatasource)和 [RippleDial 字体](Island/RippleDial.ttf)生成遮罩，按十分之一秒选帧，约 5 秒一圈。iOS 17 按整秒选帧。系统控制实际刷新频率。启用「减弱动态效果」或屏幕变暗时保留静帧。仅在重新生成字体时需要 fontTools，运行 `python3 Tests/build_ripple_dial.py` 即可。
-
-时间线按时辰更新。当前和随后两个时段包含动画。若系统延迟刷新，余下时段用静帧显示对应的形状和宜动、宜静。桌面界面测试需先将小组件放在模拟器首屏，并在测试进程设置 `GUIGUI_WIDGET_CENTER=x,y`，坐标为小组件中心的屏幕点数。
+桌面静态显示生辰核，点星砂切换视角，点下方文字打开 App 内的连续动画。「设置 → 桌面小组件」保留点按示例和添加步骤。星砂随流日改变形状，宜动、宜静与[水墨首页](App/GuiguiRipplePreview.swift)用同一份日时计算。
 
 [主应用](App/RippleScheduleSync.swift)加载完整生辰资料后，在本机预生成最多 72 小时的轨迹和时段。资料不全、退出登录或缓存到期时，小组件提示打开癸癸。真机签名前，主应用和 GuiguiIsland 扩展都需要启用 App Groups 并关联 `group.com.guoxue.guigui`。共享区只写入轨迹点、时段和显示参数。
 
