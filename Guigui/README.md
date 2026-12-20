@@ -8,7 +8,7 @@
 
 从水墨首页点底部「癸癸」，默认进入普通对话。点角色左侧的银色四角星进入星空对话，点顶部「癸癸」左侧的四角星切回。两种视图共用同一段对话、草稿、图片和引用。回答生成中也能切换，原请求继续。普通对话在回答完成后显示本轮的时辰标签。
 
-- **翻看问答**　每轮卡片有四字题签和时间。下滑看上一轮，上滑看下一轮，拖动右侧时间轴可以跳转。在已加载的最早一轮点「更早的问答」继续往前看，点「回到此刻」回到最新一轮。
+- **翻看问答**　每轮卡片有四字题签和时间。下滑看上一轮，上滑看下一轮，拖动右侧时间轴可以跳转。在已加载的最早一轮点「更早的问答」继续往前看，点「回到此刻」回到最新一轮。小屏上两个按钮并排时，可能分别显示为上箭头和下箭头。
 - **阅读与查证**　点卡片右上角放大，或点「详细推演」「展开全文」。放大后上下滑动只滚动本轮内容，缩小后仍停在这一轮。点「出处」直达引文，长按古籍原句可复制。
 - **查看提问和追问**　点带时辰引用的「你问」题刻可读完整提问和时辰信息。点仍有效的星图引用可回看对应星图。点推荐的追问会直接发送，想改写时可在输入框自行提问。
 
@@ -87,7 +87,8 @@ xcodebuild -project Guigui.xcodeproj -scheme Guigui -configuration Debug \
 
 - 在 Xcode 选择具体模拟器，通过测试导航器运行 [GuiguiTests](Tests/)。正常运行需保留默认签名以访问钥匙串。
 - [流式测试](UITests/stream_fixture.py) 与 [账号测试](UITests/account_service_fixture.py) 分别使用本地服务。隔离测试需给 App 和 UI 测试目标同时添加 Swift 编译条件 `GUIGUI_STREAM_TEST`，并在测试进程设置 `GUIGUI_STREAM_TEST_PORT`。仅设置端口不会切换常规构建的服务地址。
-- 检查首次登录时，运行 `python3 -B UITests/stream_fixture.py --port 19737` 启动本机合成流夹具，将测试进程的 `GUIGUI_STREAM_TEST_PORT` 设为 `19737`。用两台独立、未登录的模拟器，均打开软键盘，分别运行 [GuiguiFlowUITests](UITests/GuiguiFlowUITests.swift) 中的 `testStarLongStreamSelectionAndCopy` 和 `testBirthWindowShowsSourceFieldsAndReturnsToSameChat`，才能分别覆盖星空和普通对话的首次登录入口。已登录时会跳过登录页。
+- 检查首次登录时，运行 `python3 -B UITests/stream_fixture.py --port 19737` 启动本机合成流夹具，将测试进程的 `GUIGUI_STREAM_TEST_PORT` 设为 `19737`。[GuiguiFlowUITests](UITests/GuiguiFlowUITests.swift) 中的 `testStarLongStreamSelectionAndCopy` 和 `testBirthWindowShowsSourceFieldsAndReturnsToSameChat` 分别覆盖星空和普通对话。每个用例都从未登录且已开启软键盘的隔离模拟器开始，已登录时会跳过登录页。
+- 每个用例启动时都会重置夹具场景。共用同一端口的服务时，请依次运行这两个用例。并行运行时，为每台模拟器单独启动一个服务进程，使用不同端口，并将各自的 `GUIGUI_STREAM_TEST_PORT` 设为对应端口。
 - 用 `testStarSwitchDuringStreamAndRetry` 和 `testStarManualRetryKeepsExplicitRipple` 核对生成中切换视图、断流重试与时辰引用。用 `testStarTrackReadingLockKeyboardAndReturn` 核对长文滚动、出处、复制与键盘收放。
 - 在隔离账号服务上运行 `testGuideProfilePersistenceAndReplay` 可验证完整指引及资料回读。流式夹具中的 `testConfirmDetailedBirthLongitude` 需设置 `GUIGUI_GEOCODER_TEST=1`，测试将调用系统地图查询公开地址。
 - 账号测试使用临时数据库。将两个仓库放在同一父目录，夹具会加载 `Luis_alg/server`。自定义位置可设置 `GUIGUI_BACKEND` 指向含 `server.py` 的目录。按以下命令显示的文件路径读取测试进程环境变量，运行 [GuiguiAccountUITests](UITests/GuiguiAccountUITests.swift)。文件包含临时登录信息，停止夹具后用 `rm "$runner_env"` 删除。
