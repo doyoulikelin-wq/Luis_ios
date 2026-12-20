@@ -352,7 +352,7 @@ struct ShapeNatalChartPanel: View {
     }
 }
 
-private enum BirthPalette {
+enum BirthPalette {
     static let divider = Color(white: 0.19)
     static func element(_ element: String) -> Color {
         switch element {
@@ -365,7 +365,7 @@ private enum BirthPalette {
         }
     }
 
-    private static let glyphElements: [Character: String] = {
+    static let glyphElements: [Character: String] = {
         var map = [Character: String]()
         for (glyphs, name) in [("甲乙寅卯木", "木"), ("丙丁巳午火", "火"), ("戊己辰戌丑未土", "土"),
                               ("庚辛申酉金", "金"), ("壬癸亥子水", "水")] {
@@ -374,8 +374,8 @@ private enum BirthPalette {
         return map
     }()
 
-    private static let branches = Set("子丑寅卯辰巳午未申酉戌亥")
-    private static let stems = Set("甲乙丙丁戊己庚辛壬癸")
+    static let branches = Set("子丑寅卯辰巳午未申酉戌亥")
+    static let stems = Set("甲乙丙丁戊己庚辛壬癸")
 
     static func notation(_ value: String) -> Text {
         var text = AttributedString(value)

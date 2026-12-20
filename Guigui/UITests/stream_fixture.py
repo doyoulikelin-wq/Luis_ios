@@ -1,5 +1,6 @@
 """Local SSE regression fixture for the isolated GUIGUI_STREAM_TEST simulator build."""
 import argparse
+import base64
 import json
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -35,7 +36,13 @@ class ChatFixture(BaseHTTPRequestHandler):
                 trace.write(json.dumps(dict(t=time.monotonic(), turn=ordinal + 1, stage=stage)) + "\n")
 
     def do_GET(self):
-        if self.path.endswith("/profile"):
+        if self.path.endswith("/images/star-photo") and getattr(self.server, "star_photo", None):
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(self.server.star_photo)))
+            self.end_headers()
+            self.wfile.write(self.server.star_photo)
+        elif self.path.endswith("/profile"):
             # Valid civil date and known hour but incomplete luck-cycle settings.
             p = dict(calendar="solar", year=2001, month=1, day=3, leap_month=False,
                      hour_known=True, hour=10, minute=0, birthplace="上海", gender="",
@@ -67,6 +74,30 @@ class ChatFixture(BaseHTTPRequestHandler):
         elif self.server.seeded_history and self.path.endswith("/conversations"):
             self.json_reply(dict(conversations=[dict(id="older", title="验收历史对话", created_at="", updated_at="")]))
         elif self.server.seeded_history and self.path.endswith("/conversations/older/messages"):
+            if self.server.seeded_history == "star":
+                rows = []
+                topics = [
+                    ("今年桃花如何？", "先从愿意再见一面的人聊起。"),
+                    ("下个月财运怎么样？", "先看回款，再谈新的投入。"),
+                    ("今天几点出门合适？", "避开最忙的时段，给路上多留些时间。"),
+                    ("今天总觉得有点心浮气躁，静不下来。", "先把手里的事收个尾。今天丁火浮在表层，甲木遇旺火时，容易一下子惦记很多事。先放下两件不紧急的事，出去走一走，再看还有什么值得挂心。"),
+                ]
+                detail = (
+                    "先把今天最重要的一件事写下来。问问自己，这件事做到哪一步，今晚就能安心休息？\n\n"
+                    "丁火像灯，宜有一处落脚。手边开着许多事，心念来回跳，很容易把“还没开始”也算成“没做完”。\n\n"
+                    "把事情分成两行。一行写今天答应别人的事，另一行留给想做、却还没有约定时间的事。先看第一行。\n\n"
+                    "若眼下等的是一条回复，就给对方留出时间。把下一次查看消息的时间写在纸上，在那之前，安心去做别的。\n\n"
+                    "若是拿不准该选哪条路，先想一个明天就能试的小动作。试过之后再决定，常比在心里来回推演轻松。\n\n"
+                    "等到手头的事收了尾，出去散一会儿步。回来后再看刚才写下的两行字，挑出明天想先做的那件事。\n\n"
+                    "今晚可以收在这里了。"
+                )
+                for i, (question, answer) in enumerate(topics):
+                    stamp = f"2026-12-20T17:0{i}:00Z"
+                    rows.append(dict(id=f"sq{i}", role="user", created_at=stamp, content=question, citations=[]))
+                    rows.append(dict(id=f"sa{i}", role="assistant", created_at=stamp, content=answer,
+                                     detail=detail if i == 3 else answer + "\n\n" + "\n\n".join(FOLLOWUP_SECTIONS),
+                                     citations=[dict(book="道德经", chapter="第二十六章", quote="重为轻根，静为躁君。")]))
+                return self.json_reply(dict(messages=rows))
             rows = [dict(id=f"old-{i}", role="user" if i % 2 else "assistant", content=f"历史第{i}条",
                          citations=[], created_at="") for i in range(1, 45)]
             self.json_reply(dict(messages=rows))
@@ -107,6 +138,7 @@ class ChatFixture(BaseHTTPRequestHandler):
             self.server.followup_gates = [Event() for _ in FOLLOWUPS]
             self.server.followup_large = False
             self.server.seeded_history = False
+            self.server.star_photo = None
             self.server.usage_default = False
             self.server.usage_choice = None
             self.server.character_events = {}
@@ -155,6 +187,9 @@ class ChatFixture(BaseHTTPRequestHandler):
         elif self.path == "/history/seed":
             self.server.seeded_history = True
             self.json_reply(dict(ok=True))
+        elif self.path == "/history/star":
+            self.server.seeded_history = "star"
+            self.json_reply(dict(ok=True))
         elif self.path == "/followup/large":
             self.server.followup_large = True
             self.json_reply(dict(ok=True))
@@ -173,7 +208,7 @@ class ChatFixture(BaseHTTPRequestHandler):
         elif self.path == "/birth/check-single-turn":
             ok = self.server.counts == {"chart visit": 1}
             self.json_reply(dict(ok=ok), 200 if ok else 409)
-        elif self.path in ("/resume/ripple", "/resume/stop"):
+        elif self.path in ("/resume/ripple", "/resume/stop", "/resume/manual"):
             self.server.resume_mode = self.path.split("/")[-1]
             self.server.disconnect = Event()
             self.server.busy = Event()
@@ -190,8 +225,9 @@ class ChatFixture(BaseHTTPRequestHandler):
             path, key, _, shape, _, _ = posts[0]
             ok = (self.server.chat_count == 1 and all(post == posts[0] for post in posts)
                   and posts[0][-1] == "Bearer test-only")
-            if self.server.resume_mode == "ripple":
-                ok = (ok and len(posts) == 3 and not self.server.cancels and shape
+            if self.server.resume_mode in ("ripple", "manual"):
+                expected = 2 if self.server.resume_mode == "manual" else 3
+                ok = (ok and key and len(posts) == expected and not self.server.cancels and shape
                       and shape.get("layer") == "ripple" and shape.get("mode") == "explicit")
             else:
                 ok = ok and len(posts) >= 2 and self.server.cancels == [
@@ -231,7 +267,8 @@ class ChatFixture(BaseHTTPRequestHandler):
                 return self.json_reply({}, 400)
             self.server.resume_posts.append((self.path, key, content, body.get("shape_context"),
                                              body.get("image_jpeg"), self.headers.get("Authorization")))
-            if len(self.server.resume_posts) > 1 and (self.server.resume_mode == "stop" or len(self.server.resume_posts) == 2):
+            if ((self.server.resume_mode == "stop" and len(self.server.resume_posts) > 1)
+                    or (self.server.resume_mode == "ripple" and len(self.server.resume_posts) == 2)):
                 self.server.busy.set()
                 return self.json_reply({"error": {"code": "conversation_busy", "message": "仍在回答"}}, 409)
         # Identical prompts can ask about different charts in consecutive turns.
@@ -247,10 +284,17 @@ class ChatFixture(BaseHTTPRequestHandler):
         count = self.server.counts.get(content, 0) + 1
         self.server.counts[content] = count
         user = dict(id="u-" + key, role="user", content=content, citations=[], created_at="")
+        if "image_jpeg" in body:
+            self.server.star_photo = base64.b64decode(body["image_jpeg"], validate=True)
+            user["image_id"] = "star-photo"
         if "shape_context" in body:
             user["shape_context"] = body["shape_context"]
         assistant = dict(id="a-" + key, role="assistant", content="收到完整回答：" + content,
                          citations=[dict(book="测试典籍", chapter="测试章节")], created_at="")
+        if content == "single sentence":
+            assistant.update(content="先把想做的事和已经答应的事分开写下来，看看眼下还能留多少时间给自己，等心里有数了再决定。", citations=[])
+        if content == "short sentence":
+            assistant.update(content="先想想你最想保留的。", citations=[])
         if content == "接下来一个月我的财运怎么样":
             assistant.update(content="这一个月先看回款。谈好多少钱只是第一步，付款日期和验收条件也要一起定下来。",
                              detail="你问的是接下来一个月。先分开看谈成的机会和实际到账的时间。\n\n盘里财星透出，可以把它当成一个提醒，先把报价谈清楚。遇到要分期的合作，尤其要留意每一笔钱什么时候能收回来。",
@@ -285,13 +329,31 @@ class ChatFixture(BaseHTTPRequestHandler):
                 self.server.active_cancel = f"{self.path}/{key}/cancel"
             event("start", {"client_id": key})
             if self.server.resume_mode:
-                if self.server.resume_mode == "stop":
+                if self.server.resume_mode in ("stop", "manual"):
                     event("delta", {"text": "已收到的前半段"})
                 else:
                     event("progress", {"phase": "chart"})
                 self.server.disconnect.wait(60)
                 return
             if "detail" in assistant:
+                event("delta", {"text": assistant["content"]})
+                event("done", reply)
+                return
+            if content == "growing":
+                # Keep the second part on the server until the user changes views.
+                parts = [f"{n+1}. " + FOLLOWUP_SECTIONS[n % len(FOLLOWUP_SECTIONS)] for n in range(60)]
+                gates = self.server.thinking_gates
+                event("delta", {"text": "\n\n".join(parts[:16])})
+                if gates["text"].wait(60):
+                    event("delta", {"text": "\n\n" + "\n\n".join(parts[16:])})
+                    if gates["done"].wait(60):
+                        assistant.update(content="\n\n".join(parts), citations=[])
+                        event("done", reply)
+                return
+            if ("image_jpeg" in body or content in ("今晚如何静心？", "哪些事可以先缓缓？", "这个时辰要注意什么？",
+                                                   "这个时辰适合做什么？", "这周有什么要留意的？")
+                    or content in ("single sentence", "short sentence")
+                    or content.startswith(("今天为什么宜", "我的日主是甲木"))):
                 event("delta", {"text": assistant["content"]})
                 event("done", reply)
                 return

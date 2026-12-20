@@ -131,7 +131,7 @@ final class GuiguiChatStore: ObservableObject {
         let city: GuiguiCurrentCity?
         private(set) var sent = false
         var cancellation: Task<Void, Never>?
-        private var attached: GuiguiShapeContext?
+        private(set) var attached: GuiguiShapeContext?
 
         init(text: String, image: Data?, shape: GuiguiShapeContext?, suppressShape: Bool, city: GuiguiCurrentCity?) {
             self.text = text
@@ -161,6 +161,12 @@ final class GuiguiChatStore: ObservableObject {
     }
 
     private var attempt: Turn?
+    var pendingReference: GuiguiShapeContext? {
+        guard sending || failedDraft != nil, let attempt, messages.last?.id == attempt.id else { return nil }
+        // Once posted, even a missing attachment is frozen for retries.
+        return attempt.sent ? attempt.attached : attempt.shape
+    }
+
     @Published private(set) var shapeCandidate: GuiguiShapeContext?
     private var shapeRemoved = false
     private var rememberedShapes: [String: (value: GuiguiShapeContext?, removed: Bool, lastMessage: String?)] = [:]

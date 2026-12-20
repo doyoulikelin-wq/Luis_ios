@@ -4,6 +4,14 @@
 
 [仓库更改日志](../README.md) · [后端与算法](https://github.com/doyoulikelin-wq/Luis_alg) · [原问道示例](../ios/README.md)
 
+## 星空对话
+
+从水墨首页点底部「癸癸」，默认进入普通对话。点角色左侧的银色四角星进入星空对话，点顶部「癸癸」左侧的四角星切回。两种视图共用同一段对话、草稿、图片和引用。回答生成中也能切换，原请求继续。普通对话在回答完成后显示本轮的时辰标签。
+
+- **翻看问答**　每轮卡片有四字题签和时间。下滑看上一轮，上滑看下一轮，拖动右侧时间轴可以跳转。在已加载的最早一轮点「更早的问答」继续往前看，点「回到此刻」回到最新一轮。
+- **阅读与查证**　点卡片右上角放大，或点「详细推演」「展开全文」。放大后上下滑动只滚动本轮内容，缩小后仍停在这一轮。点「出处」直达引文，长按古籍原句可复制。
+- **查看提问和追问**　点带时辰引用的「你问」题刻可读完整提问和时辰信息。点仍有效的星图引用可回看对应星图。点推荐的追问会直接发送，想改写时可在输入框自行提问。
+
 ## 对话输入
 
 在「设置 → 当前城市」搜索所在城市，点确认后生效。海外城市可用英文名搜索。选择跟随本机当前账号，可随时更换或清除，无需定位。聊天随问题发送国家或地区、省州和城市，出生地保留原值。可问「按当地时间列出明天十二时辰的宜忌和配饰建议」或「明后天的运势怎么样」，点「详细分析」逐项查看。
@@ -22,6 +30,8 @@
 | --- | --- |
 | 登录与首页 | [应用入口](App/GuiguiApp.swift) · [登录](App/GuiguiLogin.swift) · [首页](App/GuiguiHome.swift) · [会话](App/GuiguiStore.swift) · [钥匙串](App/GuiguiSession.swift) |
 | 聊天与媒体 | [输入](App/GuiguiChatComposer.swift) · [听写](App/GuiguiDictation.swift) · [图片](App/GuiguiChatMedia.swift) · [消息和出处](App/GuiguiTranscript.swift) |
+| 星空切换与阅读 | [模式切换](App/GuiguiHome.swift) · [星轨、时间轴与阅读位置](App/GuiguiStarTrackStage.swift) · [问答配对](App/GuiguiStarTurn.swift) · [卡片、长文与出处](App/GuiguiStarCard.swift) |
+| 星空画面与角色 | [星空与提问题刻](App/GuiguiStarSky.swift) · [四字题签与文字配色](App/GuiguiTopicClassifier.swift) · [角色动作](Character/GuiguiStarCompanion.swift) |
 | 发送、重试与历史 | [对话状态](App/GuiguiChatStore.swift) → [消息模型](App/GuiguiChatModels.swift) → [请求](App/GuiguiAPI.swift) → [流式解析](App/GuiguiAnswerStream.swift) |
 | 档案读写与排盘刷新 | [生辰字段](App/GuiguiProfile.swift) · [快照与时点](App/GuiguiProfileStore.swift) |
 | 每日运势、宜与不宜 | [评分和短语](Calendar/GuiguiDailyFortune.swift) · [题字](App/GuiguiFortuneHeader.swift) · [散墨](App/GuiguiInkDispersion.metal) · [字体许可](Artwork/GuiguiShoujin-LICENSE.txt) |
@@ -77,6 +87,8 @@ xcodebuild -project Guigui.xcodeproj -scheme Guigui -configuration Debug \
 
 - 在 Xcode 选择具体模拟器，通过测试导航器运行 [GuiguiTests](Tests/)。正常运行需保留默认签名以访问钥匙串。
 - [流式测试](UITests/stream_fixture.py) 与 [账号测试](UITests/account_service_fixture.py) 分别使用本地服务。隔离测试需给 App 和 UI 测试目标同时添加 Swift 编译条件 `GUIGUI_STREAM_TEST`，并在测试进程设置 `GUIGUI_STREAM_TEST_PORT`。仅设置端口不会切换常规构建的服务地址。
+- 检查首次登录时，运行 `python3 -B UITests/stream_fixture.py --port 19737` 启动本机合成流夹具，将测试进程的 `GUIGUI_STREAM_TEST_PORT` 设为 `19737`。用两台独立、未登录的模拟器，均打开软键盘，分别运行 [GuiguiFlowUITests](UITests/GuiguiFlowUITests.swift) 中的 `testStarLongStreamSelectionAndCopy` 和 `testBirthWindowShowsSourceFieldsAndReturnsToSameChat`，才能分别覆盖星空和普通对话的首次登录入口。已登录时会跳过登录页。
+- 用 `testStarSwitchDuringStreamAndRetry` 和 `testStarManualRetryKeepsExplicitRipple` 核对生成中切换视图、断流重试与时辰引用。用 `testStarTrackReadingLockKeyboardAndReturn` 核对长文滚动、出处、复制与键盘收放。
 - 在隔离账号服务上运行 `testGuideProfilePersistenceAndReplay` 可验证完整指引及资料回读。流式夹具中的 `testConfirmDetailedBirthLongitude` 需设置 `GUIGUI_GEOCODER_TEST=1`，测试将调用系统地图查询公开地址。
 - 账号测试使用临时数据库。将两个仓库放在同一父目录，夹具会加载 `Luis_alg/server`。自定义位置可设置 `GUIGUI_BACKEND` 指向含 `server.py` 的目录。按以下命令显示的文件路径读取测试进程环境变量，运行 [GuiguiAccountUITests](UITests/GuiguiAccountUITests.swift)。文件包含临时登录信息，停止夹具后用 `rm "$runner_env"` 删除。
 

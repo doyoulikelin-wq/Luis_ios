@@ -127,8 +127,13 @@ final class GuiguiFlowUITests: XCTestCase {
             app.textFields["login.username"].tap(); app.textFields["login.username"].typeText("streamQA")
             let password = app.secureTextFields["login.password"]
             password.tap(); password.typeText("StreamFixture720!")
-            if app.buttons["login.hideKeyboard"].exists { app.buttons["login.hideKeyboard"].tap() }
-            tap(app.buttons["login.submit"])
+            let hide = app.buttons["login.hideKeyboard"]
+            let submit = app.buttons["login.submit"]
+            if app.keyboards.firstMatch.exists {
+                XCTAssertTrue(hide.isHittable && submit.isHittable)
+                XCTAssertFalse(hide.frame.intersects(submit.frame), "收起键盘不能挡住登录")
+            }
+            tap(submit)
             // The password sheet can appear a moment after the home buttons become hittable.
             let later = app.sheets.buttons["以后"].firstMatch
             if later.waitForExistence(timeout: 3) { later.tap() }
@@ -138,6 +143,658 @@ final class GuiguiFlowUITests: XCTestCase {
             return
         }
         waitForHome(ripple: ripple)
+    }
+
+    private var star: XCUIElement { app.buttons["chat.star.toggle"] }
+    private var editor: XCUIElement { app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch }
+
+    private func verifyCopiedText(_ expected: String) {
+        editor.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        editor.press(forDuration: 0.9)
+        tap(app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["粘贴", "Paste"])).firstMatch, 5)
+        let pasted = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.matchesInput(self.editor, expected)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [pasted], timeout: 5), .completed)
+    }
+
+    private func openStarHistory(_ kind: String = "star") {
+        launchStreamFixture(birthMode: "known")
+        signalFixture("history/" + kind)
+        tap(app.buttons["home.history"])
+        tap(app.buttons["history.open.older"])
+        XCTAssertTrue(app.staticTexts[kind == "star" ? "chat.answer.sa3" : "chat.answer.old-44"].waitForExistence(timeout: 8))
+        snapshot("普通对话入口")
+        tap(star)
+        XCTAssertTrue(app.buttons["chat.zoom.expand"].waitForExistence(timeout: 5))
+    }
+
+    func testStarTrackReadingLockKeyboardAndReturn() {
+        openStarHistory()
+        let zoom = app.buttons["chat.zoom.expand"]
+        let shrink = app.buttons["chat.zoom.shrink"]
+        let last = app.staticTexts["chat.answer.sa3"]
+        XCTAssertEqual(app.staticTexts.matching(identifier: "chat.answer.sa3").count, 1, app.debugDescription)
+        XCTAssertTrue(last.isHittable)
+        XCTAssertEqual(app.staticTexts["chat.star.topic"].label, "心境安顿")
+        let timeline = app.descendants(matching: .any).matching(identifier: "chat.timeline").firstMatch
+        XCTAssertTrue(timeline.isHittable)
+        XCTAssertTrue(zoom.isHittable && app.buttons["chat.detail"].isHittable)
+        XCTAssertTrue(app.buttons["chat.star.question"].isHittable)
+        snapshot("星空常态")
+        let start = last.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 114)))
+        XCTAssertTrue(app.staticTexts["chat.answer.sa2"].waitForExistence(timeout: 4))
+        tap(zoom)
+        let article = app.scrollViews["chat.star.reading"]
+        XCTAssertTrue(article.waitForExistence(timeout: 5))
+        XCTAssertFalse(timeline.exists)
+        XCTAssertFalse(app.buttons["chat.latest"].exists)
+        article.swipeUp()
+        article.swipeDown()
+        XCTAssertTrue(app.staticTexts["chat.answer.sa2"].exists)
+        tap(shrink)
+        XCTAssertTrue(app.staticTexts["chat.answer.sa2"].isHittable)
+        tap(app.buttons["chat.latest"])
+        XCTAssertTrue(last.waitForExistence(timeout: 4))
+        tap(app.buttons["chat.detail"])
+        XCTAssertTrue(app.staticTexts["chat.detail.text"].waitForExistence(timeout: 4))
+        snapshot("星空长文")
+        let quote = app.staticTexts["「重为轻根，静为躁君。」"]
+        for _ in 0..<4 where !quote.isHittable { article.swipeUp() }
+        XCTAssertTrue(quote.isHittable)
+        tap(star)
+        tap(star)
+        XCTAssertTrue(shrink.isHittable)
+        let restored = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in quote.isHittable }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed)
+        tap(shrink)
+        tap(app.buttons["chat.citations"])
+        let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in quote.isHittable }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 5), .completed)
+        snapshot("星空出处定位")
+        quote.press(forDuration: 0.8)
+        tap(app.buttons["复制原文"], 5)
+        tap(shrink)
+        let draft = "重为轻根，静为躁君。"
+        verifyCopiedText(draft)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4))
+        XCTAssertLessThan(zoom.frame.maxY, editor.frame.minY)
+        XCTAssertTrue(last.isHittable)
+        snapshot("星空键盘")
+        tap(zoom)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4))
+        tap(shrink)
+        tap(star)
+        XCTAssertTrue(last.waitForExistence(timeout: 4))
+        XCTAssertFalse(zoom.exists)
+        XCTAssertEqual(editor.value as? String, draft)
+        tap(app.buttons["home.companion.expand"])
+        tap(app.buttons["home.companion.close"])
+        XCTAssertEqual(editor.value as? String, draft)
+    }
+
+    func testStarSwitchDuringStreamAndRetry() {
+        launchStreamFixture()
+        editor.tap(); editor.typeText("winter earth")
+        tap(star)
+        XCTAssertEqual(editor.value as? String, "winter earth")
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(app.staticTexts["chat.thinking.phase"].waitForExistence(timeout: 5))
+        signalFixture("thinking/reading")
+        XCTAssertTrue(app.staticTexts["chat.thinking.status"].waitForExistence(timeout: 5))
+        tap(star)
+        signalFixture("thinking/text")
+        XCTAssertTrue(app.staticTexts["chat.partial"].waitForExistence(timeout: 5))
+        tap(star)
+        tap(app.buttons["chat.zoom.expand"])
+        XCTAssertTrue(app.staticTexts["chat.partial"].label.contains("先辨寒暖"))
+        signalFixture("thinking/done")
+        let answer = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.answer."))
+        XCTAssertTrue(answer.firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(answer.firstMatch.label.contains("有无根气"))
+        XCTAssertEqual(answer.count, 1)
+        tap(app.buttons["chat.zoom.shrink"])
+        editor.tap(); editor.typeText("broken")
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(app.staticTexts["chat.issue"].waitForExistence(timeout: 6))
+        // A foreground failure must stay manual across a later app switch.
+        backgroundAndReturn(drop: false)
+        let retryReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.app.staticTexts["chat.issue"].exists && self.app.buttons["重试"].isHittable
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [retryReady], timeout: 5), .completed)
+        XCTAssertFalse(app.buttons["chat.stop"].exists)
+        tap(star)
+        tap(app.buttons["重试"])
+        let recovered = app.staticTexts["收到完整回答：broken"]
+        XCTAssertTrue(recovered.waitForExistence(timeout: 7))
+        tap(star)
+        let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in recovered.isHittable }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 4), .completed, app.debugDescription)
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "收到完整回答：broken")).count, 1)
+        XCTAssertFalse(app.staticTexts["chat.issue"].exists)
+    }
+
+    func testStarHistoryTimelineAndNewQuestion() {
+        openStarHistory("seed")
+        let line = app.descendants(matching: .any).matching(identifier: "chat.timeline").firstMatch
+        XCTAssertTrue(line.isHittable)
+        let top = line.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.015))
+        line.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).press(forDuration: 0.25, thenDragTo: top)
+        XCTAssertTrue(app.staticTexts["chat.answer.old-6"].waitForExistence(timeout: 4))
+        tap(app.buttons["chat.earlier"])
+        XCTAssertTrue(app.staticTexts["chat.answer.old-4"].waitForExistence(timeout: 4))
+        tap(star)
+        tap(star)
+        XCTAssertTrue(app.staticTexts["chat.answer.old-4"].isHittable)
+        XCTAssertFalse(app.buttons["chat.earlier"].exists)
+        top.tap()
+        XCTAssertTrue(app.staticTexts["chat.answer.old-2"].waitForExistence(timeout: 4))
+        tap(app.buttons["chat.latest"])
+        XCTAssertTrue(app.staticTexts["chat.answer.old-44"].waitForExistence(timeout: 5))
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.44, dy: 0.24))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 132)))
+        XCTAssertTrue(app.staticTexts["chat.answer.old-42"].waitForExistence(timeout: 4))
+        editor.tap(); editor.typeText("history followup")
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(app.staticTexts["收到完整回答：history followup"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["chat.latest"].exists)
+        XCTAssertFalse(app.buttons["chat.zoom.shrink"].exists)
+    }
+
+    func testStarRippleReconnectAndRemoval() {
+        launchStreamFixture(birthMode: "known", ripple: true)
+        tap(app.buttons["ripple.ask"])
+        let attachment = app.staticTexts["chat.shape.attachment"]
+        let original = attachment.label
+        let question = editor.value as? String
+        tap(star)
+        XCTAssertEqual(attachment.label, original)
+        XCTAssertEqual(editor.value as? String, question)
+        tap(app.buttons["chat.shape.remove"])
+        XCTAssertFalse(attachment.exists)
+        XCTAssertFalse(app.buttons["chat.send"].isEnabled)
+        tap(app.buttons["ripple.back"])
+        signalFixture("resume/ripple")
+        tap(app.buttons["ripple.ask"])
+        XCTAssertEqual(star.label, "进入星空对话")
+        tap(star)
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(app.staticTexts["chat.thinking.phase"].waitForExistence(timeout: 7))
+        editor.tap(); editor.typeText("new draft")
+        backgroundAndReturn(drop: true)
+        let recovered = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.answer."))
+        XCTAssertTrue(recovered.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertEqual(recovered.count, 1)
+        XCTAssertEqual(editor.value as? String, "new draft")
+        tap(app.buttons["chat.keyboard.dismiss"])
+        tap(app.buttons["chat.zoom.expand"])
+        XCTAssertEqual(app.staticTexts["chat.ripple.reading"].label, original)
+        tap(app.buttons["chat.zoom.shrink"])
+        tap(star)
+        XCTAssertEqual(app.staticTexts["chat.ripple.reading"].label, original)
+        XCTAssertEqual(editor.value as? String, "new draft")
+        signalFixture("resume/check")
+    }
+
+    func testStarManualRetryKeepsExplicitRipple() throws {
+        launchStreamFixture(birthMode: "known", ripple: true)
+        signalFixture("resume/manual")
+        tap(app.buttons["ripple.ask"])
+        let attachment = app.staticTexts["chat.shape.attachment"]
+        let original = attachment.label
+        let question = try XCTUnwrap(editor.value as? String)
+        let expected = "收到完整回答：" + question
+        XCTAssertFalse(original.isEmpty)
+        tap(app.buttons["chat.send"])
+        let partial = app.staticTexts["chat.partial"]
+        XCTAssertTrue(partial.waitForExistence(timeout: 7))
+        tap(star)
+        XCTAssertEqual(partial.label, "已收到的前半段")
+        signalFixture("resume/drop")
+        let issue = app.staticTexts["chat.issue"]
+        XCTAssertTrue(issue.waitForExistence(timeout: 7))
+        XCTAssertEqual(attachment.label, original)
+        XCTAssertEqual(partial.label, "已收到的前半段")
+        XCTAssertTrue(app.buttons["重试"].isHittable)
+        snapshot("星空断流后重试前的时辰引用")
+        tap(app.buttons["重试"])
+        let replies = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.answer."))
+        XCTAssertTrue(replies.firstMatch.waitForExistence(timeout: 7))
+        XCTAssertEqual(replies.count, 1)
+        XCTAssertEqual(replies.firstMatch.label, expected)
+        XCTAssertFalse(issue.exists)
+        XCTAssertFalse(partial.exists)
+        let pinned = app.buttons["chat.ripple.reading"]
+        XCTAssertTrue(pinned.label.contains(original))
+        tap(pinned)
+        XCTAssertTrue(app.buttons["chat.zoom.shrink"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["chat.ripple.reading"].label, original)
+        tap(app.buttons["chat.zoom.shrink"])
+        tap(star)
+        XCTAssertEqual(app.staticTexts["chat.ripple.reading"].label, original)
+        XCTAssertEqual(replies.count, 1)
+        XCTAssertEqual(replies.firstMatch.label, expected)
+        signalFixture("resume/check")
+    }
+
+    func testStarStopEditAndDismissKeyboard() {
+        launchStreamFixture()
+        tap(star)
+        editor.tap(); editor.typeText("cancel")
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(app.staticTexts["chat.partial"].waitForExistence(timeout: 5))
+        tap(app.buttons["chat.stop"])
+        XCTAssertTrue(app.staticTexts["chat.issue"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["chat.partial"].label, "第一段到了🌧️")
+        snapshot("星空停止后保留表情")
+        tap(app.buttons["重新编辑"])
+        XCTAssertEqual(editor.value as? String, "cancel")
+        XCTAssertFalse(app.buttons["chat.zoom.expand"].exists)
+        tap(app.buttons["chat.keyboard.dismiss"])
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+        tap(star)
+        XCTAssertEqual(editor.value as? String, "cancel")
+        XCTAssertFalse(app.staticTexts["chat.issue"].exists)
+    }
+
+    func testStarNavigationAndFollowups() {
+        openStarHistory()
+        let companion = app.buttons["guigui.character"]
+        tap(companion)
+        waitUI("点按后癸癸挥手", timeout: 5) {
+            companion.value as? String == "正在挥手"
+        }
+        waitUI("挥手完成后恢复待机", timeout: 9) {
+            companion.isHittable && (companion.value as? String ?? "").isEmpty
+        }
+        tap(app.buttons["home.settings"])
+        closeSettings()
+        tap(app.buttons["home.shape"])
+        tap(app.buttons["shape.back"])
+        tap(app.buttons["home.birth"])
+        let backToChat = app.buttons["birth.chat"].firstMatch
+        showBirthItem(backToChat)
+        tap(backToChat)
+        XCTAssertTrue(app.staticTexts["chat.answer.sa3"].waitForExistence(timeout: 6))
+        tap(app.buttons["chat.star.question"])
+        let reading = app.scrollViews["chat.star.reading"]
+        let follow = app.buttons["chat.star.followup.0"]
+        XCTAssertTrue(reading.waitForExistence(timeout: 5))
+        for _ in 0..<8 where !follow.isHittable { reading.swipeUp() }
+        XCTAssertTrue(follow.isHittable)
+        let question = follow.label
+        tap(follow)
+        XCTAssertTrue(app.staticTexts["收到完整回答：" + question].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["chat.zoom.shrink"].exists)
+        tap(app.buttons["home.history"])
+        tap(app.buttons["history.new"])
+        XCTAssertTrue(app.buttons["home.chartAction"].waitForExistence(timeout: 5))
+        let entry = app.buttons["home.question.1"]
+        let another = entry.label
+        tap(entry)
+        XCTAssertTrue(app.staticTexts["收到完整回答：" + another].waitForExistence(timeout: 6))
+        tap(app.buttons["ripple.back"])
+        tap(app.buttons["ripple.chat"])
+        XCTAssertFalse(app.buttons["chat.zoom.expand"].exists)
+        XCTAssertTrue(app.staticTexts["收到完整回答：" + another].exists)
+    }
+
+    func testStarPhotoRoundTripAndCameraFallback() throws {
+        app.resetAuthorizationStatus(for: .camera)
+        launchStreamFixture()
+        tap(star)
+        let menu = app.buttons["chat.image.add"]
+        tap(menu)
+        tap(app.buttons["拍照"])
+        let deny = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["不允许", "Don’t Allow", "Don't Allow"])).firstMatch
+        if deny.waitForExistence(timeout: 3) { deny.tap() }
+        let reason = app.staticTexts.matching(NSPredicate(format: "label IN %@", [
+            "此设备的相机不可用，请从相册选择。", "请在系统设置中允许癸癸访问相机，或从相册选择。"])).firstMatch
+        XCTAssertTrue(reason.waitForExistence(timeout: 5), app.debugDescription)
+        tap(app.buttons["知道了"])
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 48, height: 64)).image { canvas in
+            UIColor.systemIndigo.setFill()
+            canvas.fill(CGRect(x: 0, y: 0, width: 48, height: 64))
+        }
+        let data = try XCTUnwrap(image.pngData())
+        board.setItems([[UTType.png.identifier: data]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)])
+        func attach() {
+            tap(menu)
+            let pasteAction = app.buttons.matching(NSPredicate(format: "identifier == 'chat.image.paste' OR label IN %@",
+                                                               ["粘贴", "Paste"])).firstMatch
+            tap(pasteAction, 4)
+            XCTAssertTrue(app.buttons["chat.image.remove"].waitForExistence(timeout: 6))
+        }
+        attach()
+        tap(star)
+        XCTAssertTrue(app.buttons["chat.image.remove"].isHittable)
+        tap(star)
+        tap(app.buttons["chat.image.preview"])
+        tap(app.buttons["chat.image.close"])
+        tap(app.buttons["chat.image.remove"])
+        XCTAssertFalse(app.buttons["chat.send"].isEnabled)
+        attach()
+        tap(app.buttons["chat.send"])
+        tap(app.buttons["chat.zoom.expand"])
+        tap(app.buttons["查看大图"].firstMatch)
+        tap(app.buttons["chat.image.close"])
+        tap(app.buttons["chat.zoom.shrink"])
+        tap(star)
+        XCTAssertTrue(app.buttons["查看大图"].firstMatch.waitForExistence(timeout: 6))
+    }
+
+    func testStarVoiceCancelAndPhotoLibraryReturn() {
+        launchStreamFixture()
+        tap(star)
+        editor.tap(); editor.typeText("keep this")
+        tap(app.buttons["chat.mic"])
+        let cancel = app.alerts.buttons["取消"].firstMatch
+        if cancel.waitForExistence(timeout: 3) {
+            cancel.tap()
+        } else {
+            let deny = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["不允许", "Don’t Allow", "Don't Allow"])).firstMatch
+            if deny.waitForExistence(timeout: 2) { deny.tap() }
+            XCTAssertTrue(app.staticTexts["chat.mic.status"].waitForExistence(timeout: 4))
+            tap(app.buttons.matching(NSPredicate(format: "label IN %@", ["关闭", "取消"])).firstMatch)
+        }
+        XCTAssertEqual(editor.value as? String, "keep this")
+        tap(app.buttons["chat.image.add"])
+        tap(app.buttons["从相册选择"])
+        let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["取消", "Cancel", "关闭", "Close"])).firstMatch
+        waitUI("相册关闭按钮应可点击", timeout: 8) { close.exists && close.isHittable }
+        close.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertEqual(editor.value as? String, "keep this")
+        XCTAssertTrue(app.buttons["chat.send"].isEnabled)
+    }
+
+    func testStarEditingAndSwitchingPreserveOlderReading() {
+        openStarHistory()
+        editor.tap(); editor.typeText("broken")
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(app.staticTexts["chat.issue"].waitForExistence(timeout: 7))
+        let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.29))
+        func turn(_ distance: CGFloat) {
+            origin.press(forDuration: 0.12, thenDragTo: origin.withOffset(CGVector(dx: 0, dy: distance)))
+        }
+        turn(103)
+        XCTAssertTrue(app.staticTexts["chat.answer.sa3"].waitForExistence(timeout: 4))
+        turn(104)
+        let old = app.staticTexts["chat.answer.sa2"]
+        XCTAssertTrue(old.waitForExistence(timeout: 4))
+        turn(-97)
+        XCTAssertTrue(app.staticTexts["chat.answer.sa3"].waitForExistence(timeout: 4))
+        turn(99)
+        XCTAssertTrue(old.waitForExistence(timeout: 4))
+        editor.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        let question = app.buttons["chat.star.question"]
+        let latest = app.buttons["chat.latest"]
+        XCTAssertTrue(app.staticTexts["chat.issue"].label.hasPrefix("最新一轮"))
+        XCTAssertTrue(question.isHittable && latest.isHittable)
+        XCTAssertFalse(question.frame.intersects(latest.frame))
+        snapshot("星空小屏键盘与回到此刻")
+        tap(question)
+        let shrink = app.buttons["chat.zoom.shrink"]
+        XCTAssertTrue(shrink.waitForExistence(timeout: 4))
+        XCTAssertTrue(old.isHittable)
+        tap(app.buttons["重新编辑"])
+        XCTAssertTrue(shrink.exists && old.isHittable)
+        XCTAssertEqual(editor.value as? String, "broken")
+        tap(app.buttons["chat.keyboard.dismiss"])
+        tap(star)
+        XCTAssertFalse(shrink.exists)
+        tap(star)
+        XCTAssertTrue(shrink.isHittable && old.isHittable)
+        XCTAssertFalse(latest.exists)
+        tap(shrink)
+        tap(latest)
+        XCTAssertTrue(app.staticTexts["chat.answer.sa3"].isHittable)
+        XCTAssertEqual(editor.value as? String, "broken")
+    }
+
+    func testStarRestoresChartAndChannel() {
+        launchStreamFixture(birthMode: "known")
+        tap(star)
+        tap(app.buttons["home.shape"])
+        tap(skyControl("shape.sky.day", ["流日"]), 60)
+        tap(nativeChannel("地支"), 40)
+        let clock = app.staticTexts["shape.time"]
+        let chosen = clock.label
+        askForSelectedShape()
+        let ref = app.staticTexts["chat.shape.attachment"].label
+        XCTAssertTrue(ref.hasPrefix(chosen.prefix(10)) && ref.contains("地支"))
+        XCTAssertEqual(editor.value as? String, "为我解答这个信息。")
+        tap(star)
+        XCTAssertEqual(app.staticTexts["chat.shape.attachment"].label, ref)
+        tap(star)
+        tap(app.buttons["chat.send"])
+        let link = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.shape.open.")).firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 8))
+        XCTAssertTrue(link.label.contains(ref))
+        tap(link)
+        XCTAssertTrue(nativeChannel("地支").waitForExistence(timeout: 40))
+        XCTAssertTrue(nativeChannel("地支").isSelected)
+        XCTAssertEqual(clock.label, chosen)
+        tap(app.buttons["shape.back"])
+        tap(app.buttons["chat.zoom.expand"])
+        XCTAssertTrue(link.label.contains(ref))
+        tap(link)
+        XCTAssertTrue(nativeChannel("地支").waitForExistence(timeout: 40))
+        XCTAssertTrue(nativeChannel("地支").isSelected)
+        XCTAssertEqual(clock.label, chosen)
+        tap(app.buttons["shape.back"])
+        tap(app.buttons["chat.zoom.shrink"])
+    }
+
+    func testStarChartEntryAndFirstSuggestion() {
+        launchStreamFixture(birthMode: "known")
+        tap(star)
+        XCTAssertTrue(app.buttons["home.chartAction"].isHittable)
+        tap(app.buttons["home.chartAction"])
+        XCTAssertEqual(app.staticTexts["birth.dayMaster.title"].label, "日主 · 甲木")
+        tap(app.buttons["birth.dayMaster.ask"])
+        let answer = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.answer.")).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 15))
+        XCTAssertTrue(answer.label.contains("我的日主是甲木"))
+        tap(app.buttons["home.history"])
+        tap(app.buttons["history.new"])
+        let entry = app.buttons["home.question.0"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 8))
+        XCTAssertTrue(entry.isHittable)
+        let question = entry.label
+        tap(entry)
+        XCTAssertTrue(app.staticTexts["收到完整回答：" + question].waitForExistence(timeout: 15))
+    }
+
+    func testStarSecondQuickReply() {
+        openStarHistory()
+        let quick = app.buttons["chat.star.followup.1"]
+        XCTAssertTrue(quick.isHittable)
+        let another = quick.label
+        tap(quick)
+        XCTAssertTrue(app.staticTexts["收到完整回答：" + another].waitForExistence(timeout: 7))
+    }
+
+    func testStarSingleSentenceOverflowAndShortAnswer() {
+        launchStreamFixture()
+        tap(star)
+        let more = app.buttons["chat.detail"]
+        editor.tap(); editor.typeText("single sentence")
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(more.waitForExistence(timeout: 7))
+        XCTAssertEqual(more.label, "展开全文")
+        tap(more)
+        let answer = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.answer.")).firstMatch
+        XCTAssertTrue(answer.label.hasSuffix("再决定。"))
+        tap(app.buttons["chat.zoom.shrink"])
+        editor.tap(); editor.typeText("short sentence")
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(app.staticTexts["先想想你最想保留的。"].waitForExistence(timeout: 7))
+        XCTAssertFalse(more.exists)
+        XCTAssertTrue(app.buttons["chat.zoom.expand"].isHittable)
+    }
+
+    func testStarLongStreamSelectionAndCopy() {
+        launchStreamFixture()
+        signalFixture("followup/large")
+        tap(star)
+        editor.tap()
+        let keyboard = app.keyboards.firstMatch
+        let dismiss = app.buttons["chat.keyboard.dismiss"]
+        let send = app.buttons["chat.send"]
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        waitUI("星空输入框和收起键盘按钮应完整露出", timeout: 4) {
+            self.editor.isHittable && dismiss.isHittable && max(self.editor.frame.maxY, dismiss.frame.maxY) <= keyboard.frame.minY + 1
+        }
+        editor.typeText("Tell me about my chart.")
+        XCTAssertEqual(editor.value as? String, "Tell me about my chart.")
+        XCTAssertTrue(send.isHittable)
+        // XCTest exposes the Chinese candidate bar separately from the key rows.
+        let candidates = app.otherElements["SystemInputAssistantView"].firstMatch
+        let top = candidates.exists && !candidates.frame.isEmpty
+            ? min(candidates.frame.minY, keyboard.frame.minY) : keyboard.frame.minY
+        XCTAssertLessThanOrEqual(send.frame.maxY, top + 1)
+        XCTAssertLessThan(top - send.frame.maxY, 20)
+        snapshot("星空键盘与发送按钮")
+        tap(send)
+        let partial = app.staticTexts["chat.partial"]
+        tap(app.buttons["chat.detail"], 16)
+        XCTAssertTrue(partial.waitForExistence(timeout: 6))
+        let large = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            partial.exists && partial.label.count > 4000
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [large], timeout: 20), .completed)
+        let value = partial.label
+        signalFixture("followup/release/1")
+        let article = app.scrollViews["chat.star.reading"]
+        let full = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.answer.")).firstMatch
+        XCTAssertTrue(full.waitForExistence(timeout: 8))
+        XCTAssertTrue(full.label.hasPrefix(value))
+        XCTAssertTrue(full.label.contains("78. "))
+        let completeText = full.label
+        article.swipeUp()
+        XCTAssertTrue(app.buttons["chat.zoom.shrink"].isHittable)
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "chat.timeline").firstMatch.exists)
+        article.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).press(forDuration: 0.9)
+        let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label == '复制全文'")).firstMatch
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        snapshot("星空长按选字及复制全文")
+        copy.tap()
+        tap(app.buttons["chat.zoom.shrink"])
+        tap(star)
+        XCTAssertTrue(full.label.contains("78. "))
+        verifyCopiedText(completeText)
+    }
+
+    func testStarGrowingAnswerKeepsReadingPoint() {
+        launchStreamFixture()
+        tap(star)
+        editor.tap(); editor.typeText("growing")
+        tap(app.buttons["chat.send"])
+        tap(app.buttons["chat.detail"])
+        let article = app.scrollViews["chat.star.reading"]
+        let partial = app.staticTexts["chat.partial"]
+        XCTAssertTrue(article.waitForExistence(timeout: 5))
+        let top = partial.frame.minY
+        article.swipeUp()
+        let start = partial.frame.minY
+        XCTAssertLessThan(start, top - 100)
+        snapshot("星空长文切换前")
+        tap(star)
+        signalFixture("thinking/text")
+        let grown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            partial.exists && partial.label.contains("60. ")
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [grown], timeout: 10), .completed)
+        tap(star)
+        XCTAssertTrue(article.waitForExistence(timeout: 5))
+        let samePage = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            abs(partial.frame.minY - start) < 12
+        }, object: nil)
+        let result = XCTWaiter.wait(for: [samePage], timeout: 4)
+        let restored = partial.frame.minY
+        snapshot("星空长文增长后")
+        signalFixture("thinking/done")
+        XCTAssertEqual(result, .completed, "原位 \(start)，恢复到 \(restored)")
+        XCTAssertTrue(app.buttons["chat.zoom.shrink"].isHittable)
+    }
+
+    func testStarMissingBirthProfileReturnsToSameChat() {
+        for (mode, title) in [("empty", "填写生辰资料"), ("unknown", "补全生辰资料")] {
+            launchStreamFixture(birthMode: mode)
+            tap(star)
+            let entry = app.buttons["home.chartAction"]
+            XCTAssertTrue(entry.waitForExistence(timeout: 5))
+            XCTAssertEqual(entry.label, title)
+            tap(entry)
+            XCTAssertTrue(app.buttons["profile.save"].waitForExistence(timeout: 6))
+            tap(app.navigationBars.buttons["取消"])
+            XCTAssertTrue(entry.waitForExistence(timeout: 5))
+            XCTAssertEqual(entry.label, title)
+            tap(app.buttons["home.shape"])
+            tap(app.buttons["shape.edit"])
+            XCTAssertTrue(app.buttons["profile.save"].waitForExistence(timeout: 6))
+            tap(app.navigationBars.buttons.matching(NSPredicate(format: "identifier != %@", "profile.save")).firstMatch)
+            tap(app.buttons["shape.back"])
+            XCTAssertEqual(star.label, "切回普通对话")
+            let suggestion = app.buttons["home.question.0"]
+            let question = suggestion.label
+            tap(suggestion)
+            let answer = app.staticTexts["收到完整回答：" + question]
+            XCTAssertTrue(answer.waitForExistence(timeout: 8))
+            tap(star)
+            let normal = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
+                                                              "chat.answer.", "收到完整回答：" + question))
+            waitUI("回到普通对话后能操作刚才的回答", timeout: 5) {
+                self.star.label == "进入星空对话" && normal.count == 1 && normal.firstMatch.isHittable
+            }
+            normal.firstMatch.press(forDuration: 0.9)
+            tap(app.buttons["复制全文"], 5)
+            tap(app.buttons["chat.citations"])
+            let source = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "测试章节")).firstMatch
+            XCTAssertTrue(source.waitForExistence(timeout: 5))
+            snapshot("缺生辰资料返回普通对话-" + mode)
+            app.terminate()
+        }
+    }
+
+    func testStarChartAndOfficeUseDifferentFollowups() {
+        launchStreamFixture(birthMode: "known")
+        tap(star)
+        let topic = app.staticTexts["chat.star.topic"]
+        for (question, title, suggestions) in [
+            ("我想看看八字格局", "本命初览", ["日主有什么特点？", "喜用神怎么取？"]),
+            ("公司办公室格局", "堪舆风水", ["书桌怎么摆？", "怎样改善采光？"])
+        ] {
+            paste(question, into: editor)
+            tap(app.buttons["chat.send"])
+            XCTAssertTrue(app.staticTexts["收到完整回答：" + question].waitForExistence(timeout: 25))
+            XCTAssertEqual(topic.label, title)
+            for (i, text) in suggestions.enumerated() {
+                let follow = app.buttons["chat.star.followup.\(i)"]
+                XCTAssertEqual(follow.label, text)
+                tap(follow)
+                XCTAssertTrue(app.staticTexts["收到完整回答：" + text].waitForExistence(timeout: 25))
+                let repeated = NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "chat.star.followup.", text)
+                XCTAssertFalse(app.buttons.matching(repeated).firstMatch.exists)
+                if i == 0 {
+                    tap(app.buttons["chat.zoom.expand"])
+                    let reading = app.scrollViews["chat.star.reading"]
+                    XCTAssertTrue(reading.waitForExistence(timeout: 5))
+                    let remaining = app.buttons["chat.star.followup.1"]
+                    for _ in 0..<4 where !remaining.isHittable { reading.swipeUp() }
+                    XCTAssertTrue(remaining.isHittable)
+                    XCTAssertEqual(remaining.label, suggestions[1])
+                    XCTAssertFalse(app.buttons.matching(repeated).firstMatch.exists)
+                    tap(app.buttons["chat.zoom.shrink"])
+                }
+            }
+        }
+        XCTAssertEqual(topic.label, "堪舆风水")
     }
 
     func testWaterGuideAndWidgetReplay() {
@@ -978,10 +1635,23 @@ final class GuiguiFlowUITests: XCTestCase {
             app.terminate()
             launchStreamFixture(birthMode: mode)
             XCTAssertTrue(app.buttons["home.chartAction"].waitForExistence(timeout: 10))
-            XCTAssertFalse(entry.isEnabled)
-            XCTAssertFalse(natal.exists)
-            XCTAssertFalse(annual.exists)
-            XCTAssertTrue(input.isEnabled)
+            let draft = "keep " + mode
+            input.tap(); input.typeText(draft)
+            // The window stays available for filling in missing data. Personal readings stay locked.
+            for inStar in [false, true] {
+                if inStar { tap(star) }
+                tap(entry)
+                XCTAssertTrue(app.buttons["shape.edit"].waitForExistence(timeout: 8))
+                XCTAssertEqual(app.buttons["shape.edit"].label, "填写生辰资料")
+                XCTAssertFalse(app.buttons["shape.ask"].isEnabled)
+                XCTAssertFalse(natal.exists)
+                XCTAssertFalse(annual.exists)
+                tap(app.buttons["shape.back"])
+                XCTAssertTrue(input.waitForExistence(timeout: 6))
+                XCTAssertTrue(input.isEnabled)
+                XCTAssertEqual(input.value as? String, draft)
+                XCTAssertEqual(star.label, inStar ? "切回普通对话" : "进入星空对话")
+            }
         }
     }
 
@@ -1168,6 +1838,11 @@ final class GuiguiFlowUITests: XCTestCase {
         for _ in 0..<5 where !oldest.isHittable { area.swipeDown() }
         XCTAssertTrue(oldest.isHittable)
         XCTAssertEqual(oldest.label, "历史第2条")
+        tap(star)
+        XCTAssertTrue(app.buttons["chat.zoom.expand"].waitForExistence(timeout: 4))
+        XCTAssertFalse(oldest.exists)
+        tap(star)
+        XCTAssertTrue(oldest.isHittable)
         XCTAssertFalse(earlier.exists)
         let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
         input.tap(); input.typeText("history followup")
@@ -1440,6 +2115,11 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["chat.thinking.phase"].label, "正在接回回答")
         XCTAssertEqual(partial.label, "已收到的前半段")
         snapshot("接回时保留已读内容")
+        tap(star)
+        XCTAssertEqual(app.staticTexts["chat.thinking.phase"].label, "正在接回回答")
+        XCTAssertEqual(partial.label, "已收到的前半段")
+        snapshot("星空接回时保留已读内容")
+        tap(star)
         tap(app.buttons["chat.stop"])
         let issue = app.staticTexts["chat.issue"]
         XCTAssertTrue(issue.waitForExistence(timeout: 5))

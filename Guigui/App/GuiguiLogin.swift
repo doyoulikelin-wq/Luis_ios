@@ -34,6 +34,29 @@ struct GuiguiLogin: View {
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+            form
+            // Keep these controls in the login screen. A system keyboard toolbar can
+            // leave its accessory height in the first chat keyboard's safe area.
+            if field != nil {
+                HStack(spacing: 12) {
+                    submitButton
+                    Button { field = nil } label: {
+                        Text("收起键盘").font(.subheadline)
+                            .padding(.horizontal, 14).frame(minHeight: 48)
+                            .background(GuiguiStyle.field, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityIdentifier("login.hideKeyboard")
+                }
+                .padding(.horizontal, 25).padding(.vertical, 4).frame(maxWidth: 500)
+            }
+        }
+        .background(GuiguiStyle.stage.ignoresSafeArea())
+        .onAppear { GuiguiIslandController().stop() }
+    }
+
+    private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 17) {
                 HStack(spacing: 14) {
@@ -91,16 +114,7 @@ struct GuiguiLogin: View {
                         .font(.subheadline).accessibilityIdentifier("recovery.receipt")
                 }
                 if let issue { Text(issue).font(.footnote).foregroundStyle(.red).accessibilityIdentifier("login.error") }
-                Button(action: submit) {
-                    Group {
-                        if submitting { ProgressView() }
-                        else { Text(mode == .recover ? (receipt ? "已提交" : "提交留言") : title).fontWeight(.semibold) }
-                    }
-                    .foregroundStyle(canSubmit ? GuiguiStyle.stage : GuiguiStyle.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(canSubmit ? GuiguiStyle.ivory : GuiguiStyle.bubble, in: RoundedRectangle(cornerRadius: 14))
-                }
-                .buttonStyle(.plain).disabled(!canSubmit).accessibilityIdentifier("login.submit")
+                if field == nil { submitButton }
                 if mode == .login {
                     Button("忘记密码？") { switchMode(.recover) }
                         .font(.subheadline).foregroundStyle(GuiguiStyle.secondary)
@@ -109,14 +123,20 @@ struct GuiguiLogin: View {
             }.padding(.horizontal, 25).padding(.vertical, 26).frame(maxWidth: 500)
             .frame(maxWidth: .infinity)
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("收起键盘") { field = nil }.accessibilityIdentifier("login.hideKeyboard")
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var submitButton: some View {
+        Button(action: submit) {
+            Group {
+                if submitting { ProgressView() }
+                else { Text(mode == .recover ? (receipt ? "已提交" : "提交留言") : title).fontWeight(.semibold) }
             }
+            .foregroundStyle(canSubmit ? GuiguiStyle.stage : GuiguiStyle.secondary)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(canSubmit ? GuiguiStyle.ivory : GuiguiStyle.bubble, in: RoundedRectangle(cornerRadius: 14))
         }
-        .scrollDismissesKeyboard(.interactively).background(GuiguiStyle.stage.ignoresSafeArea())
-        .onAppear { GuiguiIslandController().stop() }
+        .buttonStyle(.plain).disabled(!canSubmit).accessibilityIdentifier("login.submit")
     }
 
     private var entryDivider: some View { Divider().padding(.vertical, 14) }

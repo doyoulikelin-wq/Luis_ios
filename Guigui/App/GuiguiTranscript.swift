@@ -2,6 +2,7 @@ import SwiftUI
 
 struct GuiguiTranscript: View {
     let onShape: (GuiguiShapeContext) -> Void
+    var covered = false
     @EnvironmentObject var store: GuiguiStore
     @State private var followsBottom = true
     @State private var nearBottom = true
@@ -77,6 +78,7 @@ struct GuiguiTranscript: View {
                     }
                     Color.clear.frame(height: 1).id("bottom")
                 }
+                .accessibilityHidden(covered)
                 .padding(18)
                 .background {
                     if #unavailable(iOS 18.0) {
@@ -92,7 +94,7 @@ struct GuiguiTranscript: View {
             .modifier(GuiguiFollowScroll(proxy: proxy, follows: $followsBottom, nearBottom: $nearBottom,
                                          request: scrollRequest, stream: store.streaming))
             .overlay(alignment: .bottomTrailing) {
-                if !followsBottom && !nearBottom {
+                if !covered && !followsBottom && !nearBottom {
                     Button(action: followLatest) {
                         Image(systemName: "arrow.down").frame(width: 38, height: 38)
                             .background(GuiguiStyle.bubble, in: Circle())
@@ -101,6 +103,7 @@ struct GuiguiTranscript: View {
                     .accessibilityLabel("回到最新回答").accessibilityIdentifier("chat.latest")
                 }
             }
+            .accessibilityHidden(covered)
             .onChange(of: store.sending) { _, sending in
                 if sending {
                     if store.messages.count - start > Self.historyPageSize * 2 {
@@ -232,9 +235,10 @@ private struct GuiguiPendingAnswer: View {
 
 /// Keep finished paragraphs in independent text layouts while the last one grows.
 /// A single selectable text view for a multi-screen answer reshapes the whole answer on every delta.
-private struct GuiguiAnswerText: View {
+struct GuiguiAnswerText: View {
     let text: String
     let streaming: Bool
+    var star = false
     @ScaledMetric(relativeTo: .body) private var paragraphGap: CGFloat = 24
 
     private var blocks: [String] {
@@ -259,19 +263,85 @@ private struct GuiguiAnswerText: View {
         let parts = blocks
         let paragraphs = VStack(alignment: .leading, spacing: paragraphGap) {
             ForEach(parts.indices, id: \.self) { i in
-                Text(verbatim: parts[i]).lineSpacing(4)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if star {
+                    StarParagraph(text: parts[i], answer: text)
+                } else {
+                    Text(verbatim: parts[i]).lineSpacing(4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
         }
-        Group {
-            if streaming { paragraphs } else { paragraphs.textSelection(.enabled) }
+        let passage = Group {
+            if streaming || star { paragraphs } else { paragraphs.textSelection(.enabled) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: text))
         .accessibilityAddTraits(.isStaticText)
-        .contextMenu {
-            Button("复制全文") { UIPasteboard.general.string = text }
+        if star {
+            passage.accessibilityAction(named: "复制全文") { UIPasteboard.general.string = text }
+        } else {
+            passage.contextMenu { Button("复制全文") { UIPasteboard.general.string = text } }
         }
+    }
+}
+
+// Native selection keeps the text in its scroll viewport. A context-menu
+// snapshot of an entire answer would lift many screens over the title bar.
+private struct StarParagraph: UIViewRepresentable {
+    let text: String
+    let answer: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    final class Selectable: UITextView, UITextViewDelegate {
+        var answer = ""
+        var renderedSize: DynamicTypeSize?
+
+        func textView(_ textView: UITextView, editMenuForTextIn range: NSRange,
+                      suggestedActions: [UIMenuElement]) -> UIMenu? {
+            let copy = UIAction(title: "复制全文") { [weak self] _ in
+                guard let self else { return }
+                UIPasteboard.general.string = self.answer
+                self.selectedTextRange = nil
+            }
+            return UIMenu(children: [copy] + suggestedActions)
+        }
+    }
+
+    func makeUIView(context: Context) -> Selectable {
+        let view = Selectable()
+        view.delegate = view
+        view.isEditable = false
+        view.isScrollEnabled = false
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.backgroundColor = .clear
+        view.tintColor = .lightGray
+        return view
+    }
+
+    func updateUIView(_ view: Selectable, context: Context) {
+        view.answer = answer
+        guard view.text != text || view.renderedSize != typeSize else { return }
+        view.renderedSize = typeSize
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = 6
+        let content = NSMutableAttributedString(string: text, attributes: [
+            .font: UIFont.preferredFont(forTextStyle: .body, compatibleWith: view.traitCollection),
+            .foregroundColor: UIColor.label,
+            .paragraphStyle: style
+        ])
+        let styled = GuiguiTopicClassifier.styled(text)
+        for run in styled.runs {
+            if let color = run.foregroundColor {
+                content.addAttribute(.foregroundColor, value: UIColor(color), range: NSRange(run.range, in: styled))
+            }
+        }
+        view.attributedText = content
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: Selectable, context: Context) -> CGSize? {
+        guard let width = proposal.width else { return nil }
+        return uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
     }
 }
 

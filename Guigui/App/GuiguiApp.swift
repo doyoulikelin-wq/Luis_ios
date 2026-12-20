@@ -68,8 +68,15 @@ struct GuiguiApp: App {
                                         set: { showRipple = $0 })) {
                 if let profile = store.profile { RipplePlayback(profile: profile).id(store.session?.token) }
             }
+            // A stream may end after UIKit backgrounds the app but before
+            // SwiftUI renders the corresponding scene phase.
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+                store.chat.setBackground(true)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                store.chat.setBackground(false)
+            }
             .onChange(of: scene) { _, phase in
-                if phase != .inactive { store.chat.setBackground(phase == .background) }
                 if phase == .active { Task { await store.onForeground() } }
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in

@@ -10,6 +10,8 @@ struct GuiguiChatComposer: View {
     @FocusState.Binding var focused: Bool
     @ObservedObject var dictation: GuiguiDictation
     @Binding var photoTask: Task<Void, Never>?
+    let starPosition: GuiguiStarPosition?
+    private var starChat: Bool { starPosition != nil }
     @State private var photoItem: PhotosPickerItem?
     @State private var showLibrary = false
     @State private var showCamera = false
@@ -87,16 +89,6 @@ struct GuiguiChatComposer: View {
         .disabled(store.sending || store.loadingMessages)
         .accessibilityLabel(dictation.isActive ? "停止听写" : "语音输入")
         .accessibilityIdentifier("chat.mic")
-        .alert("使用 Apple 联网听写？", isPresented: $dictation.needsNetworkConsent) {
-            Button("取消", role: .cancel) { dictation.cancel() }
-            Button("继续") { dictation.confirmNetwork() }
-        } message: { Text("此设备暂不支持本机中文识别。继续后，语音会发给 Apple 转成文字。") }
-        .onChange(of: store.selection) { _, _ in
-            dictation.discard()
-            photoTask?.cancel()
-            photoTask = nil
-        }
-        .onDisappear { dictation.discard() }
     }
 
     @ViewBuilder private var sendControls: some View {
@@ -142,7 +134,7 @@ struct GuiguiChatComposer: View {
                     photoTask = nil
                     store.draftImage = nil
                 } label: {
-                    Image(systemName: "xmark.circle").frame(width: 44, height: 44)
+                    Image(systemName: "xmark.circle").frame(width: 44, height: 44).contentShape(Rectangle())
                 }.accessibilityLabel("移除图片").accessibilityIdentifier("chat.image.remove")
             }.padding(.horizontal, 20).padding(.vertical, 4)
         }
@@ -164,13 +156,21 @@ struct GuiguiChatComposer: View {
             }
             if let _ = store.failedDraft {
                 HStack {
-                    Text(store.turnIssue ?? "上一条消息未完成").font(.footnote)
+                    let issue = store.turnIssue ?? "上一条消息未完成"
+                    Text(starPosition?.past == nil ? issue : "最新一轮 · \(issue)").font(.footnote)
                         .accessibilityIdentifier("chat.issue")
                     Spacer()
-                    Button("重试") { Task { await store.send(retrying: true) } }.font(.footnote.weight(.medium))
-                    Button("重新编辑") { store.editFailed(); focused = true }.font(.footnote)
+                    Button { Task { await store.send(retrying: true) } } label: {
+                        Text("重试").font(.footnote.weight(.medium))
+                            .frame(minWidth: starChat ? 44 : nil, minHeight: starChat ? 44 : nil)
+                            .contentShape(Rectangle())
+                    }
+                    Button { store.editFailed(); focused = true } label: {
+                        Text("重新编辑").font(.footnote)
+                            .frame(minHeight: starChat ? 44 : nil).contentShape(Rectangle())
+                    }
                         .disabled(!store.canEditFailed)
-                }.padding(.horizontal, 20).padding(.vertical, 7)
+                }.padding(.horizontal, 20).padding(.vertical, starChat ? 0 : 7)
                 .disabled(dictation.isActive || photoTask != nil)
             }
             let outline = RoundedRectangle(cornerRadius: expanded ? 22 : 24)
@@ -184,6 +184,14 @@ struct GuiguiChatComposer: View {
                     .padding(.top, expanded ? 11 : 6)
                     .padding(.bottom, expanded ? 44 : 6)
                     .accessibilityIdentifier("chat.input")
+                if starChat && focused {
+                    Button { focused = false } label: {
+                        Image(systemName: "chevron.down").font(.footnote)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .foregroundStyle(Color.white.opacity(0.7))
+                    .accessibilityLabel("收起键盘").accessibilityIdentifier("chat.keyboard.dismiss")
+                }
                 if !expanded { sendControls }
             }
             .frame(minHeight: expanded ? homeHeight : 48, maxHeight: expanded ? homeHeight : nil,
@@ -200,16 +208,31 @@ struct GuiguiChatComposer: View {
             }
             .padding(.horizontal, 6)
             .background {
-                outline.fill(GuiguiStyle.field)
+                outline.fill(starChat ? Color.white.opacity(0.035) : GuiguiStyle.field)
                     .contentShape(Rectangle())
                     .onTapGesture { if !dictation.isActive { focused = true } }
                     .accessibilityHidden(true)
             }
-            .overlay { outline.strokeBorder(GuiguiStyle.line, lineWidth: 0.75).allowsHitTesting(false) }
+            .overlay {
+                outline.strokeBorder(starChat ? Color.white.opacity(0.22) : GuiguiStyle.line,
+                                     lineWidth: starChat ? 0.65 : 0.75).allowsHitTesting(false)
+            }
             .guideTarget(.chat)
             .padding(.horizontal, 16).padding(.top, expanded ? 8 : 7).padding(.bottom, expanded ? 16 : 4)
         }
-        .background(GuiguiStyle.surface.ignoresSafeArea(edges: .bottom))
+        .background((starChat ? Color(red: 0.027, green: 0.031, blue: 0.047) : GuiguiStyle.surface)
+            .ignoresSafeArea(edges: .bottom))
+        // The microphone button moves between two rows. Its lifetime is shorter than a dictation.
+        .alert("使用 Apple 联网听写？", isPresented: $dictation.needsNetworkConsent) {
+            Button("取消", role: .cancel) { dictation.cancel() }
+            Button("继续") { dictation.confirmNetwork() }
+        } message: { Text("此设备暂不支持本机中文识别。继续后，语音会发给 Apple 转成文字。") }
+        .onChange(of: store.selection) { _, _ in
+            dictation.discard()
+            photoTask?.cancel()
+            photoTask = nil
+        }
+        .onDisappear { dictation.discard() }
     }
 }
 

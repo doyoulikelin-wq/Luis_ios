@@ -1,0 +1,119 @@
+import SwiftUI
+import XCTest
+@testable import Guigui
+
+final class StarTopicTests: XCTestCase {
+    func testAllStandardTitles() {
+        let examples = [
+            ("现在清八成，为什么宜动？", "时辰解读"), ("今天简报多少分？", "今日运势"),
+            ("12月25日运气怎么样？", "流日推演"), ("下个月走势如何？", "流月走势"),
+            ("2027年整体如何？", "流年总览"), ("我什么时候换运？", "大运格局"),
+            ("今晚适合约人谈事吗？", "择日择时"), ("还有两笔回款没到。", "财势进退"),
+            ("想换个行业。", "事业仕途"), ("近期感情怎么样？", "情缘桃花"),
+            ("考研能上岸吗？", "学业考运"), ("总是失眠。", "身心调养"),
+            ("今天心浮气躁，静不下来。", "心境安顿"), ("怎样婉拒朋友？", "人际往来"),
+            ("想去外地出差。", "出行迁徙"), ("这周有什么要避开的坑？", "避忌提醒"),
+            ("这两件事怎么取舍？", "抉择参谋"), ("书桌朝向怎么摆？", "堪舆风水"),
+            ("我适合戴什么配饰？", "穿搭器物"), ("我的日主是什么？", "本命初览"),
+            ("我喜什么五行？", "喜用取法"), ("生辰核上的粒子呢？", "星图观象"),
+            ("这句出自《滴天髓》吗？", "典籍释义"), ("出生时间填错了", "资料排盘"),
+            ("  HELLO，癸癸！\n", "日常闲叙"), ("帮我翻译一段话", "随问随解")
+        ]
+        for (question, expected) in examples {
+            XCTAssertEqual(GuiguiTopicClassifier.title(for: question), expected, question)
+        }
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: ""), "随问随解")
+    }
+
+    func testChartPatternAndPhysicalLayoutHaveDifferentTopics() {
+        for question in ["我想看看八字", "我想看看八字格局", "命盘的格局怎么看？", "四柱格局", "格局"] {
+            XCTAssertEqual(GuiguiTopicClassifier.title(for: question), "本命初览", question)
+        }
+        for question in ["卧室格局", "我家房子的格局怎么样？", "空间布局", "家具方向",
+                         "书房格局", "厨房格局", "餐厅格局", "公司办公室格局", "办公区的布局怎么样？",
+                         "书桌怎么摆？", "卧室布局要注意什么？", "书桌放在哪个方位合适？", "床头朝向"] {
+            XCTAssertEqual(GuiguiTopicClassifier.title(for: question), "堪舆风水", question)
+        }
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "在办公室聊八字格局"), "本命初览")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "公司发展格局如何？"), "事业仕途")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "办公室的工作适合我吗？"), "事业仕途")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "办公室里的人际关系如何？"), "人际往来")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "大运格局"), "大运格局")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "今年八字格局对事业有何影响？"), "流年事业")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "出行方位怎么选？"), "出行迁徙")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "从家里出发哪个方位好？"), "出行迁徙")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "这周要注意什么？"), "避忌提醒")
+    }
+
+    func testChoosingATimeVersusAskingForTheClock() {
+        for question in ["今天几点出门合适？", "明天几点出发？", "什么时间签约？",
+                         "送礼选在什么时间比较合适？", "几点去签合同好？", "哪个时段动身更好？"] {
+            XCTAssertEqual(GuiguiTopicClassifier.title(for: question), "择日择时", question)
+        }
+        for question in ["现在几点了？", "现在是什么时间？", "今天几点？", "现在几点了？出门记得带伞。"] {
+            XCTAssertEqual(GuiguiTopicClassifier.title(for: question), "随问随解", question)
+        }
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "你好，现在几点了？"), "日常闲叙")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "今天谈单几点出门合适？"), "今日财势")
+    }
+
+    func testTimeAndSubjectTakePrecedenceOverGeneralTopics() {
+        let periods = [("今年", "流年"), ("下个月", "流月"), ("今天", "今日"), ("明日", "流日"), ("大运", "大运")]
+        let subjects = [("财运", "财势"), ("桃花", "情缘"), ("跳槽", "事业"),
+                        ("风险", "避忌"), ("睡眠", "调养"), ("考试", "考运")]
+        for (time, prefix) in periods {
+            for (subject, suffix) in subjects {
+                let question = "\(time)的\(subject)怎么样？"
+                XCTAssertEqual(GuiguiTopicClassifier.title(for: question), prefix + suffix, question)
+            }
+        }
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "今天和明年，工作和收入有什么变化？"), "流年财势")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "你好，明天哪个时辰适合签约？"), "时辰解读")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "日柱和日主有什么区别？"), "流日推演")
+    }
+
+    private let wood = Color(red: 122/255, green: 204/255, blue: 158/255)
+    private let fire = Color(red: 245/255, green: 140/255, blue: 125/255)
+    private let earth = Color(red: 204/255, green: 160/255, blue: 117/255)
+    private let metal = Color(red: 240/255, green: 209/255, blue: 122/255)
+    private let water = Color(red: 135/255, green: 181/255, blue: 252/255)
+
+    private func check(_ parts: [(String, Color?)], line: UInt = #line) {
+        var expected = AttributedString()
+        for (text, tint) in parts {
+            var segment = AttributedString(text)
+            if let tint { segment.foregroundColor = tint }
+            expected.append(segment)
+        }
+        let input = parts.map(\.0).joined()
+        XCTAssertEqual(GuiguiTopicClassifier.styled(input), expected, line: line)
+    }
+
+    func testOnlySemanticCharactersReceiveForegroundColor() {
+        check([("癸癸说，", nil), ("丁", fire), ("卯", wood), ("日", nil), ("癸", water), ("卯", wood),
+               ("时，", nil), ("甲木", wood), ("遇", nil), ("庚金", metal), ("和", nil), ("戊土", earth),
+               ("。", nil), ("水", water), ("润", nil), ("土", earth), ("培，", nil), ("火", fire), ("气渐退。", nil)])
+        check([("双", nil), ("卯", wood), ("、", nil), ("亥子", water), ("时，", nil),
+               ("丙午", fire), ("、", nil), ("辛酉", metal), ("、", nil), ("己未", earth)])
+        check([("木", wood), ("生", nil), ("火", fire), ("，", nil), ("水", water), ("克", nil), ("火", fire)])
+    }
+
+    func testOrdinaryWordsAndUnrelatedTextKeepCallerStyle() {
+        for text in ["癸癸，什么时候有时间？未来的时辰未定，出生时辰未填。",
+                     "上午喝温水，午饭后买水果，午后休息，下午时间留给自己。",
+                     "风水、清水、茶水、水平、薪水、流水、火锅、火车、烟火、灯火、火花。",
+                     "现金、资金、押金、奖金、定金、金额、金融、木头、树木、土豆、土地、泥土。",
+                     "照顾孩子时也要照顾自己，申请的日子未必记得。",
+                     "孩子未归，房子未装修。晚上生火做饭，不要喝生水。", ""] {
+            XCTAssertEqual(GuiguiTopicClassifier.styled(text), AttributedString(text), text)
+        }
+    }
+
+    func testStreamingPrefixCanGainAndLoseColorAcrossAFragmentBoundary() {
+        let prefix = String(repeating: "👨‍👩‍👧‍👦 先喝一杯温水。\r\n", count: 200) + "🌙"
+        check([(prefix + "丁", nil)])
+        check([(prefix, nil), ("丁", fire), ("卯", wood), ("时", nil)])
+        check([(prefix + "缺", nil), ("水", water)])
+        check([(prefix + "缺水果", nil)])
+    }
+}

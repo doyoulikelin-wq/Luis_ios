@@ -31,6 +31,32 @@ final class CharacterPlaybackTests: XCTestCase {
         XCTAssertNil(deck.reserve(excluding: ["01", "93"]))
     }
 
+    func testStarFlightDefersReplyButLetsTapOverrideLanding() {
+        func cue(thinking: Bool = false, landing: Int = 0, taps: Int = 0) -> StarCue {
+            StarCue(step: 0, landing: landing, taps: taps, thinking: thinking,
+                    moving: false, keyboard: false, reduced: false, active: true)
+        }
+        var player = StarPlayback()
+        let start = cue(thinking: true), done = cue(landing: 1)
+        player.receive(start)
+        XCTAssertEqual(player.sequence(for: start, topic: "时辰解读"), [.air, .thinking])
+        player.flight = start
+        player.receive(cue())
+        XCTAssertEqual(player.taskCue, start)
+        player.receive(done)
+        XCTAssertEqual(player.taskCue, start)
+
+        var uninterrupted = player
+        uninterrupted.flight = nil
+        XCTAssertEqual(uninterrupted.taskCue, done)
+        XCTAssertEqual(uninterrupted.sequence(for: done, topic: "时辰解读"), [.land, .recording, .idle])
+
+        let tap = cue(landing: 1, taps: 1)
+        player.receive(tap)
+        XCTAssertEqual(player.taskCue, tap)
+        XCTAssertEqual(player.sequence(for: tap, topic: "时辰解读"), [.wave, .idle])
+    }
+
     func testIndependentFramesMatchOriginalCompositedPixels() throws {
         let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         func pixels(_ image: CGImage) throws -> Data {

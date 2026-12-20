@@ -3,7 +3,8 @@ import SwiftUI
 import UIKit
 
 enum GuiguiAction: String {
-    case wave = "04", thinking = "74", recording = "113"
+    case idle = "01", look = "03", wave = "04", fan = "15", run = "44", knock = "45"
+    case land = "48", thinking = "74", celebrate = "76", air = "110", recording = "113"
 }
 
 private struct AnimationCatalog: Decodable {
@@ -152,7 +153,7 @@ struct IndependentWebPFrames {
 
 /// A serial reader owns just one compressed source and hands back independent
 /// bitmaps. Core Animation never decodes a WebP in its display callback.
-private actor FrameDecoder {
+actor FrameDecoder {
     private var currentURL: URL?
     private var independent: IndependentWebPFrames?
     private var source: CGImageSource?
@@ -161,7 +162,11 @@ private actor FrameDecoder {
 
     func releaseSource() { currentURL = nil; independent = nil; source = nil }
 
-    func read(_ url: URL, from index: Int, limit: Int) -> FrameBatch? {
+    func image(_ url: URL, at index: Int) -> CGImage? {
+        read(url, from: index, limit: 1)?.frames.first?.image
+    }
+
+    fileprivate func read(_ url: URL, from index: Int, limit: Int) -> FrameBatch? {
         if currentURL != url {
             releaseSource()
             independent = IndependentWebPFrames(url: url)

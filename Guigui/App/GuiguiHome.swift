@@ -23,6 +23,8 @@ struct GuiguiHome: View {
     @State private var focusAfterShape = false
     @State private var rippleSelection = 2
     @State private var inCompanion = false
+    @State private var starChat = false
+    @State private var starPosition = GuiguiStarPosition()
     @State private var upgradeGuide = false
     @State private var savingGuide = false
     @StateObject private var dictation = GuiguiDictation()
@@ -87,19 +89,32 @@ struct GuiguiHome: View {
             ZStack(alignment: .topLeading) {
                 GuiguiStyle.stage.ignoresSafeArea()
                 VStack(spacing: 0) {
-                    // Keep the transcript's layout and scroll anchor intact beneath the expanding stage.
-                    Color.clear.frame(height: chat ? headerH : nil)
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: chat)
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.32), value: thinking)
-                    if chat {
-                        GuiguiTranscript { saved in
-                            guard store.accepts(saved) else { return }
-                            openShape(restoring: saved)
-                        }.layoutPriority(1)
+                    ZStack {
+                        // Keep the ordinary scroll view, its open citations and its loaded pages intact.
+                        VStack(spacing: 0) {
+                            Color.clear.frame(height: chat ? headerH : nil)
+                                .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: chat)
+                                .animation(reduceMotion ? nil : .easeInOut(duration: 0.32), value: thinking)
+                            if chat {
+                                GuiguiTranscript(onShape: restoreShape, covered: starChat).layoutPriority(1)
+                            }
+                            if showSuggestions && !starChat { suggestions(rowHeight: lineHeight) }
+                        }
+                        .opacity(starChat ? 0 : 1)
+                        .allowsHitTesting(!starChat)
+                        .accessibilityHidden(starChat)
+                        if starChat {
+                            GuiguiStarTrackStage(reading: starPosition, focused: $focused,
+                                canSuggest: !photoAttached && !dictation.isActive && !attached && store.draft.isEmpty,
+                                onChart: openDayMaster, onShape: restoreShape)
+                                .id(store.selection)
+                                .padding(.top, 44)
+                        }
                     }
-                    if showSuggestions { suggestions(rowHeight: lineHeight) }
-                    GuiguiChatComposer(expanded: !chat, homeHeight: inputHeight,
-                                       focused: $focused, dictation: dictation, photoTask: $photoTask)
+                    .layoutPriority(1)
+                    GuiguiChatComposer(expanded: !chat && !starChat, homeHeight: inputHeight,
+                                       focused: $focused, dictation: dictation, photoTask: $photoTask,
+                                       starPosition: starChat ? starPosition : nil)
                         .onChange(of: sheet) { _, value in if value != nil { dictation.stop() } }
                         .onChange(of: showingShape) { _, value in if value { dictation.stop() } }
                         .onChange(of: companionExpanded) { _, value in if value { dictation.stop() } }
@@ -110,79 +125,94 @@ struct GuiguiHome: View {
                 .disabled(companionExpanded)
                 .accessibilityHidden(companionExpanded)
                 .allowsHitTesting(!companionExpanded)
-                ZStack(alignment: .topLeading) {
-                    GuiguiStyle.stage.allowsHitTesting(false)
-                    ZStack {
-                        if !hideInk, let reading = store.dailyFortune {
-                            GuiguiFortuneHeader(reading: reading, unit: inkUnit)
-                                .transition(.guiguiInkDispersion)
-                        }
-                    }
-                    .frame(width: w, height: inkUnit * 3.6)
-                    .position(x: w / 2, y: inkY)
-                    .animation(.linear(duration: hideInk ? 0.73 : 0.32), value: hideInk)
-                    .allowsHitTesting(false)
-                    if canExpand {
-                        Color.clear.contentShape(Rectangle())
-                            .gesture(companionPan(travel: travel))
-                            .padding(.top, 44)
-                            .accessibilityHidden(true)
-                    }
-                    if sheet == nil && !showingShape {
-                        // Keep the sprite's frame stable while changing poses. Animate one
-                        // transform so an outgoing pose never lingers at the old size.
-                        GuiguiCharacterView(controller: character)
-                            .frame(width: 352, height: 384)
-                            .scaleEffect(roleScale)
-                            .simultaneousGesture(companionPan(travel: travel), including: canExpand ? .all : .subviews)
-                            .accessibilityIdentifier("guigui.character")
-                            .position(x: w / 2, y: compactY + (h * 0.5 - compactY) * reveal)
-                            .animation(reduceMotion ? nil : .easeOut(duration: 0.26), value: thinking)
-                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: chat)
-                    }
-                    if let progress = store.thinkingProgress {
-                        GuiguiThinkingCaption(progress: progress, startedAt: store.chat.startedAt)
-                            .padding(.horizontal, 20)
-                            .frame(maxWidth: .infinity, minHeight: captionH)
-                            .frame(maxHeight: .infinity, alignment: .bottom)
-                    }
-                }
-                .frame(width: w, height: stageHeight)
-                .animation(.easeInOut(duration: 0.36), value: chat)
-                .animation(.easeInOut(duration: 0.32), value: thinking)
-                .transaction { if reduceMotion { $0.animation = nil } }
-                .overlay(alignment: .bottomTrailing) {
-                    if canExpand {
-                        Button { setCompanionExpanded(!companionExpanded) } label: {
-                            if companionExpanded {
-                                Label("返回对话", systemImage: "chevron.up").font(.subheadline.weight(.medium))
-                                    .padding(.horizontal, 14).frame(minHeight: 44)
-                            } else {
-                                Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
-                                    .frame(width: 44, height: 44)
+                if !starChat {
+                    ZStack(alignment: .topLeading) {
+                        GuiguiStyle.stage.allowsHitTesting(false)
+                        ZStack {
+                            if !hideInk, let reading = store.dailyFortune {
+                                GuiguiFortuneHeader(reading: reading, unit: inkUnit)
+                                    .transition(.guiguiInkDispersion)
                             }
                         }
-                        .buttonStyle(.plain).foregroundStyle(GuiguiStyle.secondary)
-                        .padding(.trailing, 12)
-                        .accessibilityLabel(companionExpanded ? "返回对话" : "展开癸癸")
-                        .accessibilityHint(companionExpanded ? "也可以从角色区域上滑" : "也可以从角色区域下拉")
-                        .accessibilityIdentifier(companionExpanded ? "home.companion.close" : "home.companion.expand")
+                        .frame(width: w, height: inkUnit * 3.6)
+                        .position(x: w / 2, y: inkY)
+                        .animation(.linear(duration: hideInk ? 0.73 : 0.32), value: hideInk)
+                        .allowsHitTesting(false)
+                        if canExpand {
+                            Color.clear.contentShape(Rectangle())
+                                .gesture(companionPan(travel: travel))
+                                .padding(.top, 44)
+                                .accessibilityHidden(true)
+                        }
+                        if sheet == nil && !showingShape {
+                            // Keep the sprite's frame stable while changing poses. Animate one
+                            // transform so an outgoing pose never lingers at the old size.
+                            GuiguiCharacterView(controller: character)
+                                .frame(width: 352, height: 384)
+                                .scaleEffect(roleScale)
+                                .simultaneousGesture(companionPan(travel: travel), including: canExpand ? .all : .subviews)
+                                .accessibilityIdentifier("guigui.character")
+                                .position(x: w / 2, y: compactY + (h * 0.5 - compactY) * reveal)
+                                .animation(reduceMotion ? nil : .easeOut(duration: 0.26), value: thinking)
+                                .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: chat)
+                        }
+                        if let progress = store.thinkingProgress {
+                            GuiguiThinkingCaption(progress: progress, startedAt: store.chat.startedAt)
+                                .padding(.horizontal, 20)
+                                .frame(maxWidth: .infinity, minHeight: captionH)
+                                .frame(maxHeight: .infinity, alignment: .bottom)
+                        }
                     }
+                    .frame(width: w, height: stageHeight)
+                    .animation(.easeInOut(duration: 0.36), value: chat)
+                    .animation(.easeInOut(duration: 0.32), value: thinking)
+                    .transaction { if reduceMotion { $0.animation = nil } }
+                    .overlay(alignment: .bottomTrailing) {
+                        if canExpand {
+                            Button { setCompanionExpanded(!companionExpanded) } label: {
+                                if companionExpanded {
+                                    Label("返回对话", systemImage: "chevron.up").font(.subheadline.weight(.medium))
+                                        .padding(.horizontal, 14).frame(minHeight: 44).contentShape(Rectangle())
+                                } else {
+                                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
+                                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                                }
+                            }
+                            .buttonStyle(.plain).foregroundStyle(GuiguiStyle.secondary)
+                            .padding(.trailing, 12)
+                            .accessibilityLabel(companionExpanded ? "返回对话" : "展开癸癸")
+                            .accessibilityHint(companionExpanded ? "也可以从角色区域上滑" : "也可以从角色区域下拉")
+                            .accessibilityIdentifier(companionExpanded ? "home.companion.close" : "home.companion.expand")
+                        }
+                    }
+                }
+                if !starChat && !companionExpanded && guide == nil {
+                    let starX: CGFloat = chat && (!thinking || compactY < 66)
+                        ? max(CGFloat(121), w / 2 - 62) : max(30, w / 2 - 142 * roleScale - 20)
+                    let starY: CGFloat = chat ? max(22, min(compactY, headerH - 22)) : max(66, compactY)
+                    GuiguiStarToggle(active: $starChat)
+                        .position(x: starX, y: starY)
                 }
                 HStack(spacing: w < 390 ? 2 : 4) {
                     if guide == nil {
                         Button {
                             focused = false
                             companionExpanded = false
+                            starChat = false
                             inCompanion = false
                         } label: {
-                            Image(systemName: "chevron.backward").frame(width: 44, height: 44)
+                            Image(systemName: "chevron.backward").frame(width: 44, height: 44).contentShape(Rectangle())
                         }.accessibilityLabel("返回首页").accessibilityIdentifier("ripple.back")
                     }
                     Button { GuiguiUsage.shared.record("history.open"); focused = false; sheet = .history } label: {
-                        Image(systemName: "text.bubble").frame(width: 44, height: 44)
+                        Image(systemName: "text.bubble").frame(width: 44, height: 44).contentShape(Rectangle())
                     }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history").guideTarget(.history)
                     Spacer(minLength: 0)
+                    if starChat {
+                        GuiguiStarToggle(active: $starChat)
+                        Text("癸癸").font(.custom("GuiguiInkSong-Regular", fixedSize: 17))
+                        Spacer(minLength: 0)
+                    }
                     Button {
                         openShape()
                     } label: {
@@ -198,7 +228,7 @@ struct GuiguiHome: View {
                     .accessibilityLabel("基本信息与排盘").accessibilityIdentifier("home.birth")
                     .guideTarget(.birth)
                     Button(action: openSettings) {
-                        Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
+                        Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).contentShape(Rectangle())
                     }.accessibilityLabel("设置").accessibilityIdentifier("home.settings").guideTarget(.profile)
                 }
                 .font(.system(size: 18, weight: .regular)).foregroundStyle(GuiguiStyle.ivory)
@@ -230,6 +260,7 @@ struct GuiguiHome: View {
 
     private func beginGuide(upgrade: Bool) {
         focused = false
+        starChat = false
         companionExpanded = false
         upgradeGuide = upgrade
         guide = guideSteps.first
@@ -265,7 +296,7 @@ struct GuiguiHome: View {
         }
     }
 
-    var body: some View {
+    private var presentedHome: some View {
         homeContent
         .allowsHitTesting(guide == nil)
         .accessibilityHidden(guide != nil)
@@ -356,14 +387,27 @@ struct GuiguiHome: View {
                     }
             }
         }
-        .onChange(of: store.thinkingProgress != nil, initial: true) { _, waiting in
-            character.setThinking(waiting)
-            syncIsland()
+    }
+
+    private var conversation: some View {
+        presentedHome
+        .onChange(of: store.selection) { _, _ in starPosition = GuiguiStarPosition() }
+        .onChange(of: store.messages.count) { (before: Int, after: Int) in
+            if after < before && starPosition.past == nil { starPosition.expanded = nil }
         }
         .onChange(of: store.thread?.id) { _, _ in companionExpanded = false }
         .onChange(of: store.sending) { _, busy in
             if busy { companionExpanded = false }
+            if busy && !starChat { starPosition.followLatest() }
             if !busy, store.failedDraft == nil, store.messages.last?.role == "assistant" { character.perform(.recording) }
+        }
+    }
+
+    var body: some View {
+        conversation
+        .onChange(of: store.thinkingProgress != nil, initial: true) { _, waiting in
+            character.setThinking(waiting)
+            syncIsland()
         }
         .onChange(of: store.profile) { _, _ in
             if !store.canReadBirth {
@@ -431,6 +475,16 @@ struct GuiguiHome: View {
         inCompanion = true
     }
 
+    private func restoreShape(_ saved: GuiguiShapeContext) {
+        guard store.accepts(saved) else { return }
+        openShape(restoring: saved)
+    }
+
+    private func openDayMaster() {
+        editingBirth = false
+        sheet = store.canReadBirth ? .dayMaster : .createProfile
+    }
+
     private func openBirth() {
         focused = false
         editingBirth = false
@@ -468,10 +522,7 @@ struct GuiguiHome: View {
     private func suggestions(rowHeight: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if store.profileLoaded {
-                Button {
-                    editingBirth = false
-                    sheet = store.canReadBirth ? .dayMaster : .createProfile
-                } label: {
+                Button(action: openDayMaster) {
                     HStack {
                         Image(systemName: "square.grid.2x2")
                         Text(store.canReadBirth ? "从日主读我的盘" : (store.profile == nil ? "填写生辰资料" : "补全生辰资料")).fontWeight(.semibold)
@@ -510,7 +561,7 @@ struct GuiguiHome: View {
     }
 }
 
-private struct GuiguiThinkingCaption: View {
+struct GuiguiThinkingCaption: View {
     let progress: GuiguiThinkingProgress
     let startedAt: Date
     @State private var index = 0
