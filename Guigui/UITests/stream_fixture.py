@@ -98,6 +98,8 @@ class ChatFixture(BaseHTTPRequestHandler):
             for gate in self.server.thinking_gates.values():
                 gate.set()
             self.server.thinking_gates = {name: Event() for name in ("reading", "text", "done", "stopped")}
+            self.server.resume_mode = None
+            self.server.active_cancel = None
             self.server.turn_ids.clear()
             self.server.counts.clear()
             for gate in self.server.followup_gates:
@@ -171,6 +173,37 @@ class ChatFixture(BaseHTTPRequestHandler):
         elif self.path == "/birth/check-single-turn":
             ok = self.server.counts == {"chart visit": 1}
             self.json_reply(dict(ok=ok), 200 if ok else 409)
+        elif self.path in ("/resume/ripple", "/resume/stop"):
+            self.server.resume_mode = self.path.split("/")[-1]
+            self.server.disconnect = Event()
+            self.server.busy = Event()
+            self.server.resume_posts = []
+            self.server.cancels = []
+            self.json_reply(dict(ok=True))
+        elif self.path == "/resume/drop":
+            self.server.disconnect.set()
+            self.json_reply(dict(ok=True))
+        elif self.path == "/resume/wait":
+            self.json_reply(dict(ok=True), 200 if self.server.busy.wait(4) else 409)
+        elif self.path == "/resume/check":
+            posts = self.server.resume_posts
+            path, key, _, shape, _, _ = posts[0]
+            ok = (self.server.chat_count == 1 and all(post == posts[0] for post in posts)
+                  and posts[0][-1] == "Bearer test-only")
+            if self.server.resume_mode == "ripple":
+                ok = (ok and len(posts) == 3 and not self.server.cancels and shape
+                      and shape.get("layer") == "ripple" and shape.get("mode") == "explicit")
+            else:
+                ok = ok and len(posts) >= 2 and self.server.cancels == [
+                    (f"{path}/{key}/cancel", "Bearer test-only", {}, len(posts))]
+            self.json_reply(dict(ok=bool(ok)), 200 if ok else 409)
+        elif self.path.endswith("/cancel"):
+            if self.server.resume_mode:
+                self.server.cancels.append((self.path, self.headers.get("Authorization"), body, len(self.server.resume_posts)))
+            cancelled = self.server.active_cancel == self.path
+            if cancelled:
+                self.server.active_cancel = None
+            self.json_reply(dict(ok=True, cancelled=cancelled))
         elif self.path.startswith("/thinking/") and self.path[10:] in self.server.thinking_gates:
             self.server.thinking_gates[self.path[10:]].set()
             self.json_reply(dict(ok=True))
@@ -193,6 +226,14 @@ class ChatFixture(BaseHTTPRequestHandler):
         content, key = body["content"], body["client_id"]
         if "text/event-stream" not in self.headers.get("Accept", ""):
             return self.json_reply({}, 406)
+        if self.server.resume_mode:
+            if body.get("continue_in_background") is not True:
+                return self.json_reply({}, 400)
+            self.server.resume_posts.append((self.path, key, content, body.get("shape_context"),
+                                             body.get("image_jpeg"), self.headers.get("Authorization")))
+            if len(self.server.resume_posts) > 1 and (self.server.resume_mode == "stop" or len(self.server.resume_posts) == 2):
+                self.server.busy.set()
+                return self.json_reply({"error": {"code": "conversation_busy", "message": "仍在回答"}}, 409)
         # Identical prompts can ask about different charts in consecutive turns.
         if "shape_context" not in body and self.server.turn_ids.setdefault(content, key) != key:
             return self.json_reply({"error": {"code": "wrong_id", "message": "重试更换了消息 ID"}}, 409)
@@ -221,6 +262,8 @@ class ChatFixture(BaseHTTPRequestHandler):
                                              quote="既辨门时更辨路，内路外路须兼顾"),
                                         dict(book="癸癸风水规则", chapter="入口与通行", source_kind="rule")])
         reply = dict(user_message=user, message=assistant)
+        if self.server.resume_mode and len(self.server.resume_posts) > 1:
+            return self.json_reply(reply)
         if (count > 1 and "shape_context" not in body) or content in ("next", "chart visit"):
             return self.json_reply(reply)  # Legacy content negotiation + same-ID replay.
         self.send_response(200)
@@ -238,7 +281,16 @@ class ChatFixture(BaseHTTPRequestHandler):
 
         try:
             self.wfile.write(b": heartbeat\r\n\r\n")
+            if self.server.resume_mode == "stop" or content in ("cancel", "stopthinking"):
+                self.server.active_cancel = f"{self.path}/{key}/cancel"
             event("start", {"client_id": key})
+            if self.server.resume_mode:
+                if self.server.resume_mode == "stop":
+                    event("delta", {"text": "已收到的前半段"})
+                else:
+                    event("progress", {"phase": "chart"})
+                self.server.disconnect.wait(60)
+                return
             if "detail" in assistant:
                 event("delta", {"text": assistant["content"]})
                 event("done", reply)
@@ -311,6 +363,7 @@ class ChatFixture(BaseHTTPRequestHandler):
             if content == "stopthinking":
                 # A slow older server may never supply a progress event.
                 if self.server.thinking_gates["stopped"].wait(90):
+                    self.server.active_cancel = None
                     event("done", reply)
                 return
             event("delta", {"text": "第一段到了🌧️"})
@@ -321,6 +374,8 @@ class ChatFixture(BaseHTTPRequestHandler):
                 return
             if content == "cancel":
                 time.sleep(12)
+                if self.server.active_cancel == f"{self.path}/{key}/cancel":
+                    self.server.active_cancel = None
                 event("done", reply)
                 return
             time.sleep(3)
@@ -342,6 +397,8 @@ if __name__ == "__main__":
     server.followup_log = args.followup_log
     server.followup_gates = []
     server.seeded_history = False
+    server.resume_mode = None
+    server.active_cancel = None
     server.turn_ids, server.counts = {}, {}
     server.chat_count = 0
     server.suggestions = []

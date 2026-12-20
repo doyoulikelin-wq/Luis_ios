@@ -69,6 +69,7 @@ struct GuiguiApp: App {
                 if let profile = store.profile { RipplePlayback(profile: profile).id(store.session?.token) }
             }
             .onChange(of: scene) { _, phase in
+                if phase != .inactive { store.chat.setBackground(phase == .background) }
                 if phase == .active { Task { await store.onForeground() } }
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in

@@ -13,9 +13,19 @@ struct GuiguiCitation: Codable, Hashable {
 }
 
 struct GuiguiThinkingProgress: Decodable, Equatable {
-    enum Phase: String, Decodable { case understanding, chart, reading, composing }
+    enum Phase: String, Decodable { case understanding, chart, reading, composing, reconnecting }
     let phase: Phase
     var sources: [GuiguiCitation]? = nil
+
+    var stage: String {
+        switch phase {
+        case .understanding: return "理解问题"
+        case .chart: return "查看命盘"
+        case .reading: return "核对资料"
+        case .composing: return "整理回答"
+        case .reconnecting: return "正在接回回答"
+        }
+    }
 
     var captions: [String] {
         switch phase {
@@ -27,10 +37,11 @@ struct GuiguiThinkingProgress: Decodable, Equatable {
                 return source.isRule ? "癸癸正在核对\(chapter)" : "癸癸正在查看《\(book)》·\(chapter)"
             }
             if !books.isEmpty { return books + ["癸癸正在梳理这段文字和你问题的关系"] }
-            return ["癸癸正在整理回答", "癸癸正在斟酌措辞"]
-        case .understanding: return ["癸癸正在想你的问题", "癸癸正在梳理思路"]
-        case .chart: return ["癸癸正在查看命盘", "癸癸正在梳理盘中的关系"]
-        case .composing: return ["癸癸正在整理回答", "癸癸正在斟酌措辞"]
+            return ["癸癸正在核对与你的问题有关的内容", "等待时可以先写下一条"]
+        case .understanding: return ["癸癸正在梳理思路", "等待时可以先写下一条"]
+        case .chart: return ["癸癸正在梳理盘中的关系", "可以先切到后台，回来后继续看回答"]
+        case .composing: return ["癸癸正在斟酌措辞", "可以先切到后台，回来后继续看回答"]
+        case .reconnecting: return ["正在查看上次提问的进度，无需重新发送"]
         }
     }
 }

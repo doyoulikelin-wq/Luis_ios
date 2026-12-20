@@ -93,7 +93,7 @@ extension GuiguiStore {
     func send(retrying: Bool = false, question: String? = nil) async {
         await chat.send(store: self, retrying: retrying, question: question)
     }
-    func stopAnswer() { chat.stopAnswer() }
+    func stopAnswer() { chat.stopAnswer(token: session?.token) }
 }
 
 @MainActor
@@ -108,6 +108,9 @@ final class GuiguiChatStore: ObservableObject {
     @Published private(set) var failedDraft: String?
     @Published private(set) var turnIssue: String?
     let streaming = GuiguiStreamingText()
+    private(set) var startedAt = Date()
+    @Published private var inBackground = false
+    private var crossedBackground = false
     private var activeTurn: UUID?
     private var sendTask: Task<Void, Never>?
     private var conversationCreation: (selection: UUID, task: Task<GuiguiConversation, Error>)?
@@ -125,14 +128,17 @@ final class GuiguiChatStore: ObservableObject {
         let image: Data?
         let shape: GuiguiShapeContext?
         let suppressShape: Bool
-        private var sent = false
+        let city: GuiguiCurrentCity?
+        private(set) var sent = false
+        var cancellation: Task<Void, Never>?
         private var attached: GuiguiShapeContext?
 
-        init(text: String, image: Data?, shape: GuiguiShapeContext?, suppressShape: Bool) {
+        init(text: String, image: Data?, shape: GuiguiShapeContext?, suppressShape: Bool, city: GuiguiCurrentCity?) {
             self.text = text
             self.image = image
             self.shape = shape
             self.suppressShape = suppressShape
+            self.city = city
         }
 
         var content: String { text.isEmpty ? "请帮我看看这张图片。" : text }
@@ -141,7 +147,9 @@ final class GuiguiChatStore: ObservableObject {
         // Freeze the actual wire fields only once the request is ready to send.
         func addMessage(to body: inout [String: Any], verifiedShape: GuiguiShapeContext?) throws {
             body["client_id"] = id
+            body["continue_in_background"] = true
             body["content"] = content
+            if let city { body["current_city"] = try GuiguiAPI.json(city) }
             if let image { body["image_jpeg"] = image.base64EncodedString() }
             if !sent { attached = verifiedShape }
             if let attached { body["shape_context"] = try GuiguiAPI.json(attached) }
@@ -275,6 +283,11 @@ final class GuiguiChatStore: ObservableObject {
         self.attempt = nil; turnIssue = nil; streaming.reset()
     }
 
+    func setBackground(_ background: Bool) {
+        if background && sending { crossedBackground = true }
+        inBackground = background
+    }
+
     func send(store: GuiguiStore, retrying: Bool = false, question: String? = nil) async {
         guard let token = store.session?.token, !sending, !loadingMessages else { return }
         if retrying {
@@ -293,13 +306,16 @@ final class GuiguiChatStore: ObservableObject {
                 messages.removeAll { $0.id == previous.id }
             }
             attempt = Turn(text: text, image: image, shape: skipShape ? nil : shape,
-                           suppressShape: skipShape || (question == nil && shapeRemoved))
+                           suppressShape: skipShape || (question == nil && shapeRemoved),
+                           city: store.session.flatMap { GuiguiCurrentCity.saved(for: $0.username) })
             GuiguiUsage.shared.record("chat.send")
         }
         guard let attempt else { return }
         let content = attempt.content
         let target = selection
         let run = UUID()
+        startedAt = Date()
+        crossedBackground = inBackground
         thinkingProgress = GuiguiThinkingProgress(phase: .understanding)
         activeTurn = run; sending = true; chatStarted = true; failedDraft = nil; turnIssue = nil
         streaming.reset()
@@ -311,14 +327,21 @@ final class GuiguiChatStore: ObservableObject {
                 if activeTurn == run { thinkingProgress = nil; sending = false; activeTurn = nil; sendTask = nil }
             }
             do {
-                let conversation = try await conversationForTurn(store: store, content: content, target: target, token: token)
+                // An immediate manual retry must not race the cancel for the same client_id.
+                await attempt.cancellation?.value
                 try Task.checkCancellation()
                 let updateProgress: @MainActor (GuiguiThinkingProgress) -> Void = { [weak self] next in
                     guard let self, self.activeTurn == run, let current = self.thinkingProgress, current != next else { return }
                     self.thinkingProgress = next
                 }
+                var replacePartial = false
                 let append: @MainActor (String) -> Void = { [weak self] text in
                     guard let self, self.activeTurn == run else { return }
+                    if replacePartial {
+                        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                        self.streaming.reset()
+                        replacePartial = false
+                    }
                     self.streaming.append(text)
                     if self.thinkingProgress != nil, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         self.streaming.flush()
@@ -326,14 +349,41 @@ final class GuiguiChatStore: ObservableObject {
                     }
                 }
                 let reply: GuiguiAPI.Answer
-                do {
-                    reply = try await postTurn(attempt, store: store, conversation: conversation.id, token: token, onProgress: updateProgress, onText: append)
-                } catch GuiguiFailure.http(409, "profile_changed", _) {
+                var refreshed = false
+                var replaying = retrying
+                var busyUntil = ContinuousClock.now + .seconds(210)
+                var delay = 1
+                while true {
+                    if inBackground, replaying {
+                        for await background in $inBackground.values where !background { break }
+                        busyUntil = .now + .seconds(210)
+                    }
                     try Task.checkCancellation()
-                    guard activeTurn == run else { return }
-                    streaming.reset()
-                    thinkingProgress = GuiguiThinkingProgress(phase: .understanding)
-                    reply = try await postTurn(attempt, store: store, conversation: conversation.id, token: token, onProgress: updateProgress, onText: append)
+                    guard activeTurn == run, store.session?.token == token else { return }
+                    do {
+                        let conversation = try await conversationForTurn(store: store, content: content, target: target, token: token)
+                        reply = try await postTurn(attempt, store: store, conversation: conversation.id, token: token,
+                                                   onProgress: updateProgress, onText: append)
+                        break
+                    } catch GuiguiFailure.http(409, "profile_changed", _) where activeTurn == run && !refreshed {
+                        refreshed = true
+                        streaming.reset()
+                        thinkingProgress = GuiguiThinkingProgress(phase: .understanding)
+                    } catch GuiguiFailure.interrupted where activeTurn == run && crossedBackground {
+                        // EOF may arrive before suspension or only after iOS resumes the app.
+                        streaming.flush()
+                        replacePartial = true
+                        thinkingProgress = GuiguiThinkingProgress(phase: .reconnecting)
+                        crossedBackground = false
+                        replaying = true
+                        busyUntil = .now + .seconds(210)
+                        delay = 1
+                    } catch GuiguiFailure.http(409, "conversation_busy", _) where replaying && .now < busyUntil {
+                        guard activeTurn == run else { return }
+                        thinkingProgress = GuiguiThinkingProgress(phase: .reconnecting)
+                        try await Task.sleep(for: .seconds(delay))
+                        delay = min(delay * 2, 5)
+                    }
                 }
                 guard activeTurn == run, store.session?.token == token else { return }
                 messages.removeAll { $0.id == attempt.id || $0.id == reply.user_message.id || $0.id == reply.message.id }
@@ -356,12 +406,29 @@ final class GuiguiChatStore: ObservableObject {
         await task.value
     }
 
-    func stopAnswer() {
+    func stopAnswer(token: String?) {
         guard sending, let attempt else { return }
         activeTurn = nil
         sendTask?.cancel(); sendTask = nil
         streaming.flush()
-        thinkingProgress = nil; sending = false; failedDraft = attempt.content; turnIssue = "已停止生成"
+        thinkingProgress = nil; sending = false; failedDraft = attempt.content
+        guard attempt.sent, let conversation = thread?.id, let token else {
+            turnIssue = "已停止生成"
+            return
+        }
+        turnIssue = "已停止接收，正在确认取消结果。"
+        let client = attempt.id
+        let target = selection
+        attempt.cancellation = Task { [weak self] in
+            let cancelled = try? await GuiguiAPI.cancelAnswer(conversation: conversation, client: client, token: token)
+            guard let self, self.selection == target, self.attempt?.id == client, !self.sending else { return }
+            // History exposes server message IDs only. Reposting this client_id could start a new answer.
+            switch cancelled {
+            case true?: self.turnIssue = "已停止生成"
+            case false?: self.turnIssue = "已停止接收，回答可能已完成，可在历史中查看"
+            case nil: self.turnIssue = "已停止接收，未能确认服务端已停止。"
+            }
+        }
     }
 
     private func conversationForTurn(store: GuiguiStore, content: String, target: UUID, token: String) async throws -> GuiguiConversation {
@@ -400,6 +467,7 @@ final class GuiguiChatStore: ObservableObject {
                 // Without a fresh profile an implicit retry may reuse its original attachment.
                 // Explicit references must always be checked before posting.
                 if turn.shape?.mode == "explicit" {
+                    if case GuiguiFailure.interrupted = error { throw error }
                     throw GuiguiFailure.local("暂时无法核对引用的生辰资料，请重试。")
                 }
                 snapshot = nil

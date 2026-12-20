@@ -42,7 +42,7 @@ extension GuiguiAPI {
             default: continue
             }
         }
-        throw GuiguiFailure.local("回答传输中断，请重试。")
+        throw GuiguiFailure.interrupted("回答传输中断，请重试。")
     }
 }
 

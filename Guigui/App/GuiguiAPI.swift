@@ -2,6 +2,7 @@ import Foundation
 
 enum GuiguiFailure: LocalizedError {
     case local(String)
+    case interrupted(String)
     case http(Int, String, String)
 
     var invalidatesSession: Bool {
@@ -11,7 +12,7 @@ enum GuiguiFailure: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case let .local(text), let .http(_, _, text): return text
+        case let .local(text), let .interrupted(text), let .http(_, _, text): return text
         }
     }
 }
@@ -122,14 +123,25 @@ struct GuiguiAPI {
     }
 
     private nonisolated static func transportError(_ error: URLError) -> Error {
-        if error.code == .cancelled { return CancellationError() }
+        if error.code == .cancelled && Task.isCancelled { return CancellationError() }
         let message = error.code == .timedOut ? "服务响应超时，请重试。" : "连接已中断，请检查网络后重试。"
-        return GuiguiFailure.local(message)
+        return GuiguiFailure.interrupted(message)
     }
 
     nonisolated static func httpError(_ status: Int, data: Data) -> GuiguiFailure {
         let detail = try? JSONDecoder().decode(APIError.self, from: data).error
         return .http(status, detail?.code ?? "", detail?.message ?? "服务器暂时无法处理请求（\(status)）。")
+    }
+
+    static func cancelAnswer(conversation: String, client: String, token: String) async throws -> Bool {
+        struct Cancellation: Decodable { let ok: Bool; let cancelled: Bool }
+        var request = try makeRequest("POST", ["conversations", conversation, "messages", client, "cancel"],
+                                      token: token, body: [:])
+        request.timeoutInterval = 5
+        let (data, _) = try await fetch(request)
+        let result = try JSONDecoder().decode(Cancellation.self, from: data)
+        guard result.ok else { throw GuiguiFailure.local("无法确认取消结果。") }
+        return result.cancelled
     }
 
     static func streamAnswer(conversation: String, token: String, body: [String: Any],

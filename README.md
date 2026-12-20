@@ -4,6 +4,7 @@
 
 ## 更改日志
 
+- 2026-12-20 · [聊天](Guigui/README.md#对话输入)显示处理阶段和等待时间，后台断流后接回原回答，保留引用、图片和新草稿。设置新增独立的当前城市，重试沿用发送时的选择。48 项 Swift、17 项 Node 检查通过，模拟器核对后台恢复、停止及选城后十二时辰与出生档案。
 - 2026-12-20 · 癸癸 1.0（21）恢复黑底简洁的[聊天栏](Guigui/App/GuiguiHome.swift)和[静态桌面星砂](Guigui/Island/RippleWidget.swift)，隔开头像、图片按钮和多行输入。已在 iPhone Air 模拟器验证财运短答、风水出处与详解、时辰引用、续聊重试及小组件指引。41 项 Swift 单测和 17 项 Node 测试通过。Release 归档签名及 114 个原动画文件逐一核对通过。
 - 2026-12-20 · 移除癸癸指尖互动演示、调试入口与配套测试。已核对 Guigui 工程与加入演示前的 a7b8efd 完全一致，17 项 Node 测试通过。
 - 2026-12-20 · [癸癸互动体验](Guigui/Character/GuiguiDemoInteraction.swift)仅在 Debug 启动参数 `-GuiguiInteractionDemo` 下打开。复用角色待机图，支持视线跟随、摸头、戳脸、拉动发梢和按朗读节奏开合嘴巴。两组时辰和对话均为本地示例。iPhone Air 模拟器手势、切换时辰、查看出处、收展和取消测试通过，17 项 Node 测试与模拟器 Release 构建通过。

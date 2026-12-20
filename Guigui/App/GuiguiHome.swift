@@ -12,7 +12,7 @@ struct GuiguiHome: View {
     @EnvironmentObject var character: GuiguiCharacterController
     @ObservedObject var island: GuiguiIslandController
     let enterManagement: () -> Void
-    @ScaledMetric(relativeTo: .footnote) private var captionSpace: CGFloat = 49
+    @ScaledMetric(relativeTo: .footnote) private var captionSpace: CGFloat = 78
     @State private var sheet: GuiguiSheet?
     @State private var showingShape = false
     @State private var openManagementAfterSettings = false
@@ -62,7 +62,7 @@ struct GuiguiHome: View {
             let mediaHeight: CGFloat = (photoAttached ? 64 : 0) + (dictation.status == nil ? 0 : 44)
             let homePanelHeight = inputHeight + mediaHeight + 24 + (attached ? 44 : 0) + (showSuggestions ? 3 * lineHeight + 6 : 0)
             let headerH = thinking ? min(450, h * 0.51) : chat ? min(114, h * 0.22) : max(54, h - homePanelHeight)
-            let captionH = min(captionSpace, headerH * 0.30)
+            let captionH = min(captionSpace, headerH * 0.45)
             let inkUnit = min(24, (w - 34) / 17.2)
             let inkY = 64 + inkUnit * 1.8
             let inkBottom = inkY + inkUnit * 1.8
@@ -141,7 +141,7 @@ struct GuiguiHome: View {
                             .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: chat)
                     }
                     if let progress = store.thinkingProgress {
-                        GuiguiThinkingCaption(progress: progress)
+                        GuiguiThinkingCaption(progress: progress, startedAt: store.chat.startedAt)
                             .padding(.horizontal, 20)
                             .frame(maxWidth: .infinity, minHeight: captionH)
                             .frame(maxHeight: .infinity, alignment: .bottom)
@@ -512,22 +512,39 @@ struct GuiguiHome: View {
 
 private struct GuiguiThinkingCaption: View {
     let progress: GuiguiThinkingProgress
+    let startedAt: Date
     @State private var index = 0
 
     var body: some View {
         let captions = progress.captions
-        Text(verbatim: captions[index % captions.count])
-            .font(.footnote)
-            .foregroundStyle(GuiguiStyle.secondary)
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .accessibilityIdentifier("chat.thinking.status")
-            .task(id: progress) {
-                index = 0
-                while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(3.5)) } catch { return }
-                    index = (index + 1) % captions.count
+        VStack(spacing: 6) {
+            HStack(spacing: 9) {
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+                Text(progress.stage).font(.subheadline.weight(.semibold))
+                    .accessibilityIdentifier("chat.thinking.phase")
+                TimelineView(.periodic(from: startedAt, by: 1)) { time in
+                    Text("已等待 \(max(0, Int(time.date.timeIntervalSince(startedAt)))) 秒")
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(GuiguiStyle.secondary)
+                        .accessibilityIdentifier("chat.thinking.elapsed")
                 }
             }
+            .foregroundStyle(GuiguiStyle.ivory)
+            Text(verbatim: captions[index % captions.count])
+                .font(.footnote)
+                .foregroundStyle(GuiguiStyle.secondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .accessibilityIdentifier("chat.thinking.status")
+        }
+        .padding(.bottom, 8)
+        .task(id: progress) {
+            index = 0
+            guard captions.count > 1 else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(3.5)) } catch { return }
+                index = (index + 1) % captions.count
+            }
+        }
     }
 }

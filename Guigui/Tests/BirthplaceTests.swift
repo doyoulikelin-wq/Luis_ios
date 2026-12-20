@@ -2,6 +2,40 @@ import XCTest
 @testable import Guigui
 
 final class BirthplaceTests: XCTestCase {
+    func testCurrentCityUsesCatalogueKeysAndDistinguishesSameNameCities() async {
+        let beijing = await GuiguiCurrentCity.search(" 北京 ")
+        XCTAssertEqual(beijing, [GuiguiCurrentCity(country: "CN", province: "北京市", city: "北京市")])
+        let paris = await GuiguiCurrentCity.search("pARis")
+        XCTAssertEqual(paris.first?.city, "Paris")
+        XCTAssertTrue(paris.contains(GuiguiCurrentCity(country: "FR", province: "Île-de-France", city: "Paris")))
+        XCTAssertTrue(paris.contains(GuiguiCurrentCity(country: "US", province: "Texas", city: "Paris")))
+        XCTAssertEqual(Set(paris.filter { $0.city == "Paris" }.map(\.displayName)).count,
+                       paris.filter { $0.city == "Paris" }.count)
+        let unknown = await GuiguiCurrentCity.search("不存在的城市")
+        XCTAssertTrue(unknown.isEmpty)
+    }
+
+    func testCurrentCityPayloadAndAccountScopedReplacementAndRemoval() throws {
+        let a = UUID().uuidString, b = UUID().uuidString
+        defer {
+            GuiguiCurrentCity.save(nil, for: a)
+            GuiguiCurrentCity.save(nil, for: b)
+        }
+        let hz = GuiguiCurrentCity(country: "CN", province: "浙江省", city: "杭州市")
+        let ny = GuiguiCurrentCity(country: "US", province: "New York", city: "New York City")
+        let payload = try JSONSerialization.jsonObject(with: JSONEncoder().encode(ny))
+        XCTAssertEqual(payload as? [String: String], ["country": "US", "province": "New York", "city": "New York City"])
+        GuiguiCurrentCity.save(hz, for: a)
+        XCTAssertEqual(GuiguiCurrentCity.saved(for: a), hz)
+        XCTAssertNil(GuiguiCurrentCity.saved(for: b))
+        GuiguiCurrentCity.save(hz, for: b)
+        GuiguiCurrentCity.save(ny, for: a)
+        XCTAssertEqual(GuiguiCurrentCity.saved(for: a), ny)
+        GuiguiCurrentCity.save(nil, for: a)
+        XCTAssertNil(GuiguiCurrentCity.saved(for: a))
+        XCTAssertEqual(GuiguiCurrentCity.saved(for: b), hz)
+    }
+
     func testChangingTheProvinceClearsDependentFieldsAndCoordinates() {
         var p = GuiguiProfile()
         p.selectRegion(.country, "CN")

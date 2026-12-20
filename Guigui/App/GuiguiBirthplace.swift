@@ -25,6 +25,68 @@ struct BirthRegionCenter: Decodable, Equatable {
     }
 }
 
+struct GuiguiCurrentCity: Codable, Equatable, Identifiable {
+    let country: String
+    let province: String
+    let city: String
+
+    var id: [String] { [country, province, city] }
+    var region: String {
+        let name = BirthRegionCenter.countryName(country)
+        return province == city ? name : name + " · " + province
+    }
+    var displayName: String { country == "CN" ? city : city + " · " + region }
+
+    private static func key(for username: String) -> String { "guigui.currentCity." + username }
+
+    static func saved(for username: String) -> GuiguiCurrentCity? {
+        guard let data = UserDefaults.standard.data(forKey: key(for: username)) else { return nil }
+        return try? JSONDecoder().decode(Self.self, from: data)
+    }
+
+    static func save(_ value: Self?, for username: String) {
+        let data = value.flatMap { try? JSONEncoder().encode($0) }
+        UserDefaults.standard.set(data, forKey: key(for: username))
+    }
+
+    private static let domestic = BirthRegionCenter.china.flatMap { province, cities in
+        cities.keys.map { Self(country: "CN", province: province, city: $0) }
+    }.sorted { $0.city.compare($1.city, locale: BirthRegionCenter.chinese) == .orderedAscending }
+
+    static func search(_ text: String) async -> [Self] {
+        let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return domestic }
+        var catalogue = BirthRegionCenter.world
+        catalogue["CN"] = BirthRegionCenter.china
+        var exact: [Self] = []
+        var matches: [Self] = []
+        var regions: [Self] = []
+        for (code, provinces) in catalogue {
+            if Task.isCancelled { return [] }
+            let countryMatches = BirthRegionCenter.countryName(code).contains(query)
+            for (province, cities) in provinces {
+                let regionMatches = countryMatches || province.localizedStandardContains(query)
+                for city in cities.keys {
+                    let option = Self(country: code, province: province, city: city)
+                    if let range = city.localizedStandardRange(of: query) {
+                        if range == city.startIndex..<city.endIndex {
+                            exact.append(option)
+                        } else {
+                            matches.append(option)
+                        }
+                    } else if regionMatches {
+                        regions.append(option)
+                    }
+                }
+            }
+        }
+        func ordered(_ lhs: Self, _ rhs: Self) -> Bool {
+            (lhs.city, lhs.country, lhs.province) < (rhs.city, rhs.country, rhs.province)
+        }
+        return exact.sorted(by: ordered) + matches.sorted(by: ordered) + regions.sorted(by: ordered)
+    }
+}
+
 enum BirthRegionLevel: String, CaseIterable, Identifiable {
     case country, province, city, district
     var id: String { rawValue }

@@ -56,6 +56,7 @@ struct GuiguiSettings: View {
     @EnvironmentObject var store: GuiguiStore
     @Environment(\.dismiss) private var dismiss
     @State private var loggingOut = false
+    @State private var currentCity: GuiguiCurrentCity?
     @State private var showingWidgetGuide = false
     @State private var changingConsent = false
     @State private var issue: String?
@@ -81,6 +82,17 @@ struct GuiguiSettings: View {
                             Button("重新读取生辰资料") { Task { await store.loadProfile() } }
                         } else if store.profileLoaded && !store.canReadBirth {
                             Text(store.needsBirthInfo).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if let username = store.session?.username {
+                            NavigationLink {
+                                GuiguiCurrentCityPicker(current: currentCity) { city in
+                                    GuiguiCurrentCity.save(city, for: username)
+                                    currentCity = city
+                                }
+                            } label: {
+                                LabeledContent("当前城市", value: currentCity?.displayName ?? "未设置")
+                            }
+                            .accessibilityIdentifier("settings.currentCity")
                         }
                         NavigationLink("此刻喜用") { GuiguiFavorable() }
                             .disabled(!store.canReadBirth).accessibilityIdentifier("settings.favorable")
@@ -141,9 +153,81 @@ struct GuiguiSettings: View {
             }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
             .task {
+                if let username = store.session?.username {
+                    currentCity = GuiguiCurrentCity.saved(for: username)
+                }
                 await store.refreshUsageConsent()
                 if !store.profileLoaded { await store.loadProfile() }
             }
+        }
+    }
+}
+
+private struct GuiguiCurrentCityPicker: View {
+    let current: GuiguiCurrentCity?
+    let save: (GuiguiCurrentCity?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
+    @State private var results: [GuiguiCurrentCity]?
+    @State private var selection: GuiguiCurrentCity?
+
+    private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        List {
+            if query.isEmpty {
+                Section {
+                    if let current {
+                        LabeledContent("已选城市", value: current.displayName)
+                        Button("清除当前城市", role: .destructive) {
+                            save(nil)
+                            dismiss()
+                        }.accessibilityIdentifier("currentCity.clear")
+                    } else {
+                        Text("尚未设置当前城市").foregroundStyle(.secondary)
+                    }
+                } footer: {
+                    Text("此设置仅保存在本机的当前账号下，出生地不变。提问时，城市会随消息发给癸癸，用于按当地时辰排算。清除设置不会删除聊天记录，回答中提到的城市仍会保留。")
+                }
+            }
+            Section(query.isEmpty ? "国内城市 · 海外城市请搜索英文名" : "搜索结果") {
+                if let results {
+                    if results.isEmpty {
+                        Text("没找到城市，请换个地名试试。海外城市可搜索英文名，如 London。")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(results) { city in
+                        Button { selection = city } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(city.city)
+                                    Text(city.region).font(.footnote).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if city == current { Image(systemName: "checkmark") }
+                            }
+                        }
+                        .accessibilityAddTraits(city == current ? .isSelected : [])
+                    }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .guiguiListBackground()
+        .navigationTitle("当前城市").navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索城市、省份或国家")
+        .autocorrectionDisabled()
+        .task(id: query) {
+            results = nil
+            let cities = await GuiguiCurrentCity.search(query)
+            if !Task.isCancelled { results = cities }
+        }
+        .alert(item: $selection) { city in
+            Alert(title: Text("将\(city.city)设为当前城市？"),
+                  message: Text("\(city.region)\n此设置仅保存在本机的当前账号下，出生地不变。提问时，城市会随消息发给癸癸，用于按当地时辰排算。清除设置不会删除聊天记录，回答中提到的城市仍会保留。"),
+                  primaryButton: .default(Text("保存")) { save(city); dismiss() },
+                  secondaryButton: .cancel(Text("取消")))
         }
     }
 }
@@ -267,8 +351,11 @@ private struct GuiguiDeleteAccount: View {
                 deleting = true; issue = nil
                 Task {
                     defer { deleting = false }
-                    do { try await store.deleteAccount(password: password) }
-                    catch { issue = error.localizedDescription }
+                    do {
+                        guard let username = store.session?.username else { return }
+                        try await store.deleteAccount(password: password)
+                        GuiguiCurrentCity.save(nil, for: username)
+                    } catch { issue = error.localizedDescription }
                 }
             }.accessibilityIdentifier("delete.confirm")
         } message: { Text("注销后无法找回这个账号的问答和命盘。") }

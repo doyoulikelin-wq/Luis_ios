@@ -1378,6 +1378,78 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertFalse(quote.exists)
     }
 
+    private func backgroundAndReturn(drop: Bool) {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended)
+        if drop { signalFixture("resume/drop") }
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+    }
+
+    func testBackgroundReconnectsSameRippleAndKeepsDraft() {
+        launchStreamFixture(birthMode: "known", ripple: true)
+        signalFixture("resume/ripple")
+        tap(app.buttons["ripple.ask"])
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        let attachment = app.staticTexts["chat.shape.attachment"].firstMatch
+        XCTAssertTrue(attachment.waitForExistence(timeout: 10))
+        let tag = attachment.label
+        let question = input.value as? String ?? ""
+        XCTAssertFalse(question.isEmpty)
+        tap(app.buttons["chat.send"])
+        let phase = app.staticTexts["chat.thinking.phase"]
+        let chart = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND label == %@", "查看命盘"), object: phase)
+        XCTAssertEqual(XCTWaiter.wait(for: [chart], timeout: 8), .completed)
+        let elapsed = app.staticTexts["chat.thinking.elapsed"]
+        XCTAssertTrue(elapsed.isHittable)
+        let tick = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", elapsed.label), object: elapsed)
+        XCTAssertEqual(XCTWaiter.wait(for: [tick], timeout: 4), .completed)
+        input.tap(); input.typeText("next draft")
+        XCTAssertTrue(app.buttons["chat.stop"].isHittable)
+        snapshot("等待时编辑下一条")
+        backgroundAndReturn(drop: true)
+        let answer = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.answer."))
+        XCTAssertTrue(answer.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertEqual(answer.firstMatch.label, "收到完整回答：" + question)
+        let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            answer.firstMatch.isHittable && self.app.staticTexts["chat.ripple.reading"].isHittable
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 5), .completed)
+        XCTAssertEqual(answer.count, 1)
+        XCTAssertEqual(app.staticTexts["chat.ripple.reading"].label, tag)
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "identifier == %@", "chat.ripple.reading")).count, 1)
+        XCTAssertEqual(input.value as? String, "next draft")
+        XCTAssertFalse(app.staticTexts["chat.issue"].exists || phase.exists)
+        XCTAssertTrue(app.buttons["chat.send"].isEnabled)
+        snapshot("后台接回原时辰和草稿")
+        signalFixture("resume/check")
+    }
+
+    func testStopDuringBackgroundRecoveryCancelsAndStaysStopped() {
+        launchStreamFixture()
+        signalFixture("resume/stop")
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        input.tap(); input.typeText("stop replay")
+        tap(app.buttons["chat.send"])
+        let partial = app.staticTexts["chat.partial"]
+        XCTAssertTrue(partial.waitForExistence(timeout: 8))
+        backgroundAndReturn(drop: false)
+        // iOS can deliver the interrupted stream only after the app has been resumed.
+        signalFixture("resume/drop")
+        signalFixture("resume/wait")
+        XCTAssertEqual(app.staticTexts["chat.thinking.phase"].label, "正在接回回答")
+        XCTAssertEqual(partial.label, "已收到的前半段")
+        snapshot("接回时保留已读内容")
+        tap(app.buttons["chat.stop"])
+        let issue = app.staticTexts["chat.issue"]
+        XCTAssertTrue(issue.waitForExistence(timeout: 5))
+        backgroundAndReturn(drop: false)
+        XCTAssertTrue(issue.label.contains("已停止生成"))
+        XCTAssertTrue(app.buttons["重试"].exists)
+        XCTAssertFalse(app.buttons["chat.stop"].exists)
+        signalFixture("resume/check")
+    }
+
     func testIncrementalTextScrollStopRetryAndTruncatedStream() throws {
         launchStreamFixture()
         let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch

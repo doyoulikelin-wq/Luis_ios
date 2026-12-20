@@ -110,6 +110,9 @@ private final class SessionProtocol: URLProtocol {
     }
     static let profile = OSAllocatedUnfairLock<ProfileReply>(initialState: .empty)
     static let posts = OSAllocatedUnfairLock<[Data]>(initialState: [])
+    enum Delivery { case disconnected, completed, unavailable, pending(XCTestExpectation) }
+    static let delivery = OSAllocatedUnfairLock<Delivery>(initialState: .unavailable)
+    static let cancelReply = OSAllocatedUnfairLock<Bool?>(initialState: nil)
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -152,6 +155,14 @@ private final class SessionProtocol: URLProtocol {
             }
         case "analysis": body = #"{"status":"ok","citations":[]}"#
         case "consent": body = #"{"enabled":false}"#
+        case "cancel":
+            XCTAssertEqual(request.httpMethod, "POST")
+            if let cancelled = Self.cancelReply.withLock({ $0 }) {
+                body = #"{"ok":true,"cancelled":\#(cancelled)}"#
+            } else {
+                status = 404
+                body = "{}"
+            }
         case "messages" where request.httpMethod == "GET":
             body = """
             {"messages":[
@@ -172,8 +183,22 @@ private final class SessionProtocol: URLProtocol {
                 }
             }
             Self.posts.withLock { [data] in $0.append(data) }
-            status = 503
-            body = "Gateway error"
+            switch Self.delivery.withLock({ $0 }) {
+            case .pending(let posted):
+                posted.fulfill()
+                return
+            case .disconnected:
+                client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+                return
+            case .completed:
+                body = """
+                {"user_message":{"id":"u","role":"user","content":"看这张图","citations":[],"created_at":""},
+                 "message":{"id":"a","role":"assistant","content":"已完成","citations":[],"created_at":""}}
+                """
+            case .unavailable:
+                status = 503
+                body = "Gateway error"
+            }
         default:
             XCTFail("Unexpected request: \(url.path)")
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
@@ -202,6 +227,8 @@ final class SessionRenewalTests: XCTestCase {
             GuiguiAPI.session = original
             GuiguiVault.remove()
             SessionProtocol.posts.withLock { $0.removeAll() }
+            SessionProtocol.delivery.withLock { $0 = .unavailable }
+            SessionProtocol.cancelReply.withLock { $0 = nil }
             SessionProtocol.profile.withLock { $0 = .empty }
         }
         let expiry = "2099-01-01T00:00:00Z"
@@ -229,6 +256,103 @@ final class SessionRenewalTests: XCTestCase {
     private func requestBodies() throws -> [[String: Any]] {
         try SessionProtocol.posts.withLock { $0 }.map {
             try XCTUnwrap(JSONSerialization.jsonObject(with: $0) as? [String: Any])
+        }
+    }
+
+    func testStopUsesCancellationResultWithoutRegenerating() async throws {
+        try await withChat { store in
+            await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
+            let cases: [(Bool?, String)] = [
+                (false, "已停止接收，回答可能已完成，可在历史中查看"),
+                (true, "已停止生成"),
+                (nil, "已停止接收，未能确认服务端已停止。")
+            ]
+            for (index, pair) in cases.enumerated() {
+                let posted = self.expectation(description: "Message submitted")
+                SessionProtocol.delivery.withLock { $0 = .pending(posted) }
+                SessionProtocol.cancelReply.withLock { $0 = pair.0 }
+                let send = Task { await store.send(question: "问题") }
+                await self.fulfillment(of: [posted], timeout: 4)
+                store.stopAnswer()
+                XCTAssertEqual(store.turnIssue, "已停止接收，正在确认取消结果。")
+                let confirmed = self.expectation(description: pair.1)
+                let change = store.chat.$turnIssue.first { $0 == pair.1 }.sink { _ in confirmed.fulfill() }
+                await self.fulfillment(of: [confirmed], timeout: 4)
+                change.cancel()
+                await send.value
+                XCTAssertEqual(try self.requestBodies().count, index + 1)
+                XCTAssertEqual(store.failedDraft, "问题")
+            }
+        }
+    }
+
+    func testImmediateRetryAfterCancelMissUsesSameIDAndClearsNotice() async throws {
+        try await withChat { store in
+            await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
+            let posted = self.expectation(description: "Message submitted")
+            SessionProtocol.delivery.withLock { $0 = .pending(posted) }
+            SessionProtocol.cancelReply.withLock { $0 = false }
+            let send = Task { await store.send(question: "看这张图") }
+            await self.fulfillment(of: [posted], timeout: 4)
+            store.stopAnswer()
+            SessionProtocol.delivery.withLock { $0 = .completed }
+            await store.send(retrying: true)
+            await send.value
+            let posts = try self.requestBodies()
+            XCTAssertEqual(posts.count, 2)
+            XCTAssertEqual(try XCTUnwrap(posts.first?["client_id"] as? String), posts.last?["client_id"] as? String)
+            XCTAssertEqual(store.messages.last?.content, "已完成")
+            XCTAssertNil(store.turnIssue)
+        }
+    }
+
+    func testBackgroundNetworkLossWaitsForActivationAndReplaysSameImage() async throws {
+        try await withChat { store in
+            await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
+            let image = Data([0xff, 0xd8, 0xff, 0xd9])
+            store.draft = "看这张图"
+            store.draftImage = image
+            SessionProtocol.delivery.withLock { $0 = .disconnected }
+            let paused = expectation(description: "Wait for the foreground before replay")
+            let progress = store.chat.$thinkingProgress.first { $0?.phase == .reconnecting }.sink { _ in paused.fulfill() }
+            store.chat.setBackground(true)
+            let send = Task { await store.send() }
+            await fulfillment(of: [paused], timeout: 5)
+            progress.cancel()
+            XCTAssertTrue(store.sending)
+            XCTAssertNil(store.failedDraft)
+            XCTAssertEqual(try self.requestBodies().count, 1)
+            store.draft = "下一条"
+            SessionProtocol.delivery.withLock { $0 = .completed }
+            store.chat.setBackground(false)
+            await send.value
+            let bodies = try self.requestBodies()
+            XCTAssertEqual(bodies.count, 2)
+            let id = try XCTUnwrap(bodies.first?["client_id"] as? String)
+            for body in bodies {
+                XCTAssertEqual(body["client_id"] as? String, id)
+                XCTAssertEqual(body["continue_in_background"] as? Bool, true)
+                XCTAssertEqual(body["content"] as? String, "看这张图")
+                XCTAssertEqual(body["image_jpeg"] as? String, image.base64EncodedString())
+                XCTAssertTrue(body["shape_context"] is NSNull)
+            }
+            XCTAssertEqual(store.messages.map(\.id), ["old", "photo", "u", "a"])
+            XCTAssertEqual(store.draft, "下一条")
+            XCTAssertNil(store.turnIssue)
+            XCTAssertFalse(store.sending)
+        }
+    }
+
+    func testForegroundNetworkLossDoesNotReplayOnSubsequentBackgrounding() async throws {
+        try await withChat { store in
+            await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
+            SessionProtocol.delivery.withLock { $0 = .disconnected }
+            await store.send(question: "前台提问")
+            store.chat.setBackground(true)
+            store.chat.setBackground(false)
+            XCTAssertEqual(try self.requestBodies().count, 1)
+            XCTAssertEqual(store.failedDraft, "前台提问")
+            XCTAssertFalse(store.sending)
         }
     }
 
@@ -298,6 +422,29 @@ final class SessionRenewalTests: XCTestCase {
             store.editFailed()
             XCTAssertEqual(store.draft, "第一条")
             XCTAssertNil(store.failedDraft)
+        }
+    }
+
+    func testRetryKeepsOriginalCityAndNewTurnsUseLatestSetting() async throws {
+        try await withChat { store in
+            let username = try XCTUnwrap(store.session?.username)
+            let original = GuiguiCurrentCity.saved(for: username)
+            defer { GuiguiCurrentCity.save(original, for: username) }
+            let hz = GuiguiCurrentCity(country: "CN", province: "浙江省", city: "杭州市")
+            let la = GuiguiCurrentCity(country: "US", province: "California", city: "Los Angeles")
+            await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
+            GuiguiCurrentCity.save(hz, for: username)
+            await store.send(question: "今天十二时辰宜忌")
+            GuiguiCurrentCity.save(la, for: username)
+            await store.send(retrying: true)
+            await store.send(question: "当地几点")
+            GuiguiCurrentCity.save(nil, for: username)
+            await store.send(question: "普通提问")
+            let bodies = try self.requestBodies()
+            let cities = bodies.map { $0["current_city"] as? [String: String] }
+            XCTAssertEqual(cities.map { $0?["city"] }, ["杭州市", "杭州市", "Los Angeles", nil])
+            XCTAssertEqual(cities.first ?? nil, ["country": "CN", "province": "浙江省", "city": "杭州市"])
+            XCTAssertNil(bodies.last?["current_city"])
         }
     }
 

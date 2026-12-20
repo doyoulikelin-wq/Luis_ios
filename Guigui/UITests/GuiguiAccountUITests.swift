@@ -146,15 +146,15 @@ final class GuiguiAccountUITests: XCTestCase {
         capture.name = name; capture.lifetime = .keepAlways; add(capture)
     }
 
-    private func service(_ path: String, token: String? = nil, body: [String: String]? = nil) async throws -> (Int, [String: Any]) {
+    private func service(_ path: String, token: String? = nil, body: [String: Any]? = nil, method: String = "POST") async throws -> (Int, [String: Any]) {
         let port = try XCTUnwrap(ProcessInfo.processInfo.environment["GUIGUI_STREAM_TEST_PORT"])
         let url = try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/guigui/api/v1/" + path))
         var req = URLRequest(url: url)
         if let token { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
         if let body {
-            req.httpMethod = "POST"
+            req.httpMethod = method
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            req.httpBody = try JSONEncoder().encode(body)
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
         let (data, response) = try await URLSession.shared.data(for: req)
         return (try XCTUnwrap((response as? HTTPURLResponse)?.statusCode),
@@ -187,6 +187,90 @@ final class GuiguiAccountUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(get("home.settings").waitForExistence(timeout: 15))
         XCTAssertFalse(get("login.username").exists)
+    }
+
+    @MainActor func testCurrentCityTwelveHoursPreservesBirthplace() async throws {
+        let phone = "139" + String(Int.random(in: 10000000...99999999))
+        let name = "city" + phone.suffix(7)
+        let (_, account) = try await service("register", body: ["phone": phone, "username": name, "password": passphrase])
+        let token = try XCTUnwrap(account["token"] as? String)
+        let birth: [String: Any] = [
+            "calendar": "solar", "year": 2000, "month": 1, "day": 1, "leap_month": false, "date_known": true,
+            "hour_known": true, "hour": 12, "minute": 0, "gender": "female",
+            "birthplace": "中国 上海市 黄浦区", "birth_country": "CN", "birth_province": "上海市",
+            "birth_city": "上海市", "birth_district": "黄浦区", "birth_timezone": "Asia/Shanghai", "birth_longitude": 121.48442,
+            "pillars": ["year": "己卯", "month": "丙子", "day": "戊午", "hour": "戊午"]
+        ]
+        let (_, saved) = try await service("profile", token: token, body: ["profile": birth], method: "PUT")
+        let revision = try XCTUnwrap(saved["profile_revision"] as? String)
+        let (guide, _) = try await service("guide", token: token, body: ["guide_completed": true], method: "PUT")
+        XCTAssertEqual(guide, 200)
+        app.terminate()
+        app.launchArguments += ["-guigui.waterGuide.v1." + name, "YES"]
+        app.launch()
+        login(phone, name, passphrase)
+        openSettings()
+        tap(get("settings.currentCity"))
+        guard app.staticTexts["尚未设置当前城市"].waitForExistence(timeout: 5) else {
+            return XCTFail("新账号应能打开尚未设置的当前城市")
+        }
+        func enter(_ text: String, in field: XCUIElement) {
+            defer { UIPasteboard.general.items = [] }
+            for _ in 0..<2 {
+                UIPasteboard.general.setItems([[UTType.plainText.identifier: text]], options: [.localOnly: true])
+                tap(field)
+                _ = app.keyboards.firstMatch.waitForExistence(timeout: 2)
+                field.typeKey("a", modifierFlags: .command)
+                field.typeKey("v", modifierFlags: .command)
+                if field.value as? String == text { return }
+            }
+            XCTFail("未能输入测试文字")
+        }
+        enter("杭州", in: app.searchFields.firstMatch)
+        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS '杭州市'")).firstMatch)
+        guard app.alerts["将杭州市设为当前城市？"].waitForExistence(timeout: 5) else { return XCTFail("缺少杭州确认框") }
+        screenshot("01-确认杭州")
+        tap(app.alerts.buttons["保存"])
+        XCTAssertTrue(app.navigationBars["设置"].waitForExistence(timeout: 5))
+        screenshot("02-当前城市")
+        tap(app.navigationBars.buttons["完成"])
+        tap(get("ripple.chat"))
+        let question = "按我所在的城市给出今天十二时辰宜忌"
+        enter(question, in: get("chat.input"))
+        tap(get("chat.send"))
+        let detail = get("chat.detail.text")
+        guard get("chat.detail").waitForExistence(timeout: 25) else { return XCTFail("未收到可展开的城市短答") }
+        XCTAssertTrue(app.staticTexts[question].exists)
+        let summary = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'chat.answer.'")).firstMatch
+        let today = DateFormatter()
+        today.locale = Locale(identifier: "zh_CN")
+        today.timeZone = TimeZone(identifier: "Asia/Shanghai")
+        today.dateFormat = "yyyy年MM月dd日"
+        let header = "杭州市当地 " + today.string(from: Date())
+        XCTAssertTrue(summary.label.hasPrefix(header), summary.label)
+        XCTAssertFalse(detail.exists)
+        screenshot("03-城市短答")
+        tap(get("chat.detail"))
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        let text = detail.label
+        XCTAssertTrue(text.hasPrefix(header) && text.contains("Asia/Shanghai"))
+        let rows = text.components(separatedBy: "\n").filter { $0.contains("时 · 宜") }
+        XCTAssertEqual(rows.count, 12)
+        for (i, (branch, row)) in zip("子丑寅卯辰巳午未申酉戌亥", rows).enumerated() {
+            let span = String(format: "%02d:00–%02d:00", (2*i+23)%24, 2*i+1)
+            XCTAssertTrue(row.hasPrefix(span) && row.contains("\(branch)时 · 宜") && row.contains("，忌"), row)
+        }
+        screenshot("04-十二时辰上")
+        app.scrollViews.firstMatch.swipeUp()
+        screenshot("05-十二时辰下")
+        let (_, after) = try await service("profile", token: token)
+        XCTAssertEqual(after["profile_revision"] as? String, revision)
+        XCTAssertEqual(after["profile"] as? NSDictionary, birth as NSDictionary)
+        openSettings()
+        tap(get("settings.profile"))
+        reveal(get("profile.district"))
+        XCTAssertTrue(get("profile.district").isHittable)
+        screenshot("06-出生地复核")
     }
 
     @MainActor func testGuideProfilePersistenceAndReplay() async throws {

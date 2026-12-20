@@ -72,7 +72,7 @@ struct GuiguiTranscript: View {
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
-                    if store.thinkingProgress == nil && (store.sending || store.failedDraft != nil) {
+                    if store.sending || store.failedDraft != nil {
                         GuiguiPendingAnswer(stream: store.streaming)
                     }
                     Color.clear.frame(height: 1).id("bottom")
@@ -223,7 +223,7 @@ private struct GuiguiNearBottom: PreferenceKey {
 private struct GuiguiPendingAnswer: View {
     @ObservedObject var stream: GuiguiStreamingText
     var body: some View {
-        if !stream.text.isEmpty {
+        if stream.text.contains(where: { !$0.isWhitespace }) {
             GuiguiAnswerText(text: stream.text, streaming: true)
                 .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("chat.partial")
         }
