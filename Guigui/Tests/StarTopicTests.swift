@@ -8,6 +8,8 @@ final class StarTopicTests: XCTestCase {
         XCTAssertEqual(GuiguiTopicClassifier.title(for: "明天呢？", continuing: "今天工作怎么样？"), "流日事业")
         XCTAssertEqual(GuiguiTopicClassifier.title(for: "下周呢？", continuing: "最近偏财如何？"), "财势进退")
         XCTAssertEqual(GuiguiTopicClassifier.title(for: "明年呢？", continuing: "有晋升机会吗？"), "流年事业")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "今天呢？", continuing: "昨天运气如何？"), "今日运势")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "那明天呢？", continuing: "今天工作运势好吗？"), "流日事业")
     }
 
     func testConsecutivePeriodChangesKeepTheSubjectUntilItChangesOrReturnsToChat() throws {
@@ -26,11 +28,16 @@ final class StarTopicTests: XCTestCase {
         try add("明年呢？")
         try add("事业怎么样？")
         try add("后年呢？")
-        try add("上班好累", mode: "renli")
+        try add("按我的八字分析今天的运势。")
+        try add("那明天呢？")
+        try add("下个月呢？")
+        try add("明年呢？")
+        try add("今天感觉运势不太好。", mode: "renli")
         try add("明天呢？")
         let turns = GuiguiStarTurn.pair(messages, pendingReference: nil, startedAt: nil)
         XCTAssertEqual(turns.map(\.topic), ["财势进退", "流月财势", "财势进退", "流年财势",
-                                            "事业仕途", "流年事业", "日常闲叙", "随问随解"])
+                                            "事业仕途", "流年事业", "今日运势", "流日推演",
+                                            "流月走势", "流年总览", "日常闲叙", "随问随解"])
     }
 
     func testAllStandardTitles() {

@@ -78,7 +78,10 @@ enum GuiguiTopicClassifier {
             // A week has no chart layer. Keep the subject without implying a month or year.
             return period.map { $0.label + subject.rule.label } ?? subject.title
         }
-        return topics.first(where: { $0.matches(text) })?.label ?? "随问随解"
+        // Reuse the standard period titles for a general fortune follow-up like “那明天呢？”.
+        let continuesFortune = previous.map { $0.contains("运势") || $0.contains("运气") } ?? false
+        let topicText = continuesFortune ? text + "运势" : text
+        return topics.first(where: { $0.matches(topicText) })?.label ?? "随问随解"
     }
 
     // Use the chart's glyph assignments and the dialogue's exact sRGB values.
