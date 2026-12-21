@@ -23,7 +23,7 @@ struct GuiguiHome: View {
     @State private var focusAfterShape = false
     @State private var rippleSelection = 2
     @State private var inCompanion = false
-    @State private var starChat = false
+    private var starChat: Bool { store.chat.displayMode == .tianji }
     @State private var starPosition = GuiguiStarPosition()
     @State private var upgradeGuide = false
     @State private var savingGuide = false
@@ -59,8 +59,9 @@ struct GuiguiHome: View {
             let attached = store.shapeCandidate?.mode == "explicit"
             let photoAttached = store.draftImage != nil || photoTask != nil
             let showSuggestions = !photoAttached && dictation.status == nil && !dictation.isActive && !chat && !focused && store.draft.isEmpty && !attached
-            let lineHeight = max(44, suggestionHeight)
-            let inputHeight = min(h * 0.39, max(84, homeFieldHeight + (focused ? 26 : 0)))
+            let lineHeight = min(68, max(44, suggestionHeight))
+            let fieldHeight = !focused && store.draft.isEmpty ? min(132, homeFieldHeight) : homeFieldHeight
+            let inputHeight = min(h * 0.39, max(84, fieldHeight + (focused ? 26 : 0)))
             let mediaHeight: CGFloat = (photoAttached ? 64 : 0) + (dictation.status == nil ? 0 : 44)
             let homePanelHeight = inputHeight + mediaHeight + 24 + (attached ? 44 : 0) + (showSuggestions ? 3 * lineHeight + 6 : 0)
             let headerH = thinking ? min(450, h * 0.51) : chat ? min(114, h * 0.22) : max(54, h - homePanelHeight)
@@ -156,6 +157,16 @@ struct GuiguiHome: View {
                                 .animation(reduceMotion ? nil : .easeOut(duration: 0.26), value: thinking)
                                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: chat)
                         }
+                        if showSuggestions && !chat {
+                            let bottom = compactY + 182 * roleScale
+                            if headerH - bottom > 44 {
+                                Text("今天过得怎么样？")
+                                    .font(.custom("GuiguiInkSong-Regular", size: 16)).tracking(1.6)
+                                    .foregroundStyle(GuiguiStyle.ivory.opacity(0.83))
+                                    .position(x: w / 2, y: (bottom + headerH) / 2)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         if let progress = store.thinkingProgress {
                             GuiguiThinkingCaption(progress: progress, startedAt: store.chat.startedAt)
                                 .padding(.horizontal, 20)
@@ -175,6 +186,7 @@ struct GuiguiHome: View {
                                         .padding(.horizontal, 14).frame(minHeight: 44).contentShape(Rectangle())
                                 } else {
                                     Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
+                                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                                         .frame(width: 44, height: 44).contentShape(Rectangle())
                                 }
                             }
@@ -190,7 +202,7 @@ struct GuiguiHome: View {
                     let starX: CGFloat = chat && (!thinking || compactY < 66)
                         ? max(CGFloat(121), w / 2 - 62) : max(30, w / 2 - 142 * roleScale - 20)
                     let starY: CGFloat = chat ? max(22, min(compactY, headerH - 22)) : max(66, compactY)
-                    GuiguiStarToggle(active: $starChat)
+                    GuiguiStarToggle(active: starChat)
                         .position(x: starX, y: starY)
                 }
                 HStack(spacing: w < 390 ? 2 : 4) {
@@ -198,7 +210,7 @@ struct GuiguiHome: View {
                         Button {
                             focused = false
                             companionExpanded = false
-                            starChat = false
+                            store.chat.show(.renli)
                             inCompanion = false
                         } label: {
                             Image(systemName: "chevron.backward").frame(width: 44, height: 44).contentShape(Rectangle())
@@ -209,7 +221,7 @@ struct GuiguiHome: View {
                     }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history").guideTarget(.history)
                     Spacer(minLength: 0)
                     if starChat {
-                        GuiguiStarToggle(active: $starChat)
+                        GuiguiStarToggle(active: starChat)
                         Text("癸癸").font(.custom("GuiguiInkSong-Regular", fixedSize: 17))
                         Spacer(minLength: 0)
                     }
@@ -260,7 +272,7 @@ struct GuiguiHome: View {
 
     private func beginGuide(upgrade: Bool) {
         focused = false
-        starChat = false
+        store.chat.show(.renli)
         companionExpanded = false
         upgradeGuide = upgrade
         guide = guideSteps.first
@@ -392,6 +404,9 @@ struct GuiguiHome: View {
     private var conversation: some View {
         presentedHome
         .onChange(of: store.selection) { _, _ in starPosition = GuiguiStarPosition() }
+        .onChange(of: focused) { _, editing in
+            if editing { store.chat.keepReading() }
+        }
         .onChange(of: store.messages.count) { (before: Int, after: Int) in
             if after < before && starPosition.past == nil { starPosition.expanded = nil }
         }
@@ -543,7 +558,10 @@ struct GuiguiHome: View {
                             .font(.subheadline)
                             .foregroundStyle(GuiguiStyle.ivory)
                         Spacer()
-                        Image(systemName: "arrow.up.right")
+                        HStack(spacing: 4) {
+                            Text("问天机")
+                            Image(systemName: "arrow.up.right")
+                        }
                             .font(.caption).foregroundStyle(GuiguiStyle.secondary)
                             .accessibilityHidden(true)
                     }
@@ -552,10 +570,12 @@ struct GuiguiHome: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityHint("发送并切到天机")
                 .accessibilityIdentifier("home.question." + String(index))
                 if index == 0 { Divider().overlay(GuiguiStyle.line.opacity(0.35)) }
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.top, 5).padding(.horizontal, 20)
         .background(GuiguiStyle.surface)
     }

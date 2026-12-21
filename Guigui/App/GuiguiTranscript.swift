@@ -104,6 +104,9 @@ struct GuiguiTranscript: View {
                 }
             }
             .accessibilityHidden(covered)
+            .onChange(of: followsBottom) { _, follows in
+                if !covered && !follows { store.chat.keepReading() }
+            }
             .onChange(of: store.sending) { _, sending in
                 if sending {
                     if store.messages.count - start > Self.historyPageSize * 2 {
@@ -274,9 +277,7 @@ struct GuiguiAnswerText: View {
         let passage = Group {
             if streaming || star { paragraphs } else { paragraphs.textSelection(.enabled) }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: text))
-        .accessibilityAddTraits(.isStaticText)
+        .accessibilityRepresentation { Text(verbatim: text) }
         if star {
             passage.accessibilityAction(named: "复制全文") { UIPasteboard.general.string = text }
         } else {

@@ -12,10 +12,15 @@ struct GuiguiCitation: Codable, Hashable {
     var title: String { isRule ? book : "《\(book)》" }
 }
 
+enum GuiguiAnswerMode: String, Decodable {
+    case renli, tianji
+}
+
 struct GuiguiThinkingProgress: Decodable, Equatable {
     enum Phase: String, Decodable { case understanding, chart, reading, composing, reconnecting }
     let phase: Phase
     var sources: [GuiguiCitation]? = nil
+    var answer_mode: String? = nil
 
     var stage: String {
         switch phase {
@@ -104,6 +109,8 @@ struct GuiguiMessage: Decodable, Identifiable {
     let id: String
     let role: String
     let content: String
+    let answerMode: GuiguiAnswerMode?
+    let clientID: String?
     let detail: String?
     let citations: [GuiguiCitation]
     let created_at: String
@@ -112,12 +119,12 @@ struct GuiguiMessage: Decodable, Identifiable {
     let image_id: String?
     let localImage: Data?
 
-    private enum CodingKeys: String, CodingKey { case id, role, content, detail, citations, created_at, shape_context, image_id }
+    private enum CodingKeys: String, CodingKey { case id, role, content, client_id, answer_mode, detail, citations, created_at, shape_context, image_id }
 
     init(pending id: String, content: String, localImage: Data? = nil) {
         self.localImage = localImage; image_id = nil
         self.id = id; self.content = content
-        role = "user"; detail = nil; citations = []; created_at = ""
+        role = "user"; clientID = nil; answerMode = nil; detail = nil; citations = []; created_at = ""
         shape_context = nil; hasShapeField = false
     }
 
@@ -126,6 +133,9 @@ struct GuiguiMessage: Decodable, Identifiable {
         id = try fields.decode(String.self, forKey: .id)
         role = try fields.decode(String.self, forKey: .role)
         content = try fields.decode(String.self, forKey: .content)
+        // Older servers and unknown future modes must leave the reading surface alone.
+        answerMode = try? fields.decode(GuiguiAnswerMode.self, forKey: .answer_mode)
+        clientID = try fields.decodeIfPresent(String.self, forKey: .client_id)
         detail = try fields.decodeIfPresent(String.self, forKey: .detail)?.trimmingCharacters(in: .whitespacesAndNewlines)
         citations = try fields.decode([GuiguiCitation].self, forKey: .citations)
         created_at = try fields.decode(String.self, forKey: .created_at)

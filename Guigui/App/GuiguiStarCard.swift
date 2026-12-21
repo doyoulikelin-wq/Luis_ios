@@ -46,13 +46,25 @@ struct StarFollowups: View {
 
     private var suggestions: [String] {
         let topic = turn.topic
+        if topic == "日常闲叙" { return [] }
         if topic.contains("财") { return ["下个月财运如何？", "谈钱时要留意什么？"] }
         if topic.contains("情缘") { return ["近期桃花如何？", "相处要留意什么？"] }
         if topic.contains("事业") { return ["最近适合换工作吗？", "如何把握机会？"] }
         if topic == "本命初览" { return ["日主有什么特点？", "喜用神怎么取？"] }
-        if topic.contains("风水") { return ["书桌怎么摆？", "怎样改善采光？"] }
+        if topic.contains("风水") {
+            let text = turn.question?.content ?? ""
+            let request = text.split(whereSeparator: { "，,。；;！？!?".contains($0) }).last ?? ""
+            let excluded = ["不问", "不看", "不谈", "不是", "不考虑", "别问", "别看"].contains(where: request.contains)
+            if !excluded && ["办公室", "工位", "办公桌", "书桌"].contains(where: request.contains) {
+                return ["书桌怎么摆？", "怎样改善采光？"]
+            }
+            return ["风水上有什么依据？", "怎么调整？"]
+        }
         if topic.contains("心境") { return ["今晚如何静心？", "哪些事可以先缓缓？"] }
-        return ["这个时辰宜做什么？", "这周要留意什么？"]
+        if topic == "时辰解读" || turn.reference?.isRipple == true {
+            return ["这个时辰宜做什么？", "为什么会这样？"]
+        }
+        return ["能举个例子吗？", "能说得再具体些吗？"]
     }
 
     var body: some View {
@@ -312,6 +324,13 @@ struct GuiguiStarDetail: View {
                     }
                     .accessibilityIdentifier("chat.star.reading")
                     .scrollDismissesKeyboard(.interactively)
+                    .onChange(of: viewport.size.height) { old, new in
+                        // Keep the cited passage visible when the keyboard takes the bottom of the page.
+                        if target == .sources && new < old && offset + old >= pageHeight - 2 {
+                            // On a short screen the section heading alone can push the quote below the fold.
+                            reader.scrollTo("chat.star.citation.0", anchor: .top)
+                        }
+                    }
                     .task(id: pageHeight > 0) {
                         guard pageHeight > 0 else { return }
                         await Task.yield()
@@ -364,7 +383,7 @@ struct GuiguiStarDetail: View {
         VStack(alignment: .leading, spacing: 9) {
             Label(citations.allSatisfy(\.isRule) ? "参考依据" : "典籍出处", systemImage: "book")
                 .font(.subheadline).foregroundStyle(.secondary)
-            ForEach(Array(citations.enumerated()), id: \.offset) { _, citation in
+            ForEach(Array(citations.enumerated()), id: \.offset) { index, citation in
                 VStack(alignment: .leading, spacing: 7) {
                     Text(verbatim: citation.title + " · " + citation.chapter)
                     if !citation.isRule, let quote = citation.quote, !quote.isEmpty {
@@ -373,6 +392,7 @@ struct GuiguiStarDetail: View {
                     }
                 }
                 .textSelection(.enabled).font(.subheadline).starInset()
+                .id("chat.star.citation.\(index)")
             }
         }
     }

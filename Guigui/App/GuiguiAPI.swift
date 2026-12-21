@@ -146,7 +146,7 @@ struct GuiguiAPI {
 
     static func streamAnswer(conversation: String, token: String, body: [String: Any],
                              onProgress: @escaping @MainActor (GuiguiThinkingProgress) -> Void,
-                             onText: @escaping @MainActor (String) -> Void) async throws -> Answer {
+                             onText: @escaping @MainActor (String, GuiguiAnswerMode?) -> Void) async throws -> Answer {
         let req = try makeRequest("POST", ["conversations", conversation, "messages"], token: token,
                                   body: body, accept: "text/event-stream")
         do {

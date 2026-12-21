@@ -12,10 +12,21 @@ struct GuiguiChatComposer: View {
     @Binding var photoTask: Task<Void, Never>?
     let starPosition: GuiguiStarPosition?
     private var starChat: Bool { starPosition != nil }
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var photoItem: PhotosPickerItem?
     @State private var showLibrary = false
     @State private var showCamera = false
     @State private var photoIssue: String?
+
+    private var prompt: String {
+        starChat ? "天机 · 问命理、看风水" : "人理 · 聊日常和心事"
+    }
+
+    private var hint: String {
+        guard typeSize.isAccessibilitySize else { return prompt }
+        if expanded { return "人理 · 日常" }
+        return starChat ? "天机" : "人理"
+    }
 
     private var canSend: Bool {
         !store.sending && !store.loadingMessages &&
@@ -25,13 +36,17 @@ struct GuiguiChatComposer: View {
 
     private func attach(_ source: ChatPhotoSource) {
         let selection = store.selection
-        store.draftImage = nil
         photoTask = Task {
             let jpeg = await source.jpeg()
             guard !Task.isCancelled, store.selection == selection else { return }
             photoTask = nil
-            if let jpeg { store.draftImage = jpeg }
-            else { photoIssue = "无法读取或压缩这张图片，请重新选择。" }
+            if let jpeg {
+                store.draftImage = jpeg
+            } else {
+                photoIssue = store.draftImage == nil
+                    ? "无法读取或压缩这张图片，请重新选择。"
+                    : "无法读取或压缩这张图片，已保留之前的图片。"
+            }
         }
     }
 
@@ -54,12 +69,13 @@ struct GuiguiChatComposer: View {
                 if let first = providers.first { attach(.paste(first)) }
             }.accessibilityIdentifier("chat.image.paste")
         } label: {
-            Image(systemName: "photo.badge.plus").frame(width: 44, height: 44).contentShape(Rectangle())
+            Image(systemName: "photo.badge.plus")
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+                .accessibilityLabel(store.draftImage == nil ? "添加图片" : "更换图片")
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
-        .accessibilityLabel(store.draftImage == nil ? "添加图片" : "更换图片")
         .accessibilityIdentifier("chat.image.add")
         .disabled(store.sending || store.loadingMessages || photoTask != nil || dictation.isActive)
         .photosPicker(isPresented: $showLibrary, selection: $photoItem, matching: .images)
@@ -121,21 +137,28 @@ struct GuiguiChatComposer: View {
             }.padding(.horizontal, 20)
         }
         if photoTask != nil || store.draftImage != nil {
+            let replacing = store.draftImage != nil
             HStack {
-                if photoTask != nil { ProgressView().frame(width: 56, height: 56) }
-                else if let data = store.draftImage {
+                if photoTask != nil {
+                    ProgressView().frame(width: 56, height: 56)
+                } else if let data = store.draftImage {
                     ChatPhoto(data: data, draft: true).accessibilityIdentifier("chat.image.preview")
                 }
-                Text(photoTask != nil ? "正在处理图片…" : "发送后，图片将交给模型识别")
+                Text(photoTask == nil ? "发送后，图片将交给模型识别" : (replacing ? "正在更换图片…" : "正在处理图片…"))
                     .font(.footnote).foregroundStyle(GuiguiStyle.secondary)
                 Spacer()
                 Button {
-                    photoTask?.cancel()
-                    photoTask = nil
-                    store.draftImage = nil
+                    if let task = photoTask {
+                        task.cancel()
+                        photoTask = nil
+                    } else {
+                        store.draftImage = nil
+                    }
                 } label: {
                     Image(systemName: "xmark.circle").frame(width: 44, height: 44).contentShape(Rectangle())
-                }.accessibilityLabel("移除图片").accessibilityIdentifier("chat.image.remove")
+                }
+                .accessibilityLabel(photoTask == nil ? "移除图片" : (replacing ? "取消更换图片" : "取消添加图片"))
+                .accessibilityIdentifier("chat.image.remove")
             }.padding(.horizontal, 20).padding(.vertical, 4)
         }
     }
@@ -157,8 +180,13 @@ struct GuiguiChatComposer: View {
             if let _ = store.failedDraft {
                 HStack {
                     let issue = store.turnIssue ?? "上一条消息未完成"
-                    Text(starPosition?.past == nil ? issue : "最新一轮 · \(issue)").font(.footnote)
-                        .accessibilityIdentifier("chat.issue")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(starPosition?.past == nil ? issue : "最新一轮 · \(issue)").font(.footnote)
+                            .accessibilityIdentifier("chat.issue")
+                        if store.chat.pendingReference?.mode == "explicit" {
+                            Text("重试会沿用原引用").font(.caption).foregroundStyle(GuiguiStyle.secondary)
+                        }
+                    }
                     Spacer()
                     Button { Task { await store.send(retrying: true) } } label: {
                         Text("重试").font(.footnote.weight(.medium))
@@ -176,9 +204,10 @@ struct GuiguiChatComposer: View {
             let outline = RoundedRectangle(cornerRadius: expanded ? 22 : 24)
             HStack(spacing: 0) {
                 if !expanded { photoMenu }
-                TextField("和癸癸聊聊…", text: $store.draft,
-                          prompt: Text("和癸癸聊聊…").foregroundColor(GuiguiStyle.secondary), axis: .vertical)
-                    .focused($focused).lineLimit(1...3).disabled(dictation.isActive)
+                TextField(prompt, text: $store.draft,
+                          prompt: Text(hint).foregroundColor(GuiguiStyle.secondary), axis: .vertical)
+                    .dynamicTypeSize(typeSize)
+                    .focused($focused).lineLimit(1...(typeSize.isAccessibilitySize ? 2 : 3)).disabled(dictation.isActive)
                     .foregroundStyle(GuiguiStyle.ivory)
                     .padding(.horizontal, expanded ? 12 : 4)
                     .padding(.top, expanded ? 11 : 6)
@@ -222,6 +251,8 @@ struct GuiguiChatComposer: View {
         }
         .background((starChat ? Color(red: 0.027, green: 0.031, blue: 0.047) : GuiguiStyle.surface)
             .ignoresSafeArea(edges: .bottom))
+        // Keep controls inside their 44 pt targets. The draft above uses the user's text size.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         // The microphone button moves between two rows. Its lifetime is shorter than a dictation.
         .alert("使用 Apple 联网听写？", isPresented: $dictation.needsNetworkConsent) {
             Button("取消", role: .cancel) { dictation.cancel() }

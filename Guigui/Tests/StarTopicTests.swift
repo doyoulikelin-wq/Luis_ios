@@ -3,6 +3,36 @@ import XCTest
 @testable import Guigui
 
 final class StarTopicTests: XCTestCase {
+    func testTimeOnlyFollowupUsesTheNewPeriod() {
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "那下个月呢？", continuing: "今年财运如何？"), "流月财势")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "明天呢？", continuing: "今天工作怎么样？"), "流日事业")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "下周呢？", continuing: "最近偏财如何？"), "财势进退")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "明年呢？", continuing: "有晋升机会吗？"), "流年事业")
+    }
+
+    func testConsecutivePeriodChangesKeepTheSubjectUntilItChangesOrReturnsToChat() throws {
+        var messages: [GuiguiMessage] = []
+        func add(_ question: String, mode: String = "tianji") throws {
+            let id = String(messages.count)
+            messages.append(GuiguiMessage(pending: "u" + id, content: question))
+            let reply = """
+            {"id":"a\(id)","role":"assistant","content":"回答","answer_mode":"\(mode)","citations":[],"created_at":""}
+            """
+            messages.append(try JSONDecoder().decode(GuiguiMessage.self, from: Data(reply.utf8)))
+        }
+        try add("最近财运怎么样？")
+        try add("那下个月呢？")
+        try add("下周呢？")
+        try add("明年呢？")
+        try add("事业怎么样？")
+        try add("后年呢？")
+        try add("上班好累", mode: "renli")
+        try add("明天呢？")
+        let turns = GuiguiStarTurn.pair(messages, pendingReference: nil, startedAt: nil)
+        XCTAssertEqual(turns.map(\.topic), ["财势进退", "流月财势", "财势进退", "流年财势",
+                                            "事业仕途", "流年事业", "日常闲叙", "随问随解"])
+    }
+
     func testAllStandardTitles() {
         let examples = [
             ("现在清八成，为什么宜动？", "时辰解读"), ("今天简报多少分？", "今日运势"),

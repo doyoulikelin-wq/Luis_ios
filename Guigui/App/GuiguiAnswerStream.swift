@@ -3,7 +3,7 @@ import Foundation
 extension GuiguiAPI {
     nonisolated static func readAnswer(_ bytes: URLSession.AsyncBytes, response: URLResponse,
                                        onProgress: @MainActor (GuiguiThinkingProgress) -> Void,
-                                       onText: @MainActor (String) -> Void) async throws -> Answer {
+                                       onText: @MainActor (String, GuiguiAnswerMode?) -> Void) async throws -> Answer {
         guard let http = response as? HTTPURLResponse else { throw GuiguiFailure.local("服务响应无效。") }
         let ok = 200..<300 ~= http.statusCode
         let decoder = JSONDecoder()
@@ -19,7 +19,10 @@ extension GuiguiAPI {
             }
             return answer
         }
-        struct Delta: Decodable { let text: String }
+        struct Delta: Decodable {
+            let text: String
+            let answer_mode: String?
+        }
         struct Failure: Decodable { let status: Int }
         var parser = GuiguiEventParser()
         for try await byte in bytes {
@@ -32,7 +35,7 @@ extension GuiguiAPI {
                 }
             case "delta":
                 guard let delta = try? decoder.decode(Delta.self, from: event.data) else { throw parser.invalid }
-                await onText(delta.text)
+                await onText(delta.text, delta.answer_mode.flatMap(GuiguiAnswerMode.init))
             case "done":
                 guard let answer = try? decoder.decode(Answer.self, from: event.data) else { throw parser.invalid }
                 return answer

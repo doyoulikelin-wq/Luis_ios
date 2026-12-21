@@ -17,6 +17,23 @@ FOLLOWUP_SECTIONS = (
 SUGGESTIONS = ("八字里的日主怎么看？", "大运和流年有什么区别？")
 
 
+# Scripted answers exercise the wire contract. The app cannot infer a mode from the question.
+MODE_REPLIES = {
+    "最近财运怎么样？": ("tianji", "你问的是进账。分开看已经谈妥的回款和刚接触的机会，两件事的时间点不同。"),
+    "那下个月呢？": ("tianji", "下个月先看回款时间。已经定下来的合同，有没有写明验收日期？"),
+    "我只是担心钱不够，先陪我聊聊。": ("renli", "等着钱到账的这几天，连花笔小钱都得想一遍。"),
+    "这间房的风水怎么样？": ("tianji", "从门口往里看，能直接看到床吗？"),
+    "我想歇一会儿。": ("renli", "好，我在这儿。"),
+    "试试旧版": ("future", "这条仍然可以读。"),
+}
+
+
+def hour_card(index):
+    return dict(version=2, mode="explicit", profile_revision="fixture", layer="ripple", screen="ripple",
+                observed_at=f"2026-12-20T{index * 2 + 6:02d}:00:00Z", timezone="Asia/Shanghai",
+                day="戊辰", pillar=("己未", "庚申")[index], settle=False, clarity=("清九成", "清四成")[index])
+
+
 class ChatFixture(BaseHTTPRequestHandler):
     # Requests in this fixture only use synthetic text and accounts.
     def log_message(self, *args):
@@ -74,6 +91,15 @@ class ChatFixture(BaseHTTPRequestHandler):
         elif self.server.seeded_history and self.path.endswith("/conversations"):
             self.json_reply(dict(conversations=[dict(id="older", title="验收历史对话", created_at="", updated_at="")]))
         elif self.server.seeded_history and self.path.endswith("/conversations/older/messages"):
+            if self.server.seeded_history == "hours":
+                rows = []
+                for i in range(2):
+                    card = hour_card(i)
+                    rows.append(dict(id=f"hq{i}", role="user", content="这个时辰如何？", citations=[],
+                                     created_at=card["observed_at"], shape_context=card))
+                    rows.append(dict(id=f"ha{i}", role="assistant", content=card["pillar"] + "时的解读。",
+                                     citations=[], created_at=card["observed_at"], answer_mode="tianji"))
+                return self.json_reply(dict(messages=rows))
             if self.server.seeded_history == "star":
                 rows = []
                 topics = [
@@ -187,8 +213,8 @@ class ChatFixture(BaseHTTPRequestHandler):
         elif self.path == "/history/seed":
             self.server.seeded_history = True
             self.json_reply(dict(ok=True))
-        elif self.path == "/history/star":
-            self.server.seeded_history = "star"
+        elif self.path in ("/history/star", "/history/hours"):
+            self.server.seeded_history = self.path.split("/")[-1]
             self.json_reply(dict(ok=True))
         elif self.path == "/followup/large":
             self.server.followup_large = True
@@ -271,9 +297,13 @@ class ChatFixture(BaseHTTPRequestHandler):
                     or (self.server.resume_mode == "ripple" and len(self.server.resume_posts) == 2)):
                 self.server.busy.set()
                 return self.json_reply({"error": {"code": "conversation_busy", "message": "仍在回答"}}, 409)
-        # Identical prompts can ask about different charts in consecutive turns.
-        if "shape_context" not in body and self.server.turn_ids.setdefault(content, key) != key:
+        # Identical follow-ups can belong to different turns. Only retries reuse the ID.
+        replay = key in self.server.turn_ids
+        if replay and self.server.turn_ids[key] != content:
+            return self.json_reply({"error": {"code": "wrong_id", "message": "不同问题复用了消息 ID"}}, 409)
+        if content in ("cancel", "broken", "failed", "interrupt") and content in self.server.counts and not replay:
             return self.json_reply({"error": {"code": "wrong_id", "message": "重试更换了消息 ID"}}, 409)
+        self.server.turn_ids[key] = content
         if self.server.birth_mode in ("empty", "unknown") and set(body).intersection(
                 ("analysis_input", "observation_context", "daily_fortune", "shape_context")):
             return self.json_reply({"error":{"code":"stale", "message":"资料不全仍带入分析"}}, 409)
@@ -305,10 +335,20 @@ class ChatFixture(BaseHTTPRequestHandler):
                              citations=[dict(book="阳宅指南", chapter="第五开门引路诀", source_kind="classic",
                                              quote="既辨门时更辨路，内路外路须兼顾"),
                                         dict(book="癸癸风水规则", chapter="入口与通行", source_kind="rule")])
+        if self.server.seeded_history == "hours" and content == "这个时辰宜做什么？":
+            card = body.get("shape_context", hour_card(1))
+            if card not in (hour_card(0), hour_card(1)):
+                return self.json_reply({"error": {"code": "wrong_hour", "message": "时辰没有跟随原轮"}}, 409)
+            assistant.update(content="追问的是" + card["pillar"] + "时。", citations=[], answer_mode="tianji")
+        if content in MODE_REPLIES:
+            mode, text = MODE_REPLIES[content]
+            assistant.update(content=text, answer_mode=mode, citations=[])
         reply = dict(user_message=user, message=assistant)
+        if content in ("那下个月呢？", "试试旧版"):
+            return self.json_reply(reply)
         if self.server.resume_mode and len(self.server.resume_posts) > 1:
             return self.json_reply(reply)
-        if (count > 1 and "shape_context" not in body) or content in ("next", "chart visit"):
+        if (replay and "shape_context" not in body) or content in ("next", "chart visit"):
             return self.json_reply(reply)  # Legacy content negotiation + same-ID replay.
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -335,7 +375,23 @@ class ChatFixture(BaseHTTPRequestHandler):
                     event("progress", {"phase": "chart"})
                 self.server.disconnect.wait(60)
                 return
-            if "detail" in assistant:
+            if content in MODE_REPLIES:
+                if content == "这间房的风水怎么样？":
+                    event("progress", {"phase": "understanding"})
+                    if not self.server.thinking_gates["text"].wait(40):
+                        return
+                if content == "我想歇一会儿。":
+                    event("done", reply)
+                    return
+                if content == "最近财运怎么样？":
+                    event("progress", {"phase": "chart", "answer_mode": mode})
+                event("delta", {"text": text[:4], "answer_mode": mode})
+                if content == "这间房的风水怎么样？" and not self.server.thinking_gates["done"].wait(40):
+                    return
+                event("delta", {"text": text[4:]})
+                event("done", reply)
+                return
+            if "detail" in assistant or "answer_mode" in assistant:
                 event("delta", {"text": assistant["content"]})
                 event("done", reply)
                 return

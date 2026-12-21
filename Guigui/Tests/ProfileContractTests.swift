@@ -113,6 +113,7 @@ private final class SessionProtocol: URLProtocol {
     enum Delivery { case disconnected, completed, unavailable, pending(XCTestExpectation) }
     static let delivery = OSAllocatedUnfairLock<Delivery>(initialState: .unavailable)
     static let cancelReply = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+    static let addedHistory = OSAllocatedUnfairLock<String>(initialState: "")
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -168,6 +169,7 @@ private final class SessionProtocol: URLProtocol {
             {"messages":[
                 {"id":"old","role":"user","content":"旧消息","citations":[],"created_at":""},
                 {"id":"photo","role":"user","content":"看图","citations":[],"created_at":"","image_id":"image-1","shape_context":null}
+                \(Self.addedHistory.withLock { $0 })
             ]}
             """
         case "messages" where request.httpMethod == "POST":
@@ -229,6 +231,7 @@ final class SessionRenewalTests: XCTestCase {
             SessionProtocol.posts.withLock { $0.removeAll() }
             SessionProtocol.delivery.withLock { $0 = .unavailable }
             SessionProtocol.cancelReply.withLock { $0 = nil }
+            SessionProtocol.addedHistory.withLock { $0 = "" }
             SessionProtocol.profile.withLock { $0 = .empty }
         }
         let expiry = "2099-01-01T00:00:00Z"
@@ -283,6 +286,128 @@ final class SessionRenewalTests: XCTestCase {
                 XCTAssertEqual(try self.requestBodies().count, index + 1)
                 XCTAssertEqual(store.failedDraft, "问题")
             }
+        }
+    }
+
+    func testReselectFetchesOnlyMatchingCompletedTurnAndLeavesNextDraftAlone() async throws {
+        let revision = SessionProtocol.revision
+        try await withChat(profile: .saved(revision)) { store in
+            let thread = GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: "")
+            await store.open(thread)
+            let selection = store.selection
+            let posted = self.expectation(description: "已送达")
+            SessionProtocol.delivery.withLock { $0 = .pending(posted) }
+            SessionProtocol.cancelReply.withLock { $0 = false }
+            let scope = try XCTUnwrap(store.shapeScope)
+            let chart = GuiguiShapeContext(mode: "explicit", profile_revision: revision, layer: "natal",
+                observed_at: "2023-12-26T04:00:00Z", timezone: "Asia/Shanghai", screen: "map")
+            store.rememberShape(chart, scope: scope, explicit: true)
+            store.draft = "同一句"
+            let send = Task { await store.send() }
+            await self.fulfillment(of: [posted], timeout: 4)
+            store.stopAnswer()
+            await send.value
+            let request = try XCTUnwrap(self.requestBodies().first)
+            let client = try XCTUnwrap(request["client_id"] as? String)
+            let json = String(decoding: try JSONEncoder().encode(chart), as: UTF8.self)
+            XCTAssertEqual(request["shape_context"] as? NSDictionary, try GuiguiAPI.json(chart) as NSDictionary)
+            store.removeShape()
+            store.rememberShape(chart, scope: scope, explicit: true)
+            store.draft = "下一条"
+            let image = Data([0xff, 0xd8, 0xff, 0xd9])
+            store.draftImage = image
+            func addReply(to id: String) {
+                SessionProtocol.addedHistory.withLock {
+                    $0 = """
+                    ,{"id":"u","role":"user","content":"同一句","citations":[],"created_at":"","shape_context":\(json)},
+                    {"id":"a","role":"assistant","content":"已保存的回答","client_id":"\(id)","citations":[],"created_at":""}
+                    """
+                }
+            }
+            addReply(to: "other")
+            await store.open(thread)
+            XCTAssertEqual(store.failedDraft, "同一句")
+            XCTAssertEqual(store.messages.last?.id, client)
+            addReply(to: client)
+            await store.open(thread)
+            XCTAssertEqual(store.messages.last?.content, "已保存的回答")
+            XCTAssertNil(store.failedDraft)
+            XCTAssertNil(store.turnIssue)
+            XCTAssertEqual(store.draft, "下一条")
+            XCTAssertEqual(store.draftImage, image)
+            XCTAssertEqual(store.selection, selection)
+            XCTAssertEqual(try self.requestBodies().count, 1)
+            // A newly attached copy of the same chart must survive the old request completing.
+            XCTAssertEqual(store.shapeCandidate, chart)
+            SessionProtocol.delivery.withLock { $0 = .completed }
+            await store.send()
+            let next = try XCTUnwrap(self.requestBodies().last)
+            XCTAssertNotNil(next["image_jpeg"])
+            XCTAssertEqual(next["shape_context"] as? NSDictionary, try GuiguiAPI.json(chart) as NSDictionary)
+        }
+    }
+
+    func testReloadedHistoryUpdatesImplicitReferenceButRespectsDraftChoices() async throws {
+        let revision = SessionProtocol.revision
+        try await withChat(profile: .saved(revision)) { store in
+            func reload(_ id: String, _ shape: GuiguiShapeContext?) async throws {
+                let value = String(decoding: try JSONEncoder().encode(shape), as: UTF8.self)
+                SessionProtocol.addedHistory.withLock {
+                    $0 += """
+                    ,{"id":"u\(id)","role":"user","content":"看看","citations":[],"created_at":"","shape_context":\(value)},
+                    {"id":"a\(id)","role":"assistant","content":"回复","citations":[],"created_at":""}
+                    """
+                }
+                await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: id))
+            }
+            func reference(_ layer: String) -> GuiguiShapeContext {
+                GuiguiShapeContext(mode: "explicit", profile_revision: revision, layer: layer,
+                    observed_at: "2023-12-26T04:00:00Z", timezone: "Asia/Shanghai", screen: layer == "ripple" ? "ripple" : "map")
+            }
+            try await reload("1", reference("year"))
+            let scope = try XCTUnwrap(store.shapeScope)
+            XCTAssertEqual(store.shapeCandidate?.layer, "year")
+            store.draft = "下一条"
+            try await reload("2", reference("ripple"))
+            XCTAssertNil(store.shapeCandidate)
+            try await reload("3", reference("day"))
+            XCTAssertEqual(store.shapeCandidate?.layer, "day")
+            XCTAssertEqual(store.shapeCandidate?.mode, "implicit")
+            try await reload("4", nil)
+            XCTAssertNil(store.shapeCandidate)
+            store.rememberShape(reference("year"), scope: scope, explicit: true)
+            try await reload("5", reference("day"))
+            XCTAssertEqual(store.shapeCandidate, reference("year"))
+            store.removeShape()
+            try await reload("6", reference("day"))
+            XCTAssertNil(store.shapeCandidate)
+            XCTAssertEqual(store.messages.last?.id, "a6")
+            XCTAssertEqual(store.draft, "下一条")
+        }
+    }
+
+    func testHistoricalQuestionReplacesAnImplicitChartWithoutLosingANewSelection() async throws {
+        let revision = SessionProtocol.revision
+        try await withChat(profile: .saved(revision)) { store in
+            await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
+            let scope = try XCTUnwrap(store.shapeScope)
+            let year = GuiguiShapeContext(profile_revision: revision, layer: "year",
+                observed_at: "2023-12-27T04:00:00Z", timezone: "Asia/Shanghai", screen: "map")
+            let hour = GuiguiShapeContext(mode: "explicit", profile_revision: revision, layer: "ripple",
+                observed_at: "2023-12-26T04:00:00Z", timezone: "Asia/Shanghai", screen: "ripple")
+            SessionProtocol.delivery.withLock { $0 = .completed }
+            store.rememberShape(year, scope: scope, explicit: false)
+            await store.send(question: "这个时辰宜做什么？", reference: hour)
+            store.draft = "为什么会这样？"
+            await store.send()
+            let posts = try self.requestBodies()
+            guard posts.count == 2 else { return XCTFail("Expected two requests") }
+            XCTAssertEqual(posts[0]["shape_context"] as? NSDictionary, try GuiguiAPI.json(hour) as NSDictionary)
+            XCTAssertNil(posts[1]["shape_context"])
+            store.rememberShape(year, scope: scope, explicit: true)
+            await store.send(question: "这个时辰宜做什么？", reference: hour)
+            XCTAssertEqual(store.shapeCandidate?.layer, "year")
+            XCTAssertEqual(store.shapeCandidate?.mode, "explicit")
         }
     }
 

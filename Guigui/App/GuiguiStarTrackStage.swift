@@ -1,31 +1,37 @@
 import SwiftUI
 
 struct GuiguiStarToggle: View {
-    @Binding var active: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var glowing = false
+    @EnvironmentObject private var store: GuiguiStore
+    let active: Bool
+    private var silver: Color { active ? Color(red: 0.88, green: 0.92, blue: 1) : GuiguiStyle.ivory }
 
     var body: some View {
-        Button { active.toggle() } label: {
-            Image(systemName: "sparkle")
-                .font(.system(size: 19, weight: .light))
-                .foregroundStyle(active ? .white : GuiguiStyle.ivory)
-                .shadow(color: .white.opacity(active ? 0.5 : 0.24), radius: 5)
-                .opacity(active || reduceMotion || glowing ? 1 : 0.72)
-                .frame(width: 44, height: 44).contentShape(Rectangle())
-        }
-        .accessibilityLabel(active ? "切回普通对话" : "进入星空对话")
-        .accessibilityIdentifier("chat.star.toggle")
-        .onAppear {
-            if !active && !reduceMotion {
-                withAnimation(.easeInOut(duration: 2.8).repeatForever(autoreverses: true)) { glowing = true }
+        Button { store.chat.show(active ? .renli : .tianji) } label: {
+            VStack(spacing: 2) {
+                Image(systemName: "sparkle")
+                    .font(.system(size: 15, weight: .light))
+                    .foregroundStyle(active ? GuiguiStyle.stage : silver)
+                    .frame(width: 27, height: 27)
+                    .background(silver.opacity(active ? 1 : 0.08), in: Circle())
+                    .overlay { Circle().strokeBorder(silver.opacity(0.82), lineWidth: 1) }
+                    .shadow(color: silver.opacity(0.18), radius: 4)
+                Text(active ? "回人理" : "去天机")
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(silver)
             }
+            .frame(width: 44, height: 44).contentShape(Rectangle())
         }
+        .accessibilityLabel(active ? "切到人理" : "切到天机")
+        .accessibilityValue(active ? "当前是天机" : "当前是人理")
+        .accessibilityHint(active ? "和癸癸聊日常和心事" : "在星空里问命理、看风水")
+        .accessibilityIdentifier("chat.star.toggle")
     }
 }
 
 extension GuiguiStarTurn {
-    var topic: String { GuiguiTopicClassifier.title(for: question?.content ?? "") }
+    var topic: String {
+        if answer?.answerMode == .renli { return "日常闲叙" }
+        return GuiguiTopicClassifier.title(for: question?.content ?? "", continuing: previousQuestion)
+    }
     var hasImage: Bool { question?.image_id != nil || question?.localImage != nil }
     var visibleReference: GuiguiShapeContext? {
         guard let reference, !reference.isRipple || reference.mode == "explicit" else { return nil }
@@ -95,13 +101,14 @@ struct GuiguiStarTrackStage: View {
                                 .background(StarPanel()).padding(.horizontal, 23)
                                 .accessibilityElement(children: .contain)
                             } else if h > 125 {
-                                Text("癸癸在听").font(.custom("GuiguiInkSong-Regular", size: 17))
+                                Text("天机 · 命理与风水").font(.custom("GuiguiInkSong-Regular", size: 17))
                                     .tracking(3).foregroundStyle(.white.opacity(0.75)).padding(.top, 10)
                             }
                         }
                     }
                 }
             }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         } else {
             StarOrbit(turns: turns, reading: reading, focused: $focused, canAsk: canAsk, onShape: onShape)
         }
@@ -195,15 +202,19 @@ private struct StarOrbit: View {
                     .zIndex(-1)
                 if let expanded = reading.expanded {
                     GuiguiStarDetail(turn: turns[index], stream: store.streaming,
-                                      pending: isPending(index), target: expanded, reading: reading, canAsk: canAsk,
+                                      pending: isPending(index), target: expanded, reading: reading,
+                                      canAsk: canAsk && (index == last || historicalReference != nil),
                                       onShape: onShape, onAsk: ask, shrink: { setReading(nil) })
                         .padding(.horizontal, 14).padding(.vertical, 10)
                         .zIndex(1)
                         .transition(reduceMotion ? .opacity : .scale(scale: 0.91).combined(with: .opacity))
                 } else {
+                    // Only the fixed-height previews are bounded. Expanded answers use full Dynamic Type.
                     orbit(layout)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .contentShape(Rectangle())
-                        .simultaneousGesture(turnGesture())
+                        // A drag starting on a question or zoom control must not also open it.
+                        .highPriorityGesture(turnGesture())
                         .accessibilityScrollAction { edge in
                             if edge == .top { select(index - 1) }
                             if edge == .bottom { select(index + 1) }
@@ -232,19 +243,29 @@ private struct StarOrbit: View {
     }
 
     private func setReading(_ target: StarReading?) {
+        if target != nil { store.chat.keepReading() }
         focused = false
         reading.readingOffset = nil
         withAnimation(.easeInOut(duration: reduceMotion ? 0.14 : 0.23)) { reading.expanded = target }
     }
 
+    // A question such as “这个时辰” otherwise refers to the last answer on the server.
+    private var historicalReference: GuiguiShapeContext? {
+        guard index < last, let ref = turns[index].visibleReference, ref.mode == "explicit",
+              store.accepts(ref) else { return nil }
+        return ref
+    }
+
     private func ask(_ question: String) {
-        guard canAsk else { return }
+        let reference = historicalReference
+        guard canAsk, index == last || reference != nil else { return }
         setReading(nil)
-        Task { await store.send(question: question) }
+        Task { await store.send(question: question, reference: reference) }
     }
 
     private func select(_ requested: Int) {
         let target = min(last, max(first, requested))
+        if target < last { store.chat.keepReading() }
         if target != index && store.hapticsEnabled {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
@@ -255,6 +276,11 @@ private struct StarOrbit: View {
 
     private func turnGesture() -> some Gesture {
         DragGesture(minimumDistance: 10)
+            .onChanged { value in
+                if index > first && value.translation.height > abs(value.translation.width) {
+                    store.chat.keepReading()
+                }
+            }
             .updating($drag) { value, offset, transaction in
                 let dy = value.translation.height
                 guard reading.expanded == nil, abs(dy) > abs(value.translation.width) else { return }
@@ -286,6 +312,7 @@ private struct StarOrbit: View {
         .frame(width: 24, height: span + 24)
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { _ in store.chat.keepReading() }
             .updating($scrub) { value, choice, _ in choice = point(value.location.y) }
             .onEnded { value in select(Int(point(value.location.y).rounded())) })
         .accessibilityElement()
@@ -320,7 +347,7 @@ private struct StarOrbit: View {
                                            swipeHint: last > first && !layout.tight)
                         } else {
                             StarHistoryCard(turn: turns[i], compact: layout.tight)
-                                .accessibilityElement(children: .ignore).accessibilityHidden(true)
+                                .accessibilityRepresentation { EmptyView() }
                         }
                     }
                         .frame(width: layout.cardWidth, height: layout.cardHeight)

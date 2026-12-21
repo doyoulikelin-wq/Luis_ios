@@ -9,26 +9,30 @@ enum GuiguiTopicClassifier {
             self.label = label
             self.pattern = try! NSRegularExpression(pattern: pattern)
         }
+
+        func matches(_ text: String) -> Bool {
+            pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+        }
     }
 
     private static let exams = "学业|考运|考试|考研|考公|留学|面试|上岸|读书|学习|论文|成绩|考证"
 
     // The order of both lists matters when a question mentions several dates or topics.
     private static let periods: [Rule] = [
-        Rule("流年", #"流年|今年|明年|全年|20\d{2}年"#),
+        Rule("流年", #"流年|今年|明年|后年|全年|20\d{2}年"#),
         Rule("流月", #"流月|这个?月|本月|下个?月|接下来一个月|\d{1,2}月"#),
         Rule("今日", #"今日|今天"#),
-        Rule("流日", #"明日|明天|流日"#),
+        Rule("流日", #"明日|明天|后天|流日"#),
         Rule("大运", #"大运"#)
     ]
 
-    private static let subjects: [Rule] = [
-        Rule("财势", #"财[运势]|回款|赚钱|收入|投资|副业|谈单"#),
-        Rule("情缘", #"感情|恋爱|桃花|姻缘|婚姻"#),
-        Rule("事业", #"事业|工作|职场|跳槽|升职"#),
-        Rule("避忌", #"避坑|避忌|忌讳|注意|风险"#),
-        Rule("调养", #"健康|身体|睡眠|精力"#),
-        Rule("考运", exams)
+    private static let subjects: [(rule: Rule, title: String)] = [
+        (Rule("财势", #"财[运势]|正财|偏财|回款|赚钱|收入|投资|副业|谈单"#), "财势进退"),
+        (Rule("情缘", #"感情|恋爱|桃花|姻缘|婚姻"#), "情缘桃花"),
+        (Rule("事业", #"事业|工作|职场|跳槽|升职|晋升"#), "事业仕途"),
+        (Rule("避忌", #"避坑|避忌|忌讳|注意|风险"#), "避忌提醒"),
+        (Rule("调养", #"健康|身体|睡眠|精力"#), "身心调养"),
+        (Rule("考运", exams), "学业考运"),
     ]
 
     private static let topics: [Rule] = [
@@ -47,7 +51,7 @@ enum GuiguiTopicClassifier {
         Rule("情缘桃花", #"感情|恋爱|桃花|姻缘|婚姻|结婚|分手|复合|暧昧|暗恋|伴侣|对象|合盘|相亲|正缘"#),
         Rule("学业考运", exams),
         Rule("身心调养", #"健康|身体|睡眠|失眠|好睡|精力|疲惫|累|养生|饮食|作息|调理"#),
-        Rule("心境安顿", #"心浮|气躁|焦虑|内耗|烦躁|郁闷|难过|委屈|压力|迷茫|崩溃|静不下|emo|不开心|安慰|心情|情绪"#),
+        Rule("心境安顿", #"静心|先缓缓|心浮|气躁|焦虑|内耗|烦躁|郁闷|难过|委屈|压力|迷茫|崩溃|静不下|emo|不开心|安慰|心情|情绪"#),
         Rule("人际往来", #"人际|贵人|小人|朋友|家人|父母|沟通|关系|社交|边界|婉拒|拒绝|话术|背锅|相处"#),
         // A physical layout takes precedence over generic 方位 or 注意什么. 格局 alone refers to the chart.
         Rule("堪舆风水", #"(?:空间|室内|住宅|房[间屋子]|家[里中居]|我家|书房|厨房|餐厅|办公[室区])的?(?:格局|布局)"#
@@ -65,17 +69,16 @@ enum GuiguiTopicClassifier {
         Rule("日常闲叙", #"(?i)^(?:你好|嗨|hi|hello|在吗|早安|晚安|哈哈|谢谢)|吃什么|午饭|晚饭|天气|干嘛|陪我"#)
     ]
 
-    static func title(for question: String) -> String {
+    static func title(for question: String, continuing previous: String? = nil) -> String {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        let range = NSRange(location: 0, length: text.utf16.count)
-        func matches(_ rule: Rule) -> Bool {
-            rule.pattern.firstMatch(in: text, range: range) != nil
+        // A time-only follow-up inherits its subject, never the previous time range.
+        let period = periods.first(where: { $0.matches(text) })
+        if period != nil || previous != nil,
+           let subject = subjects.first(where: { $0.rule.matches(previous ?? text) }) {
+            // A week has no chart layer. Keep the subject without implying a month or year.
+            return period.map { $0.label + subject.rule.label } ?? subject.title
         }
-        if let period = periods.first(where: matches),
-           let subject = subjects.first(where: matches) {
-            return period.label + subject.label
-        }
-        return topics.first(where: matches)?.label ?? "随问随解"
+        return topics.first(where: { $0.matches(text) })?.label ?? "随问随解"
     }
 
     // Use the chart's glyph assignments and the dialogue's exact sRGB values.
