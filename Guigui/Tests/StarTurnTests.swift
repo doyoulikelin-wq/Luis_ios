@@ -88,3 +88,115 @@ final class StarTurnTests: XCTestCase {
         }
     }
 }
+
+final class QuickPromptsTests: XCTestCase {
+    private let suite = "GuiguiQuickPromptsTests." + UUID().uuidString
+    private var defaults: UserDefaults { UserDefaults(suiteName: suite)! }
+    private let calendar: Calendar = {
+        var value = Calendar(identifier: .gregorian)
+        value.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        return value
+    }()
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suite)
+        super.tearDown()
+    }
+
+    // The local clock skips an hour on March 8, 2026.
+    private func date(_ day: Int, _ hour: Int = 0, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour, minute: minute))!
+    }
+
+    private func prompts(_ user: String = "A", day: Int = 6) -> GuiguiQuickPrompts {
+        GuiguiQuickPrompts(username: user, defaults: defaults, now: date(day), calendar: calendar)
+    }
+
+    func testInitialQuestionsAndLiveSuitableTitleOnlyWhileUnused() {
+        var value = prompts()
+        let home = ["从日主读我的盘", "八字里的日主怎么看？", "大运和流年有什么区别？"]
+        XCTAssertEqual(value.titles(star: false, suitable: "散步"), home)
+        XCTAssertEqual(value.titles(star: true, suitable: nil), ["从日主读我的盘", "这个时辰适合做什么？", "这周有什么要留意的？"])
+        XCTAssertEqual(value.titles(star: true, suitable: "散步"), ["从日主读我的盘", "今天为什么宜散步？", "这个时辰要注意什么？"])
+        value.use(slot: 2, star: true, now: date(6))
+        let next = value.titles(star: true, suitable: "整理")
+        XCTAssertEqual(next[1], "今天为什么宜整理？")
+        XCTAssertNotEqual(next[2], "这个时辰要注意什么？")
+        value.use(slot: 1, star: true, now: date(6))
+        let replaced = value.titles(star: true, suitable: "整理")
+        XCTAssertNotEqual(replaced[1], next[1])
+        XCTAssertEqual(replaced[2], next[2])
+        XCTAssertEqual(value.titles(star: true, suitable: nil), replaced)
+        XCTAssertEqual(value.titles(star: false, suitable: nil), home)
+        XCTAssertTrue(value.showsDayMaster)
+    }
+
+    func testDayMasterSharedBothWaysAndReplacementsAreIndependentAcrossRestarts() {
+        for star in [false, true] {
+            let user = star ? "A" : "B"
+            var value = prompts(user)
+            let initial = value.titles(star: !star, suitable: nil)
+            value.use(slot: 0, star: star, now: date(6))
+            let other = value.titles(star: !star, suitable: nil)
+            XCTAssertFalse(value.showsDayMaster)
+            XCTAssertNotEqual(initial[0], other[0])
+            XCTAssertEqual(initial.dropFirst(), other.dropFirst())
+            let first = value.titles(star: star, suitable: nil)
+            XCTAssertNotEqual(first[0], other[0])
+            var restored = prompts(user, day: 7)
+            XCTAssertEqual(restored.titles(star: !star, suitable: nil), other)
+            restored.use(slot: 0, star: !star, now: date(7))
+            XCTAssertNotEqual(restored.titles(star: !star, suitable: nil)[0], other[0])
+            XCTAssertEqual(restored.titles(star: star, suitable: nil), first)
+        }
+        XCTAssertTrue(prompts("C", day: 7).showsDayMaster)
+    }
+
+    func testFirstClickStartsThreeLocalDaysAndLaterClicksDoNotExtendThem() {
+        var value = prompts(day: 1)
+        let home = value.titles(star: false, suitable: nil)
+        let star = value.titles(star: true, suitable: "读书")
+        XCTAssertTrue(defaults.persistentDomain(forName: suite)?.isEmpty ?? true)
+        value.use(slot: 1, star: false, now: date(6, 23, 59))
+        value.use(slot: 0, star: true, now: date(8, 12))
+        value.refresh(now: date(8, 23, 59))
+        XCTAssertFalse(value.showsDayMaster)
+        XCTAssertNotEqual(value.titles(star: false, suitable: nil)[1], home[1])
+        value.refresh(now: date(9))
+        XCTAssertTrue(value.showsDayMaster)
+        XCTAssertEqual(value.titles(star: false, suitable: nil), home)
+        XCTAssertEqual(value.titles(star: true, suitable: "读书"), star)
+        value.use(slot: 0, star: false, now: date(11))
+        XCTAssertFalse(prompts(day: 13).showsDayMaster)
+        XCTAssertTrue(prompts(day: 14).showsDayMaster)
+    }
+
+    func testChangingTimeZoneDoesNotCountYesterdayAsFirstTap() {
+        var beijing = calendar
+        beijing.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        // The tap is March 6 in both zones. Midnight in Beijing is still March 5 in California.
+        let tap = date(6, 2)
+        var value = GuiguiQuickPrompts(username: "A", defaults: defaults, now: tap, calendar: beijing)
+        value.use(slot: 0, star: true, now: tap)
+        XCTAssertFalse(prompts(day: 8).showsDayMaster)
+        XCTAssertTrue(prompts(day: 9).showsDayMaster)
+    }
+
+    func testExhaustionReplacesOnlyTappedSlotAndNeverRepeatsVisibleTitles() {
+        for star in [false, true] {
+            var value = prompts(star ? "sky" : "home")
+            var seen = Set<String>()
+            for step in 0..<160 {
+                let slot = step < 80 ? 0 : step % 3
+                let before = value.titles(star: star, suitable: nil)
+                value.use(slot: slot, star: star, now: date(6))
+                let after = value.titles(star: star, suitable: nil)
+                XCTAssertEqual(before.indices.filter { before[$0] != after[$0] }, [slot])
+                XCTAssertFalse(before.contains(after[slot]))
+                XCTAssertEqual(Set(after).count, 3)
+                XCTAssertFalse(after.contains("从日主读我的盘"))
+                if step < 30 { XCTAssertTrue(seen.insert(after[slot]).inserted) }
+            }
+        }
+    }
+}

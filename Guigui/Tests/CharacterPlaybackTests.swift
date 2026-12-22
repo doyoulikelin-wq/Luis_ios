@@ -57,6 +57,15 @@ final class CharacterPlaybackTests: XCTestCase {
         XCTAssertEqual(player.sequence(for: tap, topic: "时辰解读"), [.wave, .idle])
     }
 
+    func testClipWidthReservesWideSpeechBubblesWithoutShrinkingIdlePose() throws {
+        let folder = try XCTUnwrap(Bundle.main.resourceURL).appendingPathComponent("GuiguiCharacterAssets/clips")
+        let idle = try XCTUnwrap(IndependentWebPFrames(url: folder.appendingPathComponent("01.webp")))
+        let bubble = try XCTUnwrap(IndependentWebPFrames(url: folder.appendingPathComponent("86.webp")))
+        XCTAssertLessThanOrEqual(idle.centeredWidth, 352)
+        // Clip 86 extends to 298 pixels right of center. Both edges need that clearance.
+        XCTAssertEqual(bubble.centeredWidth, 596)
+    }
+
     func testIndependentFramesMatchOriginalCompositedPixels() throws {
         let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         func pixels(_ image: CGImage) throws -> Data {

@@ -122,13 +122,17 @@ private struct StarHeader: View {
 struct StarHistoryCard: View {
     let turn: GuiguiStarTurn
     let compact: Bool
+    let depth: CGFloat
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             StarHeader(turn: turn, compact: compact)
-            if !compact, let answer = turn.answer {
+            // At rest the character occupies the space between the two headers.
+            // Reveal the preview only as its card is pulled into view.
+            if !compact, depth < 1, let answer = turn.answer {
+                let opacity = 0.26 * min(1, (1 - Double(depth)) * 2)
                 Text(verbatim: String(answer.content.prefix(85)))
-                    .font(.body).lineLimit(4).padding(.horizontal, 15).opacity(0.26)
+                    .font(.body).lineLimit(4).padding(.horizontal, 15).opacity(opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -146,6 +150,12 @@ struct GuiguiStarCard: View {
     let open: (StarReading) -> Void
     let navigation: StarHistoryButtons?
     let swipeHint: Bool
+    let measured: (CGFloat) -> Void
+    @ScaledMetric(relativeTo: .body) private var lineHeight: CGFloat = 24
+    @ScaledMetric(relativeTo: .subheadline) private var compactLineHeight: CGFloat = 21
+    private struct SummaryHeight: Equatable {
+        let shown, full: CGFloat
+    }
     @State private var truncated = false
 
     var body: some View {
@@ -170,8 +180,8 @@ struct GuiguiStarCard: View {
                 }
                 if !waiting || !body.isEmpty {
                     let preview = body.isEmpty ? (pending ? (store.turnIssue ?? "正在接收回答…") : "这条提问还没有回答。") : body
-                    let available = height - (actions ? 98 : 54) - (waiting ? 64 : 0)
-                    let lines = max(1, min(6, Int(available / (compact ? 21 : 24))))
+                    let available = height - 46 - (actions ? 48 : 0) - (height < 140 ? 2 : 8) - (waiting ? 64 : 0)
+                    let lines = max(1, min(6, Int(available / (compact ? compactLineHeight : lineHeight))))
                     summary(preview, lines: lines)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background {
@@ -184,13 +194,18 @@ struct GuiguiStarCard: View {
                                         .accessibilityHidden(true)
                                         .allowsHitTesting(false)
                                         .hidden()
-                                        .onGeometryChange(for: Bool.self) { full in
-                                            full.size.height > shown.size.height + 0.5
-                                        } action: { truncated = $0 }
+                                        .onGeometryChange(for: SummaryHeight.self) { full in
+                                            SummaryHeight(shown: shown.size.height, full: full.size.height)
+                                        } action: { heights in
+                                            truncated = heights.full > heights.shown + 0.5
+                                            if !pending && !compact { measured(ceil(heights.full)) }
+                                        }
+                                        // The final reply can be the same height as the last streamed fragment.
+                                        .id(compact ? nil : turn.answer?.id)
                                 }
                             }
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: pending ? .topLeading : .leading)
                         .foregroundStyle(.white.opacity(0.92))
                         .contentShape(Rectangle())
                         .accessibilityRepresentation {
@@ -214,8 +229,12 @@ struct GuiguiStarCard: View {
                     Spacer(minLength: 0)
                     if let navigation { navigation }
                     else if swipeHint {
-                        Text("上下滑动切换").font(.caption2).foregroundStyle(.white.opacity(0.57))
-                            .lineLimit(1).minimumScaleFactor(0.85).accessibilityHidden(true)
+                        ViewThatFits(in: .horizontal) {
+                            Text("上下滑动切换").fixedSize()
+                            Image(systemName: "arrow.up.arrow.down")
+                        }
+                        .font(.caption2).foregroundStyle(.white.opacity(0.65))
+                        .accessibilityHidden(true)
                     }
                 }
                 .overlay(alignment: .top) { Divider().overlay(.white.opacity(0.09)) }

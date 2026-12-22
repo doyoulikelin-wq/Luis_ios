@@ -438,7 +438,8 @@ class ChatFixture(BaseHTTPRequestHandler):
                         event("done", reply)
                 return
             if (photos or content in ("今晚如何静心？", "哪些事可以先缓缓？", "这个时辰要注意什么？",
-                                                   "这个时辰适合做什么？", "这周有什么要留意的？")
+                                     "这个时辰适合做什么？", "这周有什么要留意的？",
+                                     "月令为什么会影响日主强弱？", "下班后怎么让自己松口气？")
                     or content in ("single sentence", "short sentence")
                     or content.startswith(("今天为什么宜", "我的日主是甲木"))):
                 event("delta", {"text": assistant["content"]})

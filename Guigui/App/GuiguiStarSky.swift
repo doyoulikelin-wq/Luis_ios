@@ -24,23 +24,6 @@ struct GuiguiStarSky: View, Animatable {
         let horizon = 96 - 68 * keyboardProgress
         let turn = reduceMotion ? 0 : position
         ZStack {
-            Canvas(rendersAsynchronously: true) { context, size in
-                // Two elliptical washes share the tilt of the fine star band.
-                let w = size.width, h = size.height
-                let drift = sin(travel / 420) * 18
-                context.translateBy(x: w * 0.52, y: h * 0.13 + drift)
-                context.rotate(by: .degrees(-24))
-                context.scaleBy(x: w * 0.83, y: h * 0.16)
-                let disc = Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2))
-                context.fill(disc, with: .radialGradient(Gradient(colors: [
-                    starSilver.opacity(0.12), starSilver.opacity(0.046), .clear
-                ]), center: .zero, startRadius: 0, endRadius: 1))
-                context.translateBy(x: 0.22, y: -0.12)
-                context.scaleBy(x: 0.62, y: 0.68)
-                context.fill(disc, with: .radialGradient(Gradient(colors: [
-                    starSilver.opacity(0.065), .clear
-                ]), center: .zero, startRadius: 0, endRadius: 1))
-            }
             // Only the shimmer needs a clock. Dragging and snapping use the parent's timeline.
             TimelineView(.animation(minimumInterval: 1.0 / 10, paused: !enabled || reduceMotion || scenePhase != .active)) { tick in
                 let time = reduceMotion ? 0 : tick.date.timeIntervalSinceReferenceDate
@@ -70,7 +53,7 @@ struct GuiguiStarSky: View, Animatable {
         bed.closeSubpath()
         let ink = Color(red: 16 / 255, green: 20 / 255, blue: 30 / 255)
         context.fill(bed, with: .linearGradient(Gradient(colors: [
-            ink.opacity(0), ink.opacity(0.22), ink.opacity(0.48)
+            ink.opacity(0), ink.opacity(0.09), ink.opacity(0.20)
         ]), startPoint: start, endPoint: end))
 
         // Keep the fractional turn positive even during spring overshoot before the first turn.
@@ -79,12 +62,12 @@ struct GuiguiStarSky: View, Animatable {
             let u = pow((CGFloat(i) + phase) / 9, 2.05)
             var sleeper = Path()
             sleeper.addLines([point(-1, u), point(1, u)])
-            context.stroke(sleeper, with: .color(starSilver.opacity(0.04 + 0.22 * u)), lineWidth: 0.5 + 0.9 * u)
+            context.stroke(sleeper, with: .color(starSilver.opacity(0.025 + 0.11 * u)), lineWidth: 0.5 + 0.9 * u)
         }
         let rail = GraphicsContext.Shading.linearGradient(Gradient(stops: [
             .init(color: starSilver.opacity(0.04), location: 0),
-            .init(color: starSilver.opacity(0.24), location: 0.3),
-            .init(color: starSilver.opacity(0.48), location: 1)
+            .init(color: starSilver.opacity(0.16), location: 0.3),
+            .init(color: starSilver.opacity(0.30), location: 1)
         ]), startPoint: start, endPoint: end)
         for side: CGFloat in [-1, 1] {
             var outer = Path(), inner = Path()
@@ -112,16 +95,8 @@ private struct StarDust {
             return CGFloat(seed - 1) / 2_147_483_646
         }
         var stars = [StarDust]()
-        for _ in 0..<160 {
-            let along = random(), spread = random() + random() - 1
-            let x = along * 1.15 - 0.06 + spread * 0.18
-            stars.append(StarDust(x: x - floor(x), y: 0.54 - along * 0.56 + spread * 0.13,
-                                  radius: 0.48 + random() * 0.72, parallax: 0.05,
-                                  alpha: 0.22 + random() * 0.45, speed: 0.5 + random() * 1.6,
-                                  phase: Double(random()) * 2 * Double.pi))
-        }
-        for _ in 0..<88 {
-            let bright = random() > 0.82
+        for _ in 0..<56 {
+            let bright = random() > 0.91
             stars.append(StarDust(x: random(), y: pow(random(), 1.32) * 0.8,
                                   radius: bright ? 1.4 + random() * 0.52 : 0.78 + random() * 0.68,
                                   parallax: bright ? 0.16 : 0.10,
@@ -138,7 +113,7 @@ private struct StarDust {
         for star in field {
             let raw = star.y * size.height + travel * star.parallax
             let y = raw - floor(raw / span) * span
-            let fade = min(1, y / 10, (span - y) / (size.height * 0.2))
+            let fade = min(1, y / 48, (span - y) / (size.height * 0.2))
             let pulse = 0.68 + 0.32 * sin(time * star.speed + star.phase)
             let x = star.x * size.width, r = star.radius
             var light = context
@@ -188,8 +163,7 @@ struct GuiguiStarInscription: View {
                     .lineLimit(lines)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Color(red: 240 / 255, green: 243 / 255, blue: 250 / 255))
-                    .shadow(color: .black.opacity(0.85), radius: 1, y: 2)
-                    .shadow(color: starSilver.opacity(0.24), radius: 8)
+                    .shadow(color: .black.opacity(0.80), radius: 2, y: 1)
 
                 VStack(spacing: inline ? 2 : (tight ? 3 : 6)) {
                     thread.frame(width: width * 0.72)
@@ -205,13 +179,17 @@ struct GuiguiStarInscription: View {
                     thread.frame(width: width * 0.88)
                 }
                 // Reserve space for the nearer edge to widen under perspective.
-                .frame(maxWidth: max(0, width - min(height, 118) * 0.68))
+                .frame(maxWidth: max(0, width - min(height, 118) * 0.34))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: width)
-                .rotation3DEffect(.degrees(48), axis: (x: 1, y: 0, z: 0),
-                                  anchor: .top, anchorZ: 0, perspective: 0.85)
+                .rotation3DEffect(.degrees(inline ? 0 : 26), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
+                .background {
+                    // Keep the question legible over the pale ridge without adding another card.
+                    EllipticalGradient(colors: [ChatInk.stage.opacity(0.65), .clear],
+                                       startRadiusFraction: 0.12, endRadiusFraction: 0.53)
+                        .padding(.vertical, -18)
+                }
                 .frame(width: width, height: height)
-                .offset(y: min(height, 90) * 0.075)
                 .accessibilityElement(children: .combine)
             }
         }
@@ -227,7 +205,7 @@ struct GuiguiStarInscription: View {
 
     private func heading(_ citation: String, showTitle: Bool) -> some View {
         HStack(spacing: 6) {
-            Text("你问").font(.custom("GuiguiInkSong-Regular", fixedSize: 11)).tracking(2.4).fixedSize()
+            Text("你问").font(.custom("GuiguiInkSong-Regular", fixedSize: 12)).tracking(1.8).fixedSize()
             if hasImage {
                 Image(systemName: imageCount > 1 ? "photo.stack" : "photo").accessibilityLabel("图片")
                 if imageCount > 1 { Text("\(imageCount)张") }
@@ -237,36 +215,21 @@ struct GuiguiStarInscription: View {
                 if showTitle { Text(verbatim: citation).lineLimit(1) }
             }
         }
-        .font(.system(size: 11))
-        .foregroundStyle(starSilver.opacity(hasImage || !citation.isEmpty ? 0.8 : 0.55))
+        .font(.system(size: 12))
+        .foregroundStyle(starSilver.opacity(0.92))
+        .shadow(color: .black.opacity(0.72), radius: 1.5, y: 1)
     }
 }
 
-// Prepare the textured mountain and the background gradient once, behind the reading surfaces.
-// The star field and track stay live only while Tianji is visible.
+// The landscape covers the system bars. Only the star track follows the keyboard and turns.
 struct StarBackdrop: View {
     var body: some View {
-        ZStack {
-            LinearGradient(stops: [
-                .init(color: Color(red: 23 / 255, green: 39 / 255, blue: 72 / 255), location: 0),
-                .init(color: Color(red: 10 / 255, green: 21 / 255, blue: 44 / 255), location: 0.44),
-                .init(color: Color(red: 5 / 255, green: 13 / 255, blue: 29 / 255), location: 1)
-            ], startPoint: .top, endPoint: .bottom)
-            Image(decorative: "shape-paper").resizable(resizingMode: .tile)
-                .opacity(0.13).blendMode(.softLight)
-            GeometryReader { proxy in
-                Image(decorative: "RippleNight").resizable().scaledToFill()
-                    .frame(width: proxy.size.width, height: min(250, proxy.size.height * 0.42), alignment: .top)
-                    .clipped()
-                    .mask(LinearGradient(stops: [
-                        .init(color: .clear, location: 0),
-                        .init(color: .black.opacity(0.48), location: 0.44),
-                        .init(color: .black.opacity(0.88), location: 0.76),
-                        .init(color: .black.opacity(0.22), location: 1)
-                    ], startPoint: .top, endPoint: .bottom))
-                    .opacity(0.34).blendMode(.screen)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-            }
-        }.clipped().allowsHitTesting(false).accessibilityHidden(true)
+        GeometryReader { proxy in
+            Image(decorative: "TianjiNight").resizable().scaledToFill()
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topTrailing)
+                .clipped()
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

@@ -87,12 +87,17 @@ struct ChatMessagePhotos: View {
 
     var body: some View {
         let count = message.imageCount
-        let size = count == 1 ? CGSize(width: 172, height: 146) : CGSize(width: 104, height: 96)
+        let columns = count == 3 ? 3 : 2
+        let size: CGSize = switch count {
+        case 1: CGSize(width: 172, height: 146)
+        case 3: CGSize(width: 82, height: 82)
+        default: CGSize(width: 104, height: 96)
+        }
         if count > 0 {
             Grid(alignment: .leading, horizontalSpacing: 6, verticalSpacing: 6) {
-                ForEach(0..<(count + 1) / 2, id: \.self) { row in
+                ForEach(0..<(count + columns - 1) / columns, id: \.self) { row in
                     GridRow {
-                        ForEach((row * 2)..<min(row * 2 + 2, count), id: \.self) { index in
+                        ForEach((row * columns)..<min((row + 1) * columns, count), id: \.self) { index in
                             let label = count == 1 ? "查看大图" : "查看大图，第 \(index + 1) 张"
                             if !message.localImages.isEmpty {
                                 ChatPhoto(data: message.localImages[index], size: size, label: label)

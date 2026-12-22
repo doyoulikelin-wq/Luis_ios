@@ -57,6 +57,7 @@ private struct AnimationLibrary {
 private struct DecodedFrame {
     let index: Int
     let image: CGImage
+    let centeredWidth: CGFloat
 }
 
 private struct FrameBatch {
@@ -78,6 +79,8 @@ struct IndependentWebPFrames {
     private let height: Int
     private let frames: [Frame]
     var count: Int { frames.count }
+    // Reserve the widest authored effect for the whole clip, never resize per frame.
+    let centeredWidth: Int
 
     init?(url: URL) {
         guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), data.count >= 12 else { return nil }
@@ -90,6 +93,7 @@ struct IndependentWebPFrames {
         guard tag(0) == "RIFF", tag(8) == "WEBP" else { return nil }
         var offset = 12, width = 0, height = 0
         var transparentBackground = false
+        var centeredWidth = 0
         var frames: [Frame] = []
         while offset + 8 <= data.count {
             let length = littleEndian(offset + 4, 4)
@@ -111,6 +115,8 @@ struct IndependentWebPFrames {
                                   y: 2 * littleEndian(start + 3, 3), width: littleEndian(start + 6, 3) + 1,
                                   height: littleEndian(start + 9, 3) + 1)
                 guard frame.x + frame.width <= width, frame.y + frame.height <= height else { return nil }
+                let inset = min(frame.x, width - frame.x - frame.width)
+                centeredWidth = max(centeredWidth, width - 2 * inset)
                 frames.append(frame)
             default: break
             }
@@ -121,6 +127,7 @@ struct IndependentWebPFrames {
         self.width = width
         self.height = height
         self.frames = frames
+        self.centeredWidth = centeredWidth
     }
 
     func image(at index: Int, colorSpace: CGColorSpace) -> CGImage? {
@@ -190,7 +197,8 @@ actor FrameDecoder {
                 return bitmap.makeImage()
             }
             guard let frame else { return nil }
-            frames.append(DecodedFrame(index: i, image: frame))
+            frames.append(DecodedFrame(index: i, image: frame,
+                                       centeredWidth: CGFloat(independent?.centeredWidth ?? frame.width)))
         }
         return FrameBatch(frames: frames, total: total)
     }
@@ -207,6 +215,7 @@ final class GuiguiCharacterController: ObservableObject {
     #if DEBUG
     var frameObserver: ((String, Int, CFTimeInterval) -> Void)?
     #endif
+    @Published private(set) var centeredWidth: CGFloat = 352
     var hapticsEnabled = true
     private let library = AnimationLibrary.bundled()
     private let decoder = FrameDecoder()
@@ -397,6 +406,10 @@ final class GuiguiCharacterController: ObservableObject {
             return
         }
         let frame = buffer.removeFirst()
+        if firstFrame {
+            let width = max(352, frame.centeredWidth)
+            if centeredWidth != width { centeredWidth = width }
+        }
         lastFrame = frame.image
         let blend = firstFrame && softenEntry && !UIAccessibility.isReduceMotionEnabled
         let value = playback == .thinking ? "正在思考" : nil

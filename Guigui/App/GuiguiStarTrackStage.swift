@@ -7,19 +7,13 @@ struct GuiguiStarToggle: View {
 
     var body: some View {
         Button { store.chat.show(active ? .renli : .tianji) } label: {
-            VStack(spacing: 1) {
-                Image(systemName: "sparkle")
-                    .font(.system(size: 15, weight: .light))
-                    .foregroundStyle(active ? GuiguiStyle.stage : silver)
-                    .frame(width: 27, height: 27)
-                    .background(silver.opacity(active ? 1 : 0.08), in: Circle())
-                    .overlay { Circle().strokeBorder(silver.opacity(0.82), lineWidth: 1) }
-                    .shadow(color: silver.opacity(0.18), radius: 4)
-                Text(active ? "回人理" : "去天机")
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(silver)
-            }
-            .frame(width: 48, height: 48).contentShape(Rectangle())
-            .chatToolbarGlass()
+            Image(systemName: "sparkle")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(active ? GuiguiStyle.stage : silver)
+                .frame(width: 27, height: 27)
+                .background(silver.opacity(active ? 1 : 0.06), in: Circle())
+                .overlay { Circle().strokeBorder(silver.opacity(0.86), lineWidth: 1) }
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .accessibilityLabel(active ? "切到人理" : "切到天机")
         .accessibilityValue(active ? "当前是天机" : "当前是人理")
@@ -58,6 +52,9 @@ struct GuiguiStarTrackStage: View {
     @EnvironmentObject private var store: GuiguiStore
     let reading: GuiguiStarPosition
     @FocusState.Binding var focused: Bool
+    @Binding var prompts: GuiguiQuickPrompts?
+    @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 49
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let canSuggest: Bool
     let onChart: () -> Void
     let onShape: (GuiguiShapeContext) -> Void
@@ -71,7 +68,7 @@ struct GuiguiStarTrackStage: View {
             GeometryReader { proxy in
                 let h = proxy.size.height
                 ZStack {
-                    GuiguiStarSky(position: 0, keyboard: focused)
+                    GuiguiStarSky(position: 0, keyboard: focused).opacity(0.42)
                     if focused {
                         Color.clear.contentShape(Rectangle()).onTapGesture { focused = false }
                             .accessibilityHidden(true)
@@ -80,32 +77,23 @@ struct GuiguiStarTrackStage: View {
                         ProgressView()
                     } else {
                         VStack(spacing: 0) {
-                            let size = min(110, h * 0.32)
+                            let size = min(136, h * 0.30)
                             GuiguiStarCompanion(topic: "", thinking: false, keyboard: focused,
                                                  moving: false, step: 0, landing: 0)
                                 .frame(width: size, height: size)
                             if canAsk && !focused && h > 240 {
-                                VStack(spacing: 0) {
-                                    if store.profileLoaded {
-                                        let title = store.canReadBirth ? "从日主读我的盘" :
-                                            (store.profile == nil ? "填写生辰资料" : "补全生辰资料")
-                                        entry(title, id: "home.chartAction", action: onChart)
-                                    }
-                                    ForEach(questions.indices, id: \.self) { i in
-                                        let question = questions[i]
-                                        entry(question, id: "home.question.\(i)") {
-                                            Task { await store.send(question: question) }
-                                        }
-                                    }
-                                }
-                                .padding(.horizontal, 18).padding(.vertical, 6)
-                                .background(StarPanel()).padding(.horizontal, 23)
-                                .accessibilityElement(children: .contain)
-                            } else if h > 125 {
+                                GuiguiQuickEntries(prompts: $prompts, star: true,
+                                                   rowHeight: min(64, max(44, rowHeight)), onChart: onChart)
+                                    .padding(.horizontal, 19).padding(.vertical, 5)
+                                    .background(StarPanel().opacity(reduceTransparency ? 1 : 0.81))
+                                    .padding(.horizontal, 23).padding(.top, 8)
+                                    .accessibilityElement(children: .contain)
+                            } else if !focused && !store.draft.isEmpty && h > 125 && store.chat.displayMode == .tianji {
                                 Text("天机 · 命理与风水").font(.custom("GuiguiInkSong-Regular", size: 17))
                                     .tracking(3).foregroundStyle(.white.opacity(0.75)).padding(.top, 10)
                             }
                         }
+                        .padding(.bottom, focused ? 0 : h * 0.045)
                     }
                 }
             }
@@ -114,32 +102,13 @@ struct GuiguiStarTrackStage: View {
             StarOrbit(turns: turns, reading: reading, focused: $focused, canAsk: canAsk, onShape: onShape)
         }
     }
-
-    private var questions: [String] {
-        if let reading = store.dailyFortune, let suggestion = reading.suitable.first {
-            return ["今天为什么宜\(suggestion)？", "这个时辰要注意什么？"]
-        }
-        return ["这个时辰适合做什么？", "这周有什么要留意的？"]
-    }
-
-    private func entry(_ text: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Text(GuiguiTopicClassifier.styled(text)).font(.subheadline)
-                Spacer()
-                Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
-            }
-            .frame(minHeight: 46).contentShape(Rectangle())
-        }
-        .accessibilityIdentifier(id)
-    }
 }
 
 private struct StarLayout {
     let width, height, top, cardWidth, cardHeight, questionHeight, roleSize: CGFloat
     let tight, inlineHistory: Bool
 
-    init(_ size: CGSize, keyboard: Bool, inHistory: Bool) {
+    init(_ size: CGSize, keyboard: Bool, inHistory: Bool, textHeight: CGFloat?) {
         width = size.width
         height = size.height
         tight = keyboard || height < 435
@@ -147,12 +116,20 @@ private struct StarLayout {
         // In a short viewport the history buttons share the card footer.
         inlineHistory = inHistory && tight && height >= 164
         let room = max(0, height - ((!tight || (inHistory && !inlineHistory)) ? 48 : 0))
-        top = min(tight ? 68 : 148, height * (tight ? 0.20 : 0.26), max(0, room - 164))
-        roleSize = min(tight ? 60 : 96, top)
-        let lower = room - top
+        let start = min(tight ? 68 : 148, height * (tight ? 0.20 : 0.26), max(0, room - 164))
+        let lower = room - start
         let reserve = max(0, min(lower - 118, tight ? 98 : 153, lower * (tight ? 0.27 : 0.37)))
-        cardHeight = max(0, min(245, lower - reserve))
-        questionHeight = min(tight ? 100 : 138, max(0, lower - cardHeight - (tight ? 2 : 15)))
+        let capacity = max(0, min(245, lower - reserve))
+        // Center completed short answers around the same point as the full card.
+        // Leave room for the 46 pt header, 48 pt controls and body insets.
+        if let textHeight, !tight {
+            cardHeight = min(capacity, max(164, textHeight + 126))
+        } else {
+            cardHeight = capacity
+        }
+        top = start + (capacity - cardHeight) / 2
+        roleSize = min(tight ? 60 : 96, top)
+        questionHeight = min(tight ? 100 : 138, max(0, room - top - cardHeight - (tight ? 2 : 15)))
     }
 
     func y(_ depth: CGFloat) -> CGFloat {
@@ -179,6 +156,7 @@ private struct StarOrbit: View {
     let canAsk: Bool
     let onShape: (GuiguiShapeContext) -> Void
 
+    @State private var answerHeights: [String: CGFloat] = [:]
     @State private var landing = 0
     @GestureState private var drag: CGFloat = 0
     @GestureState private var scrub: CGFloat?
@@ -196,7 +174,8 @@ private struct StarOrbit: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let layout = StarLayout(proxy.size, keyboard: focused, inHistory: index < last)
+            let measured = turns[index].answer.flatMap { answerHeights[$0.id] }
+            let layout = StarLayout(proxy.size, keyboard: focused, inHistory: index < last, textHeight: measured)
             ZStack {
                 // Keep both cards above the opaque sky during the cross-fade.
                 GuiguiStarSky(position: position, keyboard: focused)
@@ -345,9 +324,14 @@ private struct StarOrbit: View {
                                            pending: isPending(i), height: layout.cardHeight,
                                            compact: layout.tight, open: setReading,
                                            navigation: layout.inlineHistory ? historyButtons(compact: true) : nil,
-                                           swipeHint: last > first && !layout.tight)
+                                           swipeHint: last > first && !layout.tight) { height in
+                                guard let id = turns[i].answer?.id, answerHeights[id] != height else { return }
+                                withAnimation(reduced || moving ? nil : .easeOut(duration: 0.18)) {
+                                    answerHeights[id] = height
+                                }
+                            }
                         } else {
-                            StarHistoryCard(turn: turns[i], compact: layout.tight)
+                            StarHistoryCard(turn: turns[i], compact: layout.tight, depth: depth)
                                 .accessibilityRepresentation { EmptyView() }
                         }
                     }

@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 final class GuiguiFlowUITests: XCTestCase {
     private struct Fixture: Decodable { let phone: String; let username: String; let password: String }
     private let app = XCUIApplication()
+    private let promptFixture = UUID().uuidString
     private let board = UIPasteboard.general
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
@@ -117,6 +118,7 @@ final class GuiguiFlowUITests: XCTestCase {
         signalFixture("reset")
         if let birthMode { signalFixture("birth/" + birthMode) }
         if observeCompanion { signalFixture("companion/start") }
+        app.launchEnvironment["GUIGUI_PROMPT_TEST_ID"] = promptFixture
         app.launchEnvironment["GUIGUI_STREAM_TEST_PORT"] = fixturePort
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launchArguments += ["-guigui.waterGuide.v1.streamQA", guide ? "NO" : "YES"]
@@ -607,6 +609,28 @@ final class GuiguiFlowUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == %@", "查看大图，第 \(number) 张")).firstMatch
     }
 
+    func testThreePhotosStayOnOneRowInChatAndExpandedAnswer() throws {
+        launchStreamFixture(birthMode: "empty")
+        try attachPhotos([.systemIndigo, .systemOrange, .systemGreen], expecting: 3)
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(app.staticTexts["请帮我看看这些图片。"].waitForExistence(timeout: 8))
+        for starMode in [false, true] {
+            if starMode {
+                tap(star)
+                tap(app.buttons["chat.zoom.expand"])
+            }
+            XCTAssertTrue(sentPhoto(3).waitForExistence(timeout: 8))
+            let frames = (1...3).map { sentPhoto($0).frame }
+            for pair in zip(frames, frames.dropFirst()) {
+                XCTAssertEqual(pair.0.midY, pair.1.midY, accuracy: 1)
+                XCTAssertLessThan(pair.0.maxX, pair.1.minX)
+            }
+            XCTAssertTrue(frames.allSatisfy { app.frame.contains($0) })
+            tap(sentPhoto(3))
+            tap(app.buttons["chat.image.close"])
+        }
+    }
+
     func testMultiplePhotosAppendDeleteSwitchAndReopenHistory() throws {
         launchStreamFixture(birthMode: "empty")
         try attachPhotos([.systemIndigo, .systemRed, .systemGreen], expecting: 3)
@@ -786,6 +810,62 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(app.buttons["chat.zoom.shrink"])
     }
 
+    func testStarStaysBesideHistoryAndQuickEntriesSurviveRelaunch() {
+        launchStreamFixture(birthMode: "known")
+        let history = app.buttons["home.history"]
+        let first = star.frame
+        XCTAssertEqual(star.label, "切到天机")
+        XCTAssertEqual(app.buttons.matching(identifier: "home.chartAction").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "guigui.character").count, 1)
+        XCTAssertEqual(first.minX, history.frame.maxX, accuracy: 1)
+        XCTAssertEqual(first.midY, history.frame.midY, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(first.width, 44)
+        XCTAssertGreaterThanOrEqual(first.height, 44)
+        tap(star)
+        XCTAssertEqual(star.label, "切到人理")
+        XCTAssertEqual(star.frame.midX, first.midX, accuracy: 1)
+        XCTAssertEqual(star.frame.midY, first.midY, accuracy: 1)
+        for id in ["ripple.back", "home.history", "home.shape", "home.birth", "home.settings"] {
+            XCTAssertTrue(app.buttons[id].isHittable)
+        }
+        let chart = app.buttons["home.chartAction"]
+        let primary = app.buttons["home.question.2"]
+        let question = app.buttons["home.question.0"]
+        let other = app.buttons["home.question.1"]
+        let sent = question.label
+        let untouched = other.label
+        tap(chart)
+        XCTAssertTrue(app.staticTexts["birth.dayMaster.title"].waitForExistence(timeout: 5))
+        tap(app.buttons["返回聊天"].firstMatch)
+        XCTAssertTrue(primary.waitForExistence(timeout: 5))
+        let substitute = primary.label
+        XCTAssertFalse(chart.exists)
+        XCTAssertEqual(question.label, sent)
+        XCTAssertEqual(other.label, untouched)
+        tap(star)
+        XCTAssertFalse(chart.exists)
+        XCTAssertNotEqual(primary.label, substitute)
+        tap(star)
+        XCTAssertEqual(primary.label, substitute)
+        tap(question)
+        XCTAssertTrue(app.staticTexts["收到完整回答：" + sent].waitForExistence(timeout: 12))
+        tap(history)
+        tap(app.buttons["history.new"])
+        if star.label == "切到天机" { tap(star) }
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        let replacement = question.label
+        XCTAssertNotEqual(replacement, sent)
+        XCTAssertEqual(primary.label, substitute)
+        XCTAssertEqual(other.label, untouched)
+        app.terminate()
+        launchStreamFixture(birthMode: "known")
+        tap(star)
+        XCTAssertEqual(question.label, replacement)
+        XCTAssertEqual(primary.label, substitute)
+        XCTAssertEqual(other.label, untouched)
+        XCTAssertFalse(chart.exists)
+    }
+
     func testStarChartEntryAndFirstSuggestion() {
         launchStreamFixture(birthMode: "known")
         tap(star)
@@ -823,6 +903,10 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(app.buttons["chat.send"])
         XCTAssertTrue(more.waitForExistence(timeout: 7))
         XCTAssertEqual(more.label, "展开全文")
+        let zoom = app.buttons["chat.zoom.expand"]
+        let question = app.buttons["chat.star.question"]
+        // These controls sit immediately inside the top and below the bottom edge of the card.
+        let longSpan = question.frame.minY - zoom.frame.minY
         tap(more)
         let answer = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.answer.")).firstMatch
         XCTAssertTrue(answer.label.hasSuffix("再决定。"))
@@ -831,7 +915,17 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(app.buttons["chat.send"])
         XCTAssertTrue(app.staticTexts["先想想你最想保留的。"].waitForExistence(timeout: 7))
         XCTAssertFalse(more.exists)
-        XCTAssertTrue(app.buttons["chat.zoom.expand"].isHittable)
+        XCTAssertTrue(zoom.isHittable)
+        waitUI("短答卡片应收紧", timeout: 5) {
+            question.frame.minY - zoom.frame.minY < longSpan - 5
+        }
+        let shortSpan = question.frame.minY - zoom.frame.minY
+        question.swipeDown()
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        tap(app.buttons["chat.latest"])
+        waitUI("回到短答后仍保留原高度", timeout: 5) {
+            !more.exists && abs(question.frame.minY - zoom.frame.minY - shortSpan) < 2
+        }
     }
 
     func testStarLongStreamSelectionAndCopy() {
@@ -920,6 +1014,7 @@ final class GuiguiFlowUITests: XCTestCase {
     }
 
     func testStarMissingBirthProfileReturnsToSameChat() {
+        var previous: String?
         for (mode, title) in [("empty", "填写生辰资料"), ("unknown", "补全生辰资料")] {
             launchStreamFixture(birthMode: mode)
             tap(star)
@@ -939,6 +1034,11 @@ final class GuiguiFlowUITests: XCTestCase {
             XCTAssertEqual(star.label, "切到人理")
             let suggestion = app.buttons["home.question.0"]
             let question = suggestion.label
+            if let previous {
+                XCTAssertNotEqual(question, previous)
+                XCTAssertFalse(question.contains("我的盘") || question.contains("我的命盘"))
+            }
+            previous = question
             tap(suggestion)
             let answer = app.staticTexts["收到完整回答：" + question]
             XCTAssertTrue(answer.waitForExistence(timeout: 8))
@@ -3183,6 +3283,13 @@ extension GuiguiFlowUITests {
         signalFixture("companion/check")
         XCTAssertEqual(input.value as? String, "keep my draft")
         snapshot("收回人物大屏-保留原对话和草稿")
+        let latest = app.buttons["chat.latest"]
+        XCTAssertTrue(latest.isHittable)
+        XCTAssertFalse(latest.frame.intersects(transcript.frame), "回到最新不能遮住正在阅读的消息")
+        XCTAssertFalse(latest.frame.intersects(app.buttons["home.history"].frame))
+        tap(latest)
+        XCTAssertTrue(reply.isHittable)
+        XCTAssertEqual(input.value as? String, "keep my draft")
         tap(app.buttons["home.settings"])
         XCTAssertTrue(app.buttons["完成"].firstMatch.waitForExistence(timeout: 5))
     }

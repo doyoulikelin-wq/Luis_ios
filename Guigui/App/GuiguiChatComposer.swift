@@ -25,9 +25,10 @@ struct GuiguiChatComposer: View {
     }
 
     private var hint: String {
-        guard typeSize.isAccessibilitySize else { return prompt }
-        if expanded { return "人理 · 日常" }
-        return starChat ? "天机" : "人理"
+        if expanded { return typeSize.isAccessibilitySize ? "人理 · 日常" : prompt }
+        if typeSize.isAccessibilitySize { return starChat ? "天机" : "人理" }
+        if typeSize > .large || (starChat && focused) { return starChat ? "天机 · 命理" : "人理 · 日常" }
+        return prompt
     }
 
     private var canSend: Bool {

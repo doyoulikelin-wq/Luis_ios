@@ -4,8 +4,8 @@ struct GuiguiTranscript: View {
     let onShape: (GuiguiShapeContext) -> Void
     var covered = false
     @EnvironmentObject var store: GuiguiStore
-    @State private var followsBottom = true
-    @State private var nearBottom = true
+    @Binding var followsBottom: Bool
+    @Binding var nearBottom: Bool
 
     private static let historyPageSize = 40
     @State private var firstVisibleIndex: Int?
@@ -76,7 +76,9 @@ struct GuiguiTranscript: View {
                 .accessibilityHidden(covered)
                 .padding(18)
                 .background {
-                    if #unavailable(iOS 18.0) {
+                    if #available(iOS 18.0, *) {
+                        StopTranscriptGlide(requested: followsBottom && !nearBottom).allowsHitTesting(false)
+                    } else {
                         GeometryReader { content in
                             Color.clear.preference(key: GuiguiNearBottom.self,
                                 value: content.frame(in: .named("transcript")).maxY <= viewport.size.height + 36)
@@ -88,18 +90,9 @@ struct GuiguiTranscript: View {
             .scrollDismissesKeyboard(.interactively)
             .modifier(GuiguiFollowScroll(proxy: proxy, follows: $followsBottom, nearBottom: $nearBottom,
                                          request: scrollRequest, stream: store.streaming))
-            .overlay(alignment: .bottomTrailing) {
-                if !covered && !followsBottom && !nearBottom {
-                    Button(action: followLatest) {
-                        Image(systemName: "arrow.down").frame(width: 38, height: 38)
-                            .background(ChatInk.bubble, in: Circle())
-                    }
-                    .buttonStyle(.plain).padding(.trailing, 15).padding(.bottom, 8)
-                    .accessibilityLabel("回到最新回答").accessibilityIdentifier("chat.latest")
-                }
-            }
             .accessibilityHidden(covered)
             .onChange(of: followsBottom) { _, follows in
+                if follows && !nearBottom { requestScrollIfFollowing() }
                 if !covered && !follows { store.chat.keepReading() }
             }
             .onChange(of: store.sending) { _, sending in
@@ -172,6 +165,27 @@ private struct GuiguiFollowScroll: ViewModifier {
     }
 }
 
+// ScrollPosition cannot interrupt an inertial swipe. Stop just the enclosing list
+// when the reader explicitly requests the bottom, then use the normal bottom anchor.
+@available(iOS 18.0, *)
+private struct StopTranscriptGlide: UIViewRepresentable {
+    let requested: Bool
+
+    func makeUIView(context: Context) -> UIView { UIView() }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        guard requested else { return }
+        var ancestor = view.superview
+        while let parent = ancestor {
+            if let scroll = parent as? UIScrollView {
+                if scroll.isDecelerating { scroll.stopScrollingAndZooming() }
+                return
+            }
+            ancestor = parent.superview
+        }
+    }
+}
+
 @available(iOS 18.0, *)
 private struct GuiguiEdgeScroll: ViewModifier {
     @Binding var follows: Bool
@@ -201,6 +215,10 @@ private struct GuiguiEdgeScroll: ViewModifier {
             } action: { _, near in
                 nearBottom = near
                 if userScrolling { follows = near }
+            }
+            .onChange(of: follows) { _, resume in
+                // An interrupted swipe may not deliver an idle phase.
+                if resume && !nearBottom { userScrolling = false }
             }
             .onReceive(stream.$text.dropFirst()) { _ in
                 if follows && !userScrolling { revision &+= 1 }

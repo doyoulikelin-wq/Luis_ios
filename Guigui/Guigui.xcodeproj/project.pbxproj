@@ -56,6 +56,7 @@
 		B3FBF89B62172EA1C7FB7CEA /* GuiguiChatMedia.swift in Sources */ = {isa = PBXBuildFile; fileRef = C116A414CF7720B13DEDE14E /* GuiguiChatMedia.swift */; };
 		9A2A642BC5BE92D613AACAD0 /* GuiguiChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 529A8164982ED18C8B35D7B6 /* GuiguiChatModels.swift */; };
 		6A936AEDA7E099637EFDCCAB /* GuiguiChatStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5CCF559289B9AD17491026A /* GuiguiChatStore.swift */; };
+		4BC00E90141C4E96BBFB832B /* GuiguiQuickPrompts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E6E1C16C2F24296B6253A54 /* GuiguiQuickPrompts.swift */; };
 		65B1D84185EC0AB96444A508 /* GuiguiDictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA98956CF721305C2A3B01BB /* GuiguiDictation.swift */; };
 		C8C87996A2D819441B52740E /* GuiguiHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 207485CA7B9C6C3C4F4004DC /* GuiguiHome.swift */; };
 		6D357552D91D4124BB8DC793 /* GuiguiStarTurn.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE2D077B4B6449E0A3342E8D /* GuiguiStarTurn.swift */; };
@@ -162,6 +163,7 @@
 		C116A414CF7720B13DEDE14E /* GuiguiChatMedia.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiChatMedia.swift; sourceTree = "<group>"; };
 		529A8164982ED18C8B35D7B6 /* GuiguiChatModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiChatModels.swift; sourceTree = "<group>"; };
 		C5CCF559289B9AD17491026A /* GuiguiChatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiChatStore.swift; sourceTree = "<group>"; };
+		9E6E1C16C2F24296B6253A54 /* GuiguiQuickPrompts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiQuickPrompts.swift; sourceTree = "<group>"; };
 		AA98956CF721305C2A3B01BB /* GuiguiDictation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiDictation.swift; sourceTree = "<group>"; };
 		207485CA7B9C6C3C4F4004DC /* GuiguiHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiHome.swift; sourceTree = "<group>"; };
 		FE2D077B4B6449E0A3342E8D /* GuiguiStarTurn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiStarTurn.swift; sourceTree = "<group>"; };
@@ -397,6 +399,7 @@
 				C116A414CF7720B13DEDE14E /* GuiguiChatMedia.swift */,
 				529A8164982ED18C8B35D7B6 /* GuiguiChatModels.swift */,
 				C5CCF559289B9AD17491026A /* GuiguiChatStore.swift */,
+				9E6E1C16C2F24296B6253A54 /* GuiguiQuickPrompts.swift */,
 				AA98956CF721305C2A3B01BB /* GuiguiDictation.swift */,
 				207485CA7B9C6C3C4F4004DC /* GuiguiHome.swift */,
 				FE2D077B4B6449E0A3342E8D /* GuiguiStarTurn.swift */,
@@ -746,6 +749,7 @@
 				B3FBF89B62172EA1C7FB7CEA /* GuiguiChatMedia.swift in Sources */,
 				9A2A642BC5BE92D613AACAD0 /* GuiguiChatModels.swift in Sources */,
 				6A936AEDA7E099637EFDCCAB /* GuiguiChatStore.swift in Sources */,
+				4BC00E90141C4E96BBFB832B /* GuiguiQuickPrompts.swift in Sources */,
 				65B1D84185EC0AB96444A508 /* GuiguiDictation.swift in Sources */,
 				C8C87996A2D819441B52740E /* GuiguiHome.swift in Sources */,
 				6D357552D91D4124BB8DC793 /* GuiguiStarTurn.swift in Sources */,

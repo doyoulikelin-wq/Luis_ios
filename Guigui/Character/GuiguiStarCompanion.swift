@@ -152,15 +152,21 @@ struct GuiguiStarCompanion: View {
             }
             .animation(reduceMotion ? .easeInOut(duration: 0.16) : nil, value: frame?.action)
         }
-        .contentShape(Circle())
-        .simultaneousGesture(TapGesture().onEnded { wave() })
-        .accessibilityElement(children: .ignore)
-        .accessibilityIdentifier("guigui.character")
-        .accessibilityLabel("癸癸")
-        .accessibilityValue(frame?.action == .wave ? "正在挥手" : (thinking ? "正在思考" : ""))
-        .accessibilityHint("轻点和癸癸互动")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { wave() }
+        .overlay {
+            // A preloaded pose must not create a second interactive character in Renli.
+            if enabled {
+                Color.clear
+                    .contentShape(Circle())
+                    .simultaneousGesture(TapGesture().onEnded { wave() })
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityIdentifier("guigui.character")
+                    .accessibilityLabel("癸癸")
+                    .accessibilityValue(frame?.action == .wave ? "正在挥手" : (thinking ? "正在思考" : ""))
+                    .accessibilityHint("轻点和癸癸互动")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { wave() }
+            }
+        }
         .onChange(of: cue, initial: true) { _, next in playback.receive(next) }
         .task(id: playback.taskCue) { [request = playback.taskCue] in
             if let request { await play(request) }
