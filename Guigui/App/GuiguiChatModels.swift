@@ -116,13 +116,17 @@ struct GuiguiMessage: Decodable, Identifiable {
     let created_at: String
     let shape_context: GuiguiShapeContext?
     let hasShapeField: Bool
-    let image_id: String?
-    let localImage: Data?
+    static let maxImages = 4
+    static let maxImageBytes = 2 * 1024 * 1024
+    let imageIDs: [String]
+    let localImages: [Data]
+    var image_id: String? { imageIDs.first }
+    var imageCount: Int { localImages.isEmpty ? imageIDs.count : localImages.count }
 
-    private enum CodingKeys: String, CodingKey { case id, role, content, client_id, answer_mode, detail, citations, created_at, shape_context, image_id }
+    private enum CodingKeys: String, CodingKey { case id, role, content, client_id, answer_mode, detail, citations, created_at, shape_context, image_id, image_ids }
 
-    init(pending id: String, content: String, localImage: Data? = nil) {
-        self.localImage = localImage; image_id = nil
+    init(pending id: String, content: String, localImages: [Data] = []) {
+        self.localImages = localImages; imageIDs = []
         self.id = id; self.content = content
         role = "user"; clientID = nil; answerMode = nil; detail = nil; citations = []; created_at = ""
         shape_context = nil; hasShapeField = false
@@ -139,9 +143,14 @@ struct GuiguiMessage: Decodable, Identifiable {
         detail = try fields.decodeIfPresent(String.self, forKey: .detail)?.trimmingCharacters(in: .whitespacesAndNewlines)
         citations = try fields.decode([GuiguiCitation].self, forKey: .citations)
         created_at = try fields.decode(String.self, forKey: .created_at)
+        // The legacy image_id repeats the first entry in image_ids.
+        if let ids = try fields.decodeIfPresent([String].self, forKey: .image_ids), !ids.isEmpty {
+            imageIDs = ids
+        } else {
+            imageIDs = try fields.decodeIfPresent(String.self, forKey: .image_id).map { [$0] } ?? []
+        }
+        localImages = []
         // An explicit null cuts off earlier references. Legacy turns omit the field.
-        image_id = try fields.decodeIfPresent(String.self, forKey: .image_id)
-        localImage = nil
         hasShapeField = fields.contains(.shape_context)
         shape_context = try? fields.decode(GuiguiShapeContext.self, forKey: .shape_context)
     }

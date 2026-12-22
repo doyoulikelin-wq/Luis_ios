@@ -53,12 +53,17 @@ class ChatFixture(BaseHTTPRequestHandler):
                 trace.write(json.dumps(dict(t=time.monotonic(), turn=ordinal + 1, stage=stage)) + "\n")
 
     def do_GET(self):
-        if self.path.endswith("/images/star-photo") and getattr(self.server, "star_photo", None):
+        if "/images/" in self.path:
+            if self.headers.get("Authorization") != "Bearer test-only":
+                return self.json_reply({}, 401)
+            image = self.server.photos.get(self.path.rsplit("/", 1)[-1])
+            if not image:
+                return self.json_reply({}, 404)
             self.send_response(200)
             self.send_header("Content-Type", "image/jpeg")
-            self.send_header("Content-Length", str(len(self.server.star_photo)))
+            self.send_header("Content-Length", str(len(image)))
             self.end_headers()
-            self.wfile.write(self.server.star_photo)
+            self.wfile.write(image)
         elif self.path.endswith("/profile"):
             # Valid civil date and known hour but incomplete luck-cycle settings.
             p = dict(calendar="solar", year=2001, month=1, day=3, leap_month=False,
@@ -88,6 +93,12 @@ class ChatFixture(BaseHTTPRequestHandler):
             if self.server.counts.get("failed", 0) >= 2:
                 p.update(month=2, day=30)  # Historical malformed date cannot produce a local chart.
             self.json_reply(dict(profile=p, profile_revision="fixture", guide_completed=True))
+        elif self.server.photo_history and self.path.endswith("/conversations"):
+            self.json_reply(dict(conversations=[dict(id=key, title="图片对话", created_at="", updated_at="")
+                                                for key in self.server.photo_history]))
+        elif self.path.endswith("/messages") and self.path.split("/")[-2] in self.server.photo_history:
+            turns = self.server.photo_history[self.path.split("/")[-2]].values()
+            self.json_reply(dict(messages=[row for turn in turns for row in turn]))
         elif self.server.seeded_history and self.path.endswith("/conversations"):
             self.json_reply(dict(conversations=[dict(id="older", title="验收历史对话", created_at="", updated_at="")]))
         elif self.server.seeded_history and self.path.endswith("/conversations/older/messages"):
@@ -164,7 +175,8 @@ class ChatFixture(BaseHTTPRequestHandler):
             self.server.followup_gates = [Event() for _ in FOLLOWUPS]
             self.server.followup_large = False
             self.server.seeded_history = False
-            self.server.star_photo = None
+            self.server.photos.clear()
+            self.server.photo_history.clear()
             self.server.usage_default = False
             self.server.usage_choice = None
             self.server.character_events = {}
@@ -292,20 +304,22 @@ class ChatFixture(BaseHTTPRequestHandler):
             if body.get("continue_in_background") is not True:
                 return self.json_reply({}, 400)
             self.server.resume_posts.append((self.path, key, content, body.get("shape_context"),
-                                             body.get("image_jpeg"), self.headers.get("Authorization")))
+                                             body.get("image_jpeg", body.get("image_jpegs")), self.headers.get("Authorization")))
             if ((self.server.resume_mode == "stop" and len(self.server.resume_posts) > 1)
                     or (self.server.resume_mode == "ripple" and len(self.server.resume_posts) == 2)):
                 self.server.busy.set()
                 return self.json_reply({"error": {"code": "conversation_busy", "message": "仍在回答"}}, 409)
         # Identical follow-ups can belong to different turns. Only retries reuse the ID.
         replay = key in self.server.turn_ids
-        if replay and self.server.turn_ids[key] != content:
+        fingerprint = (content, body.get("image_jpeg"), body.get("image_jpegs"))
+        if replay and self.server.turn_ids[key] != fingerprint:
             return self.json_reply({"error": {"code": "wrong_id", "message": "不同问题复用了消息 ID"}}, 409)
         if content in ("cancel", "broken", "failed", "interrupt") and content in self.server.counts and not replay:
             return self.json_reply({"error": {"code": "wrong_id", "message": "重试更换了消息 ID"}}, 409)
-        self.server.turn_ids[key] = content
-        if self.server.birth_mode in ("empty", "unknown") and set(body).intersection(
-                ("analysis_input", "observation_context", "daily_fortune", "shape_context")):
+        self.server.turn_ids[key] = fingerprint
+        if self.server.birth_mode in ("empty", "unknown") and (
+                set(body).intersection(("analysis_input", "observation_context", "daily_fortune"))
+                or body.get("shape_context") is not None):
             return self.json_reply({"error":{"code":"stale", "message":"资料不全仍带入分析"}}, 409)
         if content in ("interrupt", "next") and "analysis_input" in body:
             return self.json_reply({"error": {"code": "stale", "message": "携带了不适用的排盘"}}, 409)
@@ -314,9 +328,22 @@ class ChatFixture(BaseHTTPRequestHandler):
         count = self.server.counts.get(content, 0) + 1
         self.server.counts[content] = count
         user = dict(id="u-" + key, role="user", content=content, citations=[], created_at="")
-        if "image_jpeg" in body:
-            self.server.star_photo = base64.b64decode(body["image_jpeg"], validate=True)
-            user["image_id"] = "star-photo"
+        if "image_jpegs" in body:
+            photos = body["image_jpegs"]
+            if "image_jpeg" in body or not isinstance(photos, list) or not 2 <= len(photos) <= 4:
+                return self.json_reply({}, 400)
+        else:
+            photos = [body["image_jpeg"]] if "image_jpeg" in body else []
+        if photos:
+            try:
+                images = [base64.b64decode(photo, validate=True) for photo in photos]
+            except (ValueError, TypeError):
+                return self.json_reply({}, 400)
+            if any(len(img) > 2 * 1024 * 1024 or not img.startswith(b"\xff\xd8") for img in images):
+                return self.json_reply({}, 400)
+            ids = [f"star-{key}-{index}" for index in range(len(images))]
+            self.server.photos.update(zip(ids, images))
+            user.update(image_id=ids[0], image_ids=ids)
         if "shape_context" in body:
             user["shape_context"] = body["shape_context"]
         assistant = dict(id="a-" + key, role="assistant", content="收到完整回答：" + content,
@@ -343,6 +370,10 @@ class ChatFixture(BaseHTTPRequestHandler):
         if content in MODE_REPLIES:
             mode, text = MODE_REPLIES[content]
             assistant.update(content=text, answer_mode=mode, citations=[])
+        if photos and not self.server.resume_mode:
+            conversation = self.path.split("/")[-2]
+            assistant["client_id"] = key
+            self.server.photo_history.setdefault(conversation, {})[key] = (user, assistant)
         reply = dict(user_message=user, message=assistant)
         if content in ("那下个月呢？", "试试旧版"):
             return self.json_reply(reply)
@@ -406,7 +437,7 @@ class ChatFixture(BaseHTTPRequestHandler):
                         assistant.update(content="\n\n".join(parts), citations=[])
                         event("done", reply)
                 return
-            if ("image_jpeg" in body or content in ("今晚如何静心？", "哪些事可以先缓缓？", "这个时辰要注意什么？",
+            if (photos or content in ("今晚如何静心？", "哪些事可以先缓缓？", "这个时辰要注意什么？",
                                                    "这个时辰适合做什么？", "这周有什么要留意的？")
                     or content in ("single sentence", "short sentence")
                     or content.startswith(("今天为什么宜", "我的日主是甲木"))):
@@ -518,6 +549,7 @@ if __name__ == "__main__":
     server.resume_mode = None
     server.active_cancel = None
     server.turn_ids, server.counts = {}, {}
+    server.photos, server.photo_history = {}, {}
     server.chat_count = 0
     server.suggestions = []
     server.thinking_gates = {}

@@ -57,14 +57,15 @@ struct GuiguiHome: View {
             let chat = store.chatStarted
             let thinking = store.thinkingProgress != nil
             let attached = store.shapeCandidate?.mode == "explicit"
-            let photoAttached = store.draftImage != nil || photoTask != nil
+            let photoAttached = !store.draftImages.isEmpty || photoTask != nil
             let showSuggestions = !photoAttached && dictation.status == nil && !dictation.isActive && !chat && !focused && store.draft.isEmpty && !attached
             let lineHeight = min(68, max(44, suggestionHeight))
             let fieldHeight = !focused && store.draft.isEmpty ? min(132, homeFieldHeight) : homeFieldHeight
             let inputHeight = min(h * 0.39, max(84, fieldHeight + (focused ? 26 : 0)))
-            let mediaHeight: CGFloat = (photoAttached ? 64 : 0) + (dictation.status == nil ? 0 : 44)
+            let photoHeight: CGFloat = store.draftImages.count >= 3 && photoTask == nil ? 88 : 64
+            let mediaHeight: CGFloat = (photoAttached ? photoHeight : 0) + (dictation.status == nil ? 0 : 44)
             let homePanelHeight = inputHeight + mediaHeight + 24 + (attached ? 44 : 0) + (showSuggestions ? 3 * lineHeight + 6 : 0)
-            let headerH = thinking ? min(450, h * 0.51) : chat ? min(114, h * 0.22) : max(54, h - homePanelHeight)
+            let headerH = thinking ? min(450, h * 0.51) : chat ? min(146, h * 0.29) : max(54, h - homePanelHeight)
             let captionH = min(captionSpace, headerH * 0.45)
             let inkUnit = min(24, (w - 34) / 17.2)
             let inkY = 64 + inkUnit * 1.8
@@ -75,7 +76,7 @@ struct GuiguiHome: View {
             let idleTop = hideInk ? 0 : inkBottom + 10
             let idleHeight = min(headerH * 0.83, 400, (headerH - idleTop - 8) * 384 / 313)
             let roleH = thinking ? max(1, headerH - captionH - 14)
-                : chat ? min(109, headerH - 4) : max(100, idleHeight)
+                : chat ? max(38, min(100, headerH - 44)) : max(100, idleHeight)
             let roleWidth = chat && !thinking ? 125.0 : 300.0
             let canExpand = chat && !store.sending && !thinking
             let travel = max(1, h - headerH)
@@ -86,11 +87,29 @@ struct GuiguiHome: View {
             let characterWidth = min(w - 92, roleWidth + (300 - roleWidth) * reveal)
             let roleScale = min(characterWidth / 352, characterHeight / 384)
             let idleY = max(headerH * 0.51, idleTop + 130 * roleScale)
-            let compactY = thinking ? (headerH - captionH) / 2 + 4 : chat ? headerH / 2 : idleY
+            let compactY = thinking ? (headerH - captionH) / 2 + 4 : chat ? min(headerH - 15, (headerH + 44) / 2) : idleY
             ZStack(alignment: .topLeading) {
-                GuiguiStyle.stage.ignoresSafeArea()
+                ChatInk.stage.ignoresSafeArea()
+                StarBackdrop().ignoresSafeArea()
                 VStack(spacing: 0) {
                     ZStack {
+                        // Prepare the empty sky while the companion is on screen. No
+                        // messages, active clock, gestures or accessibility when covered.
+                        if starChat || !chat {
+                            GuiguiStarTrackStage(reading: starPosition, focused: $focused,
+                                canSuggest: !photoAttached && !dictation.isActive && !attached && store.draft.isEmpty,
+                                onChart: openDayMaster, onShape: restoreShape)
+                                .id(store.selection)
+                                .padding(.top, 48)
+                                .environment(\.colorScheme, .dark)
+                                .zIndex(starChat ? 1 : 0)
+                                .disabled(!starChat)
+                                .allowsHitTesting(starChat)
+                                .accessibilityHidden(!starChat)
+                        }
+                        CompanionPaper().ignoresSafeArea()
+                            .opacity(starChat ? 0 : 1)
+                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: starChat)
                         // Keep the ordinary scroll view, its open citations and its loaded pages intact.
                         VStack(spacing: 0) {
                             Color.clear.frame(height: chat ? headerH : nil)
@@ -102,20 +121,15 @@ struct GuiguiHome: View {
                             if showSuggestions && !starChat { suggestions(rowHeight: lineHeight) }
                         }
                         .opacity(starChat ? 0 : 1)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: starChat)
                         .allowsHitTesting(!starChat)
                         .accessibilityHidden(starChat)
-                        if starChat {
-                            GuiguiStarTrackStage(reading: starPosition, focused: $focused,
-                                canSuggest: !photoAttached && !dictation.isActive && !attached && store.draft.isEmpty,
-                                onChart: openDayMaster, onShape: restoreShape)
-                                .id(store.selection)
-                                .padding(.top, 44)
-                        }
                     }
                     .layoutPriority(1)
                     GuiguiChatComposer(expanded: !chat && !starChat, homeHeight: inputHeight,
                                        focused: $focused, dictation: dictation, photoTask: $photoTask,
                                        starPosition: starChat ? starPosition : nil)
+                        .environment(\.colorScheme, starChat ? .dark : .light)
                         .onChange(of: sheet) { _, value in if value != nil { dictation.stop() } }
                         .onChange(of: showingShape) { _, value in if value { dictation.stop() } }
                         .onChange(of: companionExpanded) { _, value in if value { dictation.stop() } }
@@ -128,7 +142,7 @@ struct GuiguiHome: View {
                 .allowsHitTesting(!companionExpanded)
                 if !starChat {
                     ZStack(alignment: .topLeading) {
-                        GuiguiStyle.stage.allowsHitTesting(false)
+                        Color.clear.allowsHitTesting(false)
                         ZStack {
                             if !hideInk, let reading = store.dailyFortune {
                                 GuiguiFortuneHeader(reading: reading, unit: inkUnit)
@@ -162,7 +176,7 @@ struct GuiguiHome: View {
                             if headerH - bottom > 44 {
                                 Text("今天过得怎么样？")
                                     .font(.custom("GuiguiInkSong-Regular", size: 16)).tracking(1.6)
-                                    .foregroundStyle(GuiguiStyle.ivory.opacity(0.83))
+                                    .foregroundStyle(ChatInk.ivory.opacity(0.83))
                                     .position(x: w / 2, y: (bottom + headerH) / 2)
                                     .allowsHitTesting(false)
                             }
@@ -190,7 +204,7 @@ struct GuiguiHome: View {
                                         .frame(width: 44, height: 44).contentShape(Rectangle())
                                 }
                             }
-                            .buttonStyle(.plain).foregroundStyle(GuiguiStyle.secondary)
+                            .buttonStyle(.plain).foregroundStyle(ChatInk.secondary)
                             .padding(.trailing, 12)
                             .accessibilityLabel(companionExpanded ? "返回对话" : "展开癸癸")
                             .accessibilityHint(companionExpanded ? "也可以从角色区域上滑" : "也可以从角色区域下拉")
@@ -201,55 +215,65 @@ struct GuiguiHome: View {
                 if !starChat && !companionExpanded && guide == nil {
                     let starX: CGFloat = chat && (!thinking || compactY < 66)
                         ? max(CGFloat(121), w / 2 - 62) : max(30, w / 2 - 142 * roleScale - 20)
-                    let starY: CGFloat = chat ? max(22, min(compactY, headerH - 22)) : max(66, compactY)
+                    let starY: CGFloat = chat ? max(68, min(compactY, headerH - 24)) : max(68, compactY)
                     GuiguiStarToggle(active: starChat)
                         .position(x: starX, y: starY)
                 }
                 HStack(spacing: w < 390 ? 2 : 4) {
-                    if guide == nil {
-                        Button {
-                            focused = false
-                            companionExpanded = false
-                            store.chat.show(.renli)
-                            inCompanion = false
-                        } label: {
-                            Image(systemName: "chevron.backward").frame(width: 44, height: 44).contentShape(Rectangle())
-                        }.accessibilityLabel("返回首页").accessibilityIdentifier("ripple.back")
-                    }
-                    Button { GuiguiUsage.shared.record("history.open"); focused = false; sheet = .history } label: {
-                        Image(systemName: "text.bubble").frame(width: 44, height: 44).contentShape(Rectangle())
-                    }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history").guideTarget(.history)
+                    HStack(spacing: 0) {
+                        if guide == nil {
+                            Button {
+                                focused = false
+                                companionExpanded = false
+                                store.chat.show(.renli)
+                                inCompanion = false
+                            } label: {
+                                Image(systemName: "chevron.backward").frame(width: 44, height: 44).contentShape(Rectangle())
+                            }.accessibilityLabel("返回首页").accessibilityIdentifier("ripple.back")
+                        }
+                        Button { GuiguiUsage.shared.record("history.open"); focused = false; sheet = .history } label: {
+                            Image(systemName: "text.bubble").frame(width: 44, height: 44).contentShape(Rectangle())
+                        }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history").guideTarget(.history)
+                    }.chatToolbarGlass()
                     Spacer(minLength: 0)
                     if starChat {
                         GuiguiStarToggle(active: starChat)
                         Text("癸癸").font(.custom("GuiguiInkSong-Regular", fixedSize: 17))
                         Spacer(minLength: 0)
                     }
-                    Button {
-                        openShape()
-                    } label: {
-                        Text("命的形状").frame(minHeight: 44).contentShape(Rectangle())
-                    }
-                    .font(.system(size: w < 390 ? 14 : 15, weight: .medium))
-                    .accessibilityIdentifier("home.shape")
-                    .guideTarget(.shape)
-                    Button(action: openBirth) {
-                        Text("命盘").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                    }
-                    .font(.system(size: w < 390 ? 14 : 15, weight: .medium))
-                    .accessibilityLabel("基本信息与排盘").accessibilityIdentifier("home.birth")
-                    .guideTarget(.birth)
-                    Button(action: openSettings) {
-                        Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).contentShape(Rectangle())
-                    }.accessibilityLabel("设置").accessibilityIdentifier("home.settings").guideTarget(.profile)
+                    HStack(spacing: 0) {
+                        Button {
+                            openShape()
+                        } label: {
+                            Text("命的形状").padding(.leading, 9).frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .font(.system(size: w < 390 ? 14 : 15, weight: .medium))
+                        .accessibilityIdentifier("home.shape")
+                        .guideTarget(.shape)
+                        Button(action: openBirth) {
+                            Text("命盘").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        }
+                        .font(.system(size: w < 390 ? 14 : 15, weight: .medium))
+                        .accessibilityLabel("基本信息与排盘").accessibilityIdentifier("home.birth")
+                        .guideTarget(.birth)
+                        Button(action: openSettings) {
+                            Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).contentShape(Rectangle())
+                        }.accessibilityLabel("设置").accessibilityIdentifier("home.settings").guideTarget(.profile)
+                    }.chatToolbarGlass()
                 }
-                .font(.system(size: 18, weight: .regular)).foregroundStyle(GuiguiStyle.ivory)
+                .environment(\.colorScheme, starChat ? .dark : .light)
+                .buttonStyle(ChatToolPress())
+                .font(.system(size: 18, weight: .regular)).foregroundStyle(ChatInk.ivory)
                 .lineLimit(1)
                 .padding(.horizontal, w < 390 ? 7 : 9)
             }
             // The icon labels already include their tap targets. System button
             // chrome would add padding over the centered character and editor.
             .buttonStyle(.plain)
+            .environment(\.colorScheme, .light)
+            .foregroundStyle(ChatInk.ivory)
+            .tint(ChatInk.ivory)
+
         }
     }
 
@@ -546,7 +570,7 @@ struct GuiguiHome: View {
                     }
                     .padding(.horizontal, 5).frame(minHeight: rowHeight).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("home.chartAction")
-                Divider().overlay(GuiguiStyle.line.opacity(0.35))
+                Divider().overlay(ChatInk.line.opacity(0.35))
             }
             ForEach(Self.suggestions.indices, id: \.self) { index in
                 Button {
@@ -556,13 +580,13 @@ struct GuiguiHome: View {
                     HStack {
                         Text(Self.suggestions[index])
                             .font(.subheadline)
-                            .foregroundStyle(GuiguiStyle.ivory)
+                            .foregroundStyle(ChatInk.ivory)
                         Spacer()
                         HStack(spacing: 4) {
                             Text("问天机")
                             Image(systemName: "arrow.up.right")
                         }
-                            .font(.caption).foregroundStyle(GuiguiStyle.secondary)
+                            .font(.caption).foregroundStyle(ChatInk.secondary)
                             .accessibilityHidden(true)
                     }
                     .padding(.horizontal, 5)
@@ -572,12 +596,12 @@ struct GuiguiHome: View {
                 .buttonStyle(.plain)
                 .accessibilityHint("发送并切到天机")
                 .accessibilityIdentifier("home.question." + String(index))
-                if index == 0 { Divider().overlay(GuiguiStyle.line.opacity(0.35)) }
+                if index == 0 { Divider().overlay(ChatInk.line.opacity(0.35)) }
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.top, 5).padding(.horizontal, 20)
-        .background(GuiguiStyle.surface)
+        .background(ChatInk.surface)
     }
 }
 
@@ -596,14 +620,14 @@ struct GuiguiThinkingCaption: View {
                 TimelineView(.periodic(from: startedAt, by: 1)) { time in
                     Text("已等待 \(max(0, Int(time.date.timeIntervalSince(startedAt)))) 秒")
                         .font(.footnote.monospacedDigit())
-                        .foregroundStyle(GuiguiStyle.secondary)
+                        .foregroundStyle(ChatInk.secondary)
                         .accessibilityIdentifier("chat.thinking.elapsed")
                 }
             }
-            .foregroundStyle(GuiguiStyle.ivory)
+            .foregroundStyle(ChatInk.ivory)
             Text(verbatim: captions[index % captions.count])
                 .font(.footnote)
-                .foregroundStyle(GuiguiStyle.secondary)
+                .foregroundStyle(ChatInk.secondary)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .accessibilityIdentifier("chat.thinking.status")
@@ -617,5 +641,88 @@ struct GuiguiThinkingCaption: View {
                 index = (index + 1) % captions.count
             }
         }
+    }
+}
+
+// Only the chat subtree opts into ink on light paper. Sheets and the water home
+// keep their existing color scheme and button hit regions.
+enum ChatInk {
+    private static func adaptive(_ day: UInt32, _ night: UInt32) -> Color {
+        Color(uiColor: UIColor { traits in
+            let rgb = traits.userInterfaceStyle == .dark ? night : day
+            return UIColor(red: CGFloat(rgb >> 16) / 255, green: CGFloat(rgb >> 8 & 255) / 255,
+                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        })
+    }
+    static let ivory = adaptive(0x192638, 0xF3F6FF)
+    static let secondary = adaptive(0x46556C, 0xC2D0EA)
+    static let surface = adaptive(0xFFFEFC, 0x091226)
+    static let stage = adaptive(0xFFFEFC, 0x071024)
+    static let bubble = adaptive(0xE4ECF9, 0x223352)
+    static let field = adaptive(0xEEF3FA, 0x15223C)
+    static let line = adaptive(0x97A9BE, 0x657590)
+}
+
+private struct ChatToolbarGlass: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        content.background {
+            Group {
+                if opaque {
+                    Capsule().fill(ChatInk.field)
+                } else if #available(iOS 26, *) {
+                    Capsule().fill(ChatInk.surface.opacity(0.08))
+                        .glassEffect(.clear.tint(ChatInk.field.opacity(0.18)).interactive(), in: Capsule())
+                } else {
+                    Capsule().fill(.regularMaterial)
+                }
+            }
+            .overlay { Capsule().strokeBorder(
+                LinearGradient(colors: [.white.opacity(0.85), .white.opacity(0.16), .white.opacity(0.53)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1) }
+            .overlay { if contrast == .increased { Capsule().strokeBorder(ChatInk.ivory.opacity(0.6)) } }
+            .shadow(color: .black.opacity(0.12), radius: 7, y: 3)
+            .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
+extension View {
+    func chatToolbarGlass() -> some View { modifier(ChatToolbarGlass()) }
+}
+
+private struct ChatToolPress: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .scaleEffect(configuration.isPressed && !reduced ? 0.94 : 1)
+            .animation(reduced ? nil : .spring(duration: 0.22, bounce: 0.13), value: configuration.isPressed)
+    }
+}
+
+private struct CompanionPaper: View {
+    var body: some View {
+        GeometryReader { g in
+            let height = min(345, g.size.height)
+            ZStack(alignment: .top) {
+                ChatInk.surface
+                LinearGradient(colors: [Color(red: 0.69, green: 0.81, blue: 0.94), ChatInk.surface],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: height)
+                RadialGradient(colors: [Color(red: 1, green: 0.89, blue: 0.76), .clear],
+                               center: UnitPoint(x: 0.88, y: 0.23), startRadius: 0, endRadius: 190)
+                    .frame(height: height)
+                Image(decorative: "RippleNight").resizable().scaledToFill()
+                    .frame(width: g.size.width, height: height, alignment: .top).clipped()
+                    .colorInvert().colorMultiply(Color(red: 0.48, green: 0.57, blue: 0.66))
+                    .blendMode(.multiply).opacity(0.33)
+                    .mask(LinearGradient(colors: [.clear, .black, .clear], startPoint: .top, endPoint: .bottom))
+                LinearGradient(colors: [.black.opacity(0.52), .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 76)
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
     }
 }

@@ -54,9 +54,9 @@ extension GuiguiStore {
         set { chat.draft = newValue }
     }
 
-    var draftImage: Data? {
-        get { chat.draftImage }
-        set { chat.draftImage = newValue }
+    var draftImages: [Data] {
+        get { chat.draftImages }
+        set { chat.draftImages = newValue }
     }
 
     struct ShapeScope: Equatable {
@@ -132,7 +132,7 @@ final class GuiguiChatStore: ObservableObject {
     @Published var draft = "" {
         didSet { if draft != oldValue { isShapePrefill = false } }
     }
-    @Published var draftImage: Data?
+    @Published var draftImages: [Data] = []
     private var isShapePrefill = false
     private(set) var selection = UUID()
 
@@ -140,7 +140,7 @@ final class GuiguiChatStore: ObservableObject {
     private final class Turn {
         let id = UUID().uuidString
         let text: String
-        let image: Data?
+        let images: [Data]
         let shape: GuiguiShapeContext?
         let suppressShape: Bool
         let wasPrefilled: Bool
@@ -151,25 +151,32 @@ final class GuiguiChatStore: ObservableObject {
         var referenceChanged = false
         private(set) var attached: GuiguiShapeContext?
 
-        init(text: String, image: Data?, shape: GuiguiShapeContext?, suppressShape: Bool, wasPrefilled: Bool, city: GuiguiCurrentCity?) {
+        init(text: String, images: [Data], shape: GuiguiShapeContext?, suppressShape: Bool, wasPrefilled: Bool, city: GuiguiCurrentCity?) {
             self.text = text
-            self.image = image
+            self.images = images
             self.shape = shape
             self.suppressShape = suppressShape
             self.wasPrefilled = wasPrefilled
             self.city = city
         }
 
-        var content: String { text.isEmpty ? "请帮我看看这张图片。" : text }
+        var content: String {
+            if !text.isEmpty { return text }
+            return images.count > 1 ? "请帮我看看这些图片。" : "请帮我看看这张图片。"
+        }
 
-        // The server checks the original content, image and reference for every client_id.
+        // The server checks the original content, ordered images and reference for every client_id.
         // Freeze the actual wire fields only once the request is ready to send.
         func addMessage(to body: inout [String: Any], verifiedShape: GuiguiShapeContext?) throws {
             body["client_id"] = id
             body["continue_in_background"] = true
             body["content"] = content
             if let city { body["current_city"] = try GuiguiAPI.json(city) }
-            if let image { body["image_jpeg"] = image.base64EncodedString() }
+            if images.count == 1 {
+                body["image_jpeg"] = images[0].base64EncodedString()
+            } else if !images.isEmpty {
+                body["image_jpegs"] = images.map { $0.base64EncodedString() }
+            }
             if !sent { attached = verifiedShape }
             if let attached { body["shape_context"] = try GuiguiAPI.json(attached) }
             else if suppressShape { body["shape_context"] = NSNull() }
@@ -198,7 +205,7 @@ final class GuiguiChatStore: ObservableObject {
         selection = UUID()
         resetShapes()
         history = []; thread = nil; messages = []; chatStarted = false; sending = false; loadingMessages = false
-        draft = ""; draftImage = nil; attempt = nil; failedDraft = nil
+        draft = ""; draftImages = []; attempt = nil; failedDraft = nil
     }
 
     fileprivate func rememberShape(_ context: GuiguiShapeContext, explicit: Bool) {
@@ -272,7 +279,7 @@ final class GuiguiChatStore: ObservableObject {
     func startNew() {
         guard !sending else { return }
         leaveShapeThread()
-        selection = UUID(); thread = nil; messages = []; chatStarted = false; draft = ""; draftImage = nil
+        selection = UUID(); thread = nil; messages = []; chatStarted = false; draft = ""; draftImages = []
         failedDraft = nil; attempt = nil; loadingMessages = false; turnIssue = nil; streaming.reset()
     }
 
@@ -319,20 +326,20 @@ final class GuiguiChatStore: ObservableObject {
             } else {
                 shapeCandidate = historyReference(store: store)
             }
-            draft = ""; draftImage = nil; failedDraft = nil; attempt = nil; turnIssue = nil; streaming.reset()
+            draft = ""; draftImages = []; failedDraft = nil; attempt = nil; turnIssue = nil; streaming.reset()
         } catch {
             if selection == target, let text = store.scoped(error, token: token) { store.error = text }
         }
     }
 
     var canEditFailed: Bool {
-        failedDraft != nil && attempt != nil && !sending && !loadingMessages && draft.isEmpty && draftImage == nil
+        failedDraft != nil && attempt != nil && !sending && !loadingMessages && draft.isEmpty && draftImages.isEmpty
     }
 
     func editFailed(store: GuiguiStore) {
         guard canEditFailed, let attempt else { return }
         messages.removeAll { $0.id == attempt.id }
-        draft = attempt.text; draftImage = attempt.image; failedDraft = nil
+        draft = attempt.text; draftImages = attempt.images; failedDraft = nil
         shapeCandidate = attempt.shape.flatMap { store.accepts($0) ? $0 : nil }
         isShapePrefill = attempt.wasPrefilled && shapeCandidate != nil
         shapeRemoved = attempt.suppressShape
@@ -351,20 +358,24 @@ final class GuiguiChatStore: ObservableObject {
             guard failedDraft != nil else { return }
         } else {
             let text = (question ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
-            let image = question == nil ? draftImage : nil
-            guard !text.isEmpty || image != nil else { return }
-            if let image, image.count > 2 * 1024 * 1024 {
+            let images = question == nil ? draftImages : []
+            guard !text.isEmpty || !images.isEmpty else { return }
+            guard images.count <= GuiguiMessage.maxImages else {
+                store.error = "每次最多发送 \(GuiguiMessage.maxImages) 张图片。"
+                return
+            }
+            if images.contains(where: { $0.count > GuiguiMessage.maxImageBytes }) {
                 store.error = "图片过大，请选择 2 MB 以内的图片。"
                 return
             }
             let shape = question == nil ? shapeCandidate.flatMap { store.accepts($0) ? $0 : nil } : reference
             // An explicit question about an older card supersedes the last implicit chart.
             if reference != nil && shapeCandidate?.mode == "implicit" { shapeCandidate = nil }
-            let skipShape = image != nil && shape?.mode != "explicit"
+            let skipShape = !images.isEmpty && shape?.mode != "explicit"
             if failedDraft != nil, let previous = attempt {
                 messages.removeAll { $0.id == previous.id }
             }
-            attempt = Turn(text: text, image: image, shape: skipShape ? nil : shape,
+            attempt = Turn(text: text, images: images, shape: skipShape ? nil : shape,
                            suppressShape: skipShape || (question == nil && shapeRemoved),
                            wasPrefilled: question == nil && isShapePrefill,
                            city: store.session.flatMap { GuiguiCurrentCity.saved(for: $0.username) })
@@ -380,9 +391,9 @@ final class GuiguiChatStore: ObservableObject {
         followsAnswerMode = true
         activeTurn = run; sending = true; chatStarted = true; failedDraft = nil; turnIssue = nil
         streaming.reset()
-        if !retrying && question == nil { draft = ""; draftImage = nil }
+        if !retrying && question == nil { draft = ""; draftImages = [] }
         messages.removeAll { $0.id == attempt.id }
-        messages.append(GuiguiMessage(pending: attempt.id, content: content, localImage: attempt.image))
+        messages.append(GuiguiMessage(pending: attempt.id, content: content, localImages: attempt.images))
         let task = Task {
             defer {
                 if activeTurn == run { thinkingProgress = nil; sending = false; activeTurn = nil; sendTask = nil }

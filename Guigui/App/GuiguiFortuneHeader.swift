@@ -4,8 +4,8 @@ import SwiftUI
 struct GuiguiFortuneHeader: View {
     let reading: GuiguiDailyFortune
     let unit: CGFloat
-    private let gold = Color(red: 0.95, green: 0.80, blue: 0.57)
-    private let vermilion = Color(red: 0.94, green: 0.58, blue: 0.49)
+    private let gold = Color(red: 0.44, green: 0.28, blue: 0.10)
+    private let vermilion = Color(red: 0.56, green: 0.17, blue: 0.13)
 
     private func lettering(_ text: String, size: CGFloat = 1) -> some View {
         Text(verbatim: text)
@@ -45,7 +45,7 @@ struct GuiguiFortuneHeader: View {
                 line("不宜", reading.avoid, tint: vermilion)
             }
         }
-        .foregroundStyle(GuiguiStyle.ivory)
+        .foregroundStyle(ChatInk.ivory)
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("home.dailyFortune")
         .accessibilityLabel("今日运势，\(reading.score)分。宜，\(reading.suitable.joined(separator: "、"))。不宜，\(reading.avoid.joined(separator: "、"))。")

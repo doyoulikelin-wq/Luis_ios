@@ -58,7 +58,8 @@ final class StarTurnTests: XCTestCase {
         let shape = try JSONSerialization.jsonObject(with: JSONEncoder().encode(reference))
         let photo = try message("photo", "user", shape: shape, image: "remote")
         let reply = try message("answer", "assistant")
-        let pending = GuiguiMessage(pending: "client", content: "", localImage: Data([1, 2]))
+        let images = [Data([1, 2]), Data([3, 4])]
+        let pending = GuiguiMessage(pending: "client", content: "", localImages: images)
         let ripple = GuiguiShapeContext(mode: "explicit", profile_revision: "r1", layer: "ripple",
             observed_at: reference.observed_at, timezone: reference.timezone, screen: "ripple")
         let started = try XCTUnwrap(Calendar(identifier: .gregorian).date(from:
@@ -68,7 +69,8 @@ final class StarTurnTests: XCTestCase {
         XCTAssertEqual(turns.first?.reference, reference)
         XCTAssertEqual(turns.first?.question?.image_id, "remote")
         XCTAssertEqual(turns.last?.reference, ripple)
-        XCTAssertEqual(turns.last?.question?.localImage, Data([1, 2]))
+        XCTAssertEqual(turns.last?.question?.localImages, images)
+        XCTAssertEqual(turns.last?.question?.imageCount, 2)
         XCTAssertEqual(turns.last?.dateLabel, "09月08日 16:05")
         let retry = GuiguiStarTurn.pair([pending], pendingReference: ripple, startedAt: .now)
         XCTAssertEqual(retry.first?.id, turns.last?.id)

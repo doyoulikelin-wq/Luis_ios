@@ -7,6 +7,7 @@ struct GuiguiStarSky: View, Animatable {
     private var keyboardProgress: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isEnabled) private var enabled
 
     init(position: CGFloat, keyboard: Bool) {
         self.position = position
@@ -23,12 +24,7 @@ struct GuiguiStarSky: View, Animatable {
         let horizon = 96 - 68 * keyboardProgress
         let turn = reduceMotion ? 0 : position
         ZStack {
-            LinearGradient(stops: [
-                .init(color: Color(red: 2 / 255, green: 3 / 255, blue: 5 / 255), location: 0),
-                .init(color: Color(red: 5 / 255, green: 6 / 255, blue: 10 / 255), location: 0.44),
-                .init(color: Color(red: 8 / 255, green: 9 / 255, blue: 13 / 255), location: 1)
-            ], startPoint: .top, endPoint: .bottom)
-            Canvas { context, size in
+            Canvas(rendersAsynchronously: true) { context, size in
                 // Two elliptical washes share the tilt of the fine star band.
                 let w = size.width, h = size.height
                 let drift = sin(travel / 420) * 18
@@ -45,29 +41,14 @@ struct GuiguiStarSky: View, Animatable {
                     starSilver.opacity(0.065), .clear
                 ]), center: .zero, startRadius: 0, endRadius: 1))
             }
-            Image(decorative: "shape-paper").resizable(resizingMode: .tile)
-                .opacity(0.13).blendMode(.softLight)
-            GeometryReader { proxy in
-                Image(decorative: "RippleNight").resizable().scaledToFill()
-                    .frame(width: proxy.size.width, height: min(250, proxy.size.height * 0.42), alignment: .top)
-                    .clipped()
-                    .mask(LinearGradient(stops: [
-                        .init(color: .clear, location: 0),
-                        .init(color: .black.opacity(0.48), location: 0.44),
-                        .init(color: .black.opacity(0.88), location: 0.76),
-                        .init(color: .black.opacity(0.22), location: 1)
-                    ], startPoint: .top, endPoint: .bottom))
-                    .opacity(0.34).blendMode(.screen)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-            }
             // Only the shimmer needs a clock. Dragging and snapping use the parent's timeline.
-            TimelineView(.animation(minimumInterval: 1.0 / 10, paused: reduceMotion || scenePhase != .active)) { tick in
+            TimelineView(.animation(minimumInterval: 1.0 / 10, paused: !enabled || reduceMotion || scenePhase != .active)) { tick in
                 let time = reduceMotion ? 0 : tick.date.timeIntervalSinceReferenceDate
-                Canvas { context, size in
+                Canvas(rendersAsynchronously: true) { context, size in
                     StarDust.draw(in: context, size: size, travel: travel, time: time)
                 }
             }
-            Canvas { context, size in
+            Canvas(rendersAsynchronously: true) { context, size in
                 Self.drawTrack(in: context, size: size, horizon: horizon, turn: turn)
             }
         }
@@ -184,7 +165,8 @@ private struct StarDust {
 
 struct GuiguiStarInscription: View {
     let text: String
-    let hasImage: Bool
+    let imageCount: Int
+    private var hasImage: Bool { imageCount > 0 }
     let reference: String?
     let compact: Bool
 
@@ -247,7 +229,8 @@ struct GuiguiStarInscription: View {
         HStack(spacing: 6) {
             Text("你问").font(.custom("GuiguiInkSong-Regular", fixedSize: 11)).tracking(2.4).fixedSize()
             if hasImage {
-                Image(systemName: "photo").accessibilityLabel("图片")
+                Image(systemName: imageCount > 1 ? "photo.stack" : "photo").accessibilityLabel("图片")
+                if imageCount > 1 { Text("\(imageCount)张") }
             }
             if !citation.isEmpty {
                 Image(systemName: "quote.opening").accessibilityLabel("引用")
@@ -256,5 +239,34 @@ struct GuiguiStarInscription: View {
         }
         .font(.system(size: 11))
         .foregroundStyle(starSilver.opacity(hasImage || !citation.isEmpty ? 0.8 : 0.55))
+    }
+}
+
+// Prepare the textured mountain and the background gradient once, behind the reading surfaces.
+// The star field and track stay live only while Tianji is visible.
+struct StarBackdrop: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(stops: [
+                .init(color: Color(red: 23 / 255, green: 39 / 255, blue: 72 / 255), location: 0),
+                .init(color: Color(red: 10 / 255, green: 21 / 255, blue: 44 / 255), location: 0.44),
+                .init(color: Color(red: 5 / 255, green: 13 / 255, blue: 29 / 255), location: 1)
+            ], startPoint: .top, endPoint: .bottom)
+            Image(decorative: "shape-paper").resizable(resizingMode: .tile)
+                .opacity(0.13).blendMode(.softLight)
+            GeometryReader { proxy in
+                Image(decorative: "RippleNight").resizable().scaledToFill()
+                    .frame(width: proxy.size.width, height: min(250, proxy.size.height * 0.42), alignment: .top)
+                    .clipped()
+                    .mask(LinearGradient(stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: .black.opacity(0.48), location: 0.44),
+                        .init(color: .black.opacity(0.88), location: 0.76),
+                        .init(color: .black.opacity(0.22), location: 1)
+                    ], startPoint: .top, endPoint: .bottom))
+                    .opacity(0.34).blendMode(.screen)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            }
+        }.clipped().allowsHitTesting(false).accessibilityHidden(true)
     }
 }

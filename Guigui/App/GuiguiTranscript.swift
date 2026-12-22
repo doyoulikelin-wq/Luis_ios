@@ -27,7 +27,7 @@ struct GuiguiTranscript: View {
                         Button("查看更早的消息") {
                             firstVisibleIndex = max(0, start - Self.historyPageSize)
                         }
-                        .font(.footnote).foregroundStyle(GuiguiStyle.secondary)
+                        .font(.footnote).foregroundStyle(ChatInk.secondary)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .accessibilityIdentifier("chat.earlier")
                     }
@@ -36,20 +36,15 @@ struct GuiguiTranscript: View {
                             HStack {
                                 Spacer(minLength: 29)
                                 VStack(alignment: .trailing, spacing: 4) {
-                                    if let data = message.localImage {
-                                        ChatPhoto(data: data)
-                                    } else if let id = message.image_id, let token = store.session?.token {
-                                        HistoryPhoto(id: id, token: token, viewportHeight: viewport.size.height)
-                                            .id(id).accessibilityIdentifier("chat.image." + message.id)
-                                    }
+                                    ChatMessagePhotos(message: message, token: store.session?.token, viewportHeight: viewport.size.height)
                                     if !message.content.isEmpty {
                                         Text(verbatim: message.content).textSelection(.enabled).padding(.vertical, 10).padding(.horizontal, 14)
-                                            .background(GuiguiStyle.bubble, in: RoundedRectangle(cornerRadius: 17))
+                                            .background(ChatInk.bubble, in: RoundedRectangle(cornerRadius: 17))
                                     }
                                     if let ref = message.shape_context, !ref.isRipple || ref.mode == "explicit" {
                                         let tag = store.accepts(ref) ? ref.label : ref.label + " · 资料已更改"
                                         if ref.isRipple {
-                                            Text(tag).font(.footnote).foregroundStyle(GuiguiStyle.secondary)
+                                            Text(tag).font(.footnote).foregroundStyle(ChatInk.secondary)
                                                 .accessibilityIdentifier("chat.ripple.reading")
                                         } else {
                                             Button { onShape(ref) } label: {
@@ -97,7 +92,7 @@ struct GuiguiTranscript: View {
                 if !covered && !followsBottom && !nearBottom {
                     Button(action: followLatest) {
                         Image(systemName: "arrow.down").frame(width: 38, height: 38)
-                            .background(GuiguiStyle.bubble, in: Circle())
+                            .background(ChatInk.bubble, in: Circle())
                     }
                     .buttonStyle(.plain).padding(.trailing, 15).padding(.bottom, 8)
                     .accessibilityLabel("回到最新回答").accessibilityIdentifier("chat.latest")
@@ -125,7 +120,7 @@ struct GuiguiTranscript: View {
                 requestScrollIfFollowing()
             }
         }
-        .foregroundStyle(GuiguiStyle.ivory).background(GuiguiStyle.surface)
+        .foregroundStyle(ChatInk.ivory).background(ChatInk.surface)
     }
 
     private func followLatest() {
@@ -364,10 +359,10 @@ struct GuiguiCitations: View {
                     ForEach(Array(citations.enumerated()), id: \.offset) { _, entry in
                         VStack(alignment: .leading, spacing: 3) {
                             Text("\(entry.title) · \(entry.chapter)")
-                                .foregroundStyle(GuiguiStyle.secondary)
+                                .foregroundStyle(ChatInk.secondary)
                             if !entry.isRule, let quote = entry.quote, !quote.isEmpty {
                                 Text("原文「\(quote)」")
-                                    .foregroundStyle(GuiguiStyle.ivory)
+                                    .foregroundStyle(ChatInk.ivory)
                                     .contextMenu {
                                         Button("复制原文") { UIPasteboard.general.string = quote }
                                     }
@@ -382,8 +377,8 @@ struct GuiguiCitations: View {
                         .accessibilityIdentifier("chat.detail.text")
                         .padding(.horizontal, 14)
                         .padding(.vertical, 12)
-                        .background(GuiguiStyle.field, in: panel)
-                        .overlay { panel.strokeBorder(GuiguiStyle.line, lineWidth: 1).allowsHitTesting(false) }
+                        .background(ChatInk.field, in: panel)
+                        .overlay { panel.strokeBorder(ChatInk.line, lineWidth: 1).allowsHitTesting(false) }
                         .padding(.top, expanded ? 6 : 0)
                 }
             }
@@ -413,12 +408,12 @@ struct GuiguiCitations: View {
                 Text(title)
                 Image(systemName: isOpen.wrappedValue ? "chevron.up" : "chevron.down").font(.caption2)
             }.padding(.horizontal, 11).padding(.vertical, 6)
-            .background(GuiguiStyle.field, in: Capsule())
-            .overlay { Capsule().strokeBorder(GuiguiStyle.line, lineWidth: 0.65) }
+            .background(ChatInk.field, in: Capsule())
+            .overlay { Capsule().strokeBorder(ChatInk.line, lineWidth: 0.65) }
             .frame(minHeight: hasDetail ? 44 : nil)
             .contentShape(Rectangle())
         }
-        .font(.footnote).foregroundStyle(GuiguiStyle.ivory).buttonStyle(.plain)
+        .font(.footnote).foregroundStyle(ChatInk.ivory).buttonStyle(.plain)
         .accessibilityLabel(Text(title))
         .accessibilityValue(isOpen.wrappedValue ? "已展开" : "已收起")
     }

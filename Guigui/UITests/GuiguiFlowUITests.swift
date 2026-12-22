@@ -578,6 +578,110 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["查看大图"].firstMatch.waitForExistence(timeout: 6))
     }
 
+    private func attachPhotos(_ colors: [UIColor], expecting count: Int, replacing position: Int? = nil) throws {
+        let items = try colors.map { color in
+            let image = UIGraphicsImageRenderer(size: CGSize(width: 48, height: 64)).image { canvas in
+                color.setFill()
+                canvas.fill(CGRect(x: 0, y: 0, width: 48, height: 64))
+            }
+            return [UTType.png.identifier: try XCTUnwrap(image.pngData())]
+        }
+        board.setItems(items, options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)])
+        tap(app.buttons["chat.image.add"])
+        if let position { tap(app.buttons["更换第 \(position) 张"]) }
+        let pasteID = position.map { "chat.image.paste.replace.\($0)" } ?? "chat.image.paste"
+        tap(app.buttons.matching(NSPredicate(format: "identifier == %@ OR label IN %@", pasteID,
+                                               ["粘贴", "Paste"])).firstMatch, 4)
+        if position != nil {
+            // iOS can request paste consent again inside the replacement submenu.
+            let allow = NSPredicate(format: "label IN %@", ["允许粘贴", "Allow Paste"])
+            for host in [springboard, app] {
+                let button = host.buttons.matching(allow).firstMatch
+                if button.waitForExistence(timeout: 1.5) { button.tap(); break }
+            }
+        }
+        XCTAssertTrue(app.buttons["chat.image.remove.\(count)"].waitForExistence(timeout: 8))
+    }
+
+    private func sentPhoto(_ number: Int) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@", "查看大图，第 \(number) 张")).firstMatch
+    }
+
+    func testMultiplePhotosAppendDeleteSwitchAndReopenHistory() throws {
+        launchStreamFixture(birthMode: "empty")
+        try attachPhotos([.systemIndigo, .systemRed, .systemGreen], expecting: 3)
+        tap(app.buttons["chat.image.remove.2"])
+        XCTAssertTrue(app.buttons["chat.image.remove.3"].waitForNonExistence(timeout: 3))
+        tap(star)
+        tap(app.buttons["chat.image.preview.2"])
+        tap(app.buttons["chat.image.close"])
+        try attachPhotos([.systemOrange, .systemBlue], expecting: 4)
+        XCTAssertEqual(app.buttons["chat.image.add"].label, "更换图片")
+        try attachPhotos([.systemPink], expecting: 4, replacing: 2)
+        let second = app.buttons["chat.image.preview.2"]
+        XCTAssertTrue(second.isHittable)
+        // Check the actual thumbnail. The old green image also has a valid button.
+        let thumbnail = try XCTUnwrap(second.screenshot().image.cgImage)
+        let center = CGRect(x: thumbnail.width / 2, y: thumbnail.height / 2, width: 1, height: 1)
+        let pixel = try XCTUnwrap(thumbnail.cropping(to: center))
+        var rgba = [UInt8](repeating: 0, count: 4)
+        try rgba.withUnsafeMutableBytes { data in
+            let context = try XCTUnwrap(CGContext(data: data.baseAddress, width: 1, height: 1,
+                bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        XCTAssertGreaterThan(rgba[0], 200)
+        XCTAssertLessThan(rgba[1], 125)
+        tap(star)
+        XCTAssertTrue(app.buttons["chat.image.preview.4"].isHittable)
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(app.staticTexts["请帮我看看这些图片。"].waitForExistence(timeout: 8))
+        tap(sentPhoto(4))
+        tap(app.buttons["chat.image.close"])
+        tap(star)
+        let question = app.buttons["chat.star.question"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        XCTAssertTrue(question.label.contains("4 张图片"))
+        tap(app.buttons["chat.zoom.expand"])
+        for index in 1...4 { XCTAssertTrue(sentPhoto(index).waitForExistence(timeout: 6)) }
+        tap(sentPhoto(2))
+        tap(app.buttons["chat.image.close"])
+        tap(app.buttons["chat.zoom.shrink"])
+        tap(star)
+        tap(app.buttons["home.history"])
+        tap(app.buttons["history.new"])
+        XCTAssertFalse(sentPhoto(4).exists)
+        tap(app.buttons["home.history"])
+        tap(app.buttons["history.open.fixture-1"])
+        tap(sentPhoto(3))
+        tap(app.buttons["chat.image.close"])
+    }
+
+    func testStarMultiPhotoManualRetryKeepsExplicitRipple() throws {
+        launchStreamFixture(birthMode: "known", ripple: true)
+        signalFixture("resume/manual")
+        tap(app.buttons["ripple.ask"])
+        let original = app.staticTexts["chat.shape.attachment"].label
+        XCTAssertFalse(original.isEmpty)
+        try attachPhotos([.systemTeal, .systemOrange], expecting: 2)
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(app.staticTexts["chat.partial"].waitForExistence(timeout: 7))
+        signalFixture("resume/drop")
+        XCTAssertTrue(app.staticTexts["chat.issue"].waitForExistence(timeout: 7))
+        XCTAssertEqual(app.staticTexts["chat.shape.attachment"].label, original)
+        tap(star)
+        tap(app.buttons["重试"])
+        let answer = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.answer."))
+        XCTAssertTrue(answer.firstMatch.waitForExistence(timeout: 7))
+        XCTAssertEqual(answer.count, 1)
+        tap(app.buttons["chat.zoom.expand"])
+        tap(sentPhoto(2))
+        tap(app.buttons["chat.image.close"])
+        XCTAssertEqual(app.staticTexts["chat.ripple.reading"].label, original)
+        signalFixture("resume/check")
+    }
+
     func testStarVoiceCancelAndPhotoLibraryReturn() {
         launchStreamFixture()
         tap(star)

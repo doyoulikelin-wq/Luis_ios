@@ -49,7 +49,7 @@ enum ChatPhotoSource {
             image.draw(in: rect)
         }
         for quality: CGFloat in [0.91, 0.80, 0.64, 0.46, 0.30] {
-            if let jpeg = output.jpegData(compressionQuality: quality), jpeg.count <= 2 * 1024 * 1024 { return jpeg }
+            if let jpeg = output.jpegData(compressionQuality: quality), jpeg.count <= GuiguiMessage.maxImageBytes { return jpeg }
         }
         return nil
     }
@@ -79,8 +79,41 @@ struct ChatCamera: UIViewControllerRepresentable {
     }
 }
 
+// Keep the same geometry while a local turn becomes a server-backed message.
+struct ChatMessagePhotos: View {
+    let message: GuiguiMessage
+    let token: String?
+    let viewportHeight: CGFloat
+
+    var body: some View {
+        let count = message.imageCount
+        let size = count == 1 ? CGSize(width: 172, height: 146) : CGSize(width: 104, height: 96)
+        if count > 0 {
+            Grid(alignment: .leading, horizontalSpacing: 6, verticalSpacing: 6) {
+                ForEach(0..<(count + 1) / 2, id: \.self) { row in
+                    GridRow {
+                        ForEach((row * 2)..<min(row * 2 + 2, count), id: \.self) { index in
+                            let label = count == 1 ? "查看大图" : "查看大图，第 \(index + 1) 张"
+                            if !message.localImages.isEmpty {
+                                ChatPhoto(data: message.localImages[index], size: size, label: label)
+                            } else if let token {
+                                let id = message.imageIDs[index]
+                                HistoryPhoto(id: id, token: token, viewportHeight: viewportHeight, size: size, label: label)
+                                    .id(id)
+                                    .accessibilityIdentifier("chat.image." + message.id + (index == 0 ? "" : ".\(index + 1)"))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct ChatPhoto: View {
     let data: Data
+    let size: CGSize
+    let label: String
     var draft = false
     @State private var preview = false
 
@@ -88,10 +121,10 @@ struct ChatPhoto: View {
         if let image = UIImage(data: data) {
             Button { preview = true } label: {
                 Image(uiImage: image).resizable().aspectRatio(contentMode: draft ? .fill : .fit)
-                    .frame(width: draft ? 56 : 172, height: draft ? 56 : 146)
+                    .frame(width: size.width, height: size.height)
                     .background(GuiguiStyle.bubble).clipShape(RoundedRectangle(cornerRadius: 12)).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).accessibilityLabel("查看大图")
+            .accessibilityLabel(label)
             .fullScreenCover(isPresented: $preview) {
                 ZStack(alignment: .topTrailing) {
                     Color.black.ignoresSafeArea()
@@ -126,10 +159,12 @@ private struct ChatPhotoZoom: UIViewRepresentable {
     }
 }
 
-struct HistoryPhoto: View {
+private struct HistoryPhoto: View {
     let id: String
     let token: String
     let viewportHeight: CGFloat
+    let size: CGSize
+    let label: String
     @State private var data: Data?
     @State private var failed = false
 
@@ -141,14 +176,14 @@ struct HistoryPhoto: View {
                 if !visible {
                     Color.clear
                 } else if let data {
-                    ChatPhoto(data: data)
+                    ChatPhoto(data: data, size: size, label: label)
                 } else if failed {
                     Button("点按重新加载图片") { failed = false }.font(.footnote)
                 } else {
                     ProgressView()
                 }
             }
-            .frame(width: 172, height: 146)
+            .frame(width: size.width, height: size.height)
             .task(id: visible && !failed) {
                 guard visible, !failed, data == nil else { return }
                 do {
@@ -160,6 +195,6 @@ struct HistoryPhoto: View {
                 }
             }
         }
-        .frame(width: 172, height: 146)
+        .frame(width: size.width, height: size.height)
     }
 }

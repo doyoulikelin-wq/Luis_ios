@@ -6,11 +6,11 @@ struct StarPanel: View {
     var large = false
 
     var body: some View {
-        let outline = RoundedRectangle(cornerRadius: large ? 17 : 9, style: .continuous)
+        let outline = RoundedRectangle(cornerRadius: large ? 25 : 19, style: .continuous)
         let silver = Color(red: 0.90, green: 0.93, blue: 0.98)
         // A solid body prevents the words on the next card showing through.
-        outline.fill(LinearGradient(colors: [Color(red: 0.063, green: 0.071, blue: 0.098),
-                                            Color(red: 0.035, green: 0.039, blue: 0.059)],
+        outline.fill(LinearGradient(colors: [Color(red: 0.092, green: 0.14, blue: 0.238),
+                                            Color(red: 0.06, green: 0.093, blue: 0.17)],
                                     startPoint: .top, endPoint: .bottom))
             .overlay { outline.strokeBorder(silver.opacity(0.18), lineWidth: 0.7) }
             .overlay {
@@ -356,12 +356,7 @@ struct GuiguiStarDetail: View {
 
     private func question(_ user: GuiguiMessage, height: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            if let data = user.localImage {
-                ChatPhoto(data: data)
-            } else if let image = user.image_id, let token = store.session?.token {
-                HistoryPhoto(id: image, token: token, viewportHeight: height)
-                    .id(image).accessibilityIdentifier("chat.image." + user.id)
-            }
+            ChatMessagePhotos(message: user, token: store.session?.token, viewportHeight: height)
             Text(verbatim: "问：" + user.content)
                 .font(.subheadline).textSelection(.enabled).foregroundStyle(.white.opacity(0.78))
             if let ref = turn.visibleReference {

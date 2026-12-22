@@ -315,7 +315,7 @@ final class SessionRenewalTests: XCTestCase {
             store.rememberShape(chart, scope: scope, explicit: true)
             store.draft = "下一条"
             let image = Data([0xff, 0xd8, 0xff, 0xd9])
-            store.draftImage = image
+            store.draftImages = [image]
             func addReply(to id: String) {
                 SessionProtocol.addedHistory.withLock {
                     $0 = """
@@ -334,7 +334,7 @@ final class SessionRenewalTests: XCTestCase {
             XCTAssertNil(store.failedDraft)
             XCTAssertNil(store.turnIssue)
             XCTAssertEqual(store.draft, "下一条")
-            XCTAssertEqual(store.draftImage, image)
+            XCTAssertEqual(store.draftImages, [image])
             XCTAssertEqual(store.selection, selection)
             XCTAssertEqual(try self.requestBodies().count, 1)
             // A newly attached copy of the same chart must survive the old request completing.
@@ -432,11 +432,26 @@ final class SessionRenewalTests: XCTestCase {
     }
 
     func testBackgroundNetworkLossWaitsForActivationAndReplaysSameImage() async throws {
-        try await withChat { store in
+        try await checkBackgroundImageReplay(images: [Data([0xff, 0xd8, 0xff, 0xd9])])
+    }
+
+    func testBackgroundImageBatchReplaysWithExplicitReference() async throws {
+        try await checkBackgroundImageReplay(images: [Data([0xff, 0xd8, 1, 0xff, 0xd9]), Data([0xff, 0xd8, 2, 0xff, 0xd9])])
+    }
+
+    private func checkBackgroundImageReplay(images: [Data]) async throws {
+        let revision = SessionProtocol.revision
+        try await withChat(profile: images.count == 1 ? .empty : .saved(revision)) { store in
             await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
-            let image = Data([0xff, 0xd8, 0xff, 0xd9])
-            store.draft = "看这张图"
-            store.draftImage = image
+            let shape = GuiguiShapeContext(mode: "explicit", profile_revision: revision, layer: "day",
+                observed_at: "2023-12-27T04:00:00Z", timezone: "Asia/Shanghai", screen: "map",
+                pillar: "己未", channel: "stem", target_slot: 2)
+            if images.count > 1 {
+                store.rememberShape(shape, scope: try XCTUnwrap(store.shapeScope), explicit: true)
+            }
+            let question = images.count == 1 ? "看这张图" : "对比这两张图"
+            store.draft = question
+            store.draftImages = images
             SessionProtocol.delivery.withLock { $0 = .disconnected }
             let paused = expectation(description: "Wait for the foreground before replay")
             let progress = store.chat.$thinkingProgress.first { $0?.phase == .reconnecting }.sink { _ in paused.fulfill() }
@@ -457,9 +472,16 @@ final class SessionRenewalTests: XCTestCase {
             for body in bodies {
                 XCTAssertEqual(body["client_id"] as? String, id)
                 XCTAssertEqual(body["continue_in_background"] as? Bool, true)
-                XCTAssertEqual(body["content"] as? String, "看这张图")
-                XCTAssertEqual(body["image_jpeg"] as? String, image.base64EncodedString())
-                XCTAssertTrue(body["shape_context"] is NSNull)
+                XCTAssertEqual(body["content"] as? String, question)
+                if images.count == 1 {
+                    XCTAssertEqual(body["image_jpeg"] as? String, images[0].base64EncodedString())
+                    XCTAssertNil(body["image_jpegs"])
+                    XCTAssertTrue(body["shape_context"] is NSNull)
+                } else {
+                    XCTAssertNil(body["image_jpeg"])
+                    XCTAssertEqual(body["image_jpegs"] as? [String], images.map { $0.base64EncodedString() })
+                    XCTAssertEqual(body["shape_context"] as? NSDictionary, try GuiguiAPI.json(shape) as NSDictionary)
+                }
             }
             XCTAssertEqual(store.messages.map(\.id), ["old", "photo", "u", "a"])
             XCTAssertEqual(store.draft, "下一条")
@@ -484,40 +506,99 @@ final class SessionRenewalTests: XCTestCase {
     func testImageHistoryRetryAndTextIsolation() async throws {
         try await withChat { store in
             let image = Data([0xff, 0xd8, 0xff, 0xd9])
-            store.draftImage = image
+            store.draftImages = [image]
             await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
-            XCTAssertNil(store.draftImage)
+            XCTAssertTrue(store.draftImages.isEmpty)
             XCTAssertEqual(store.messages.map(\.image_id), [nil, "image-1"])
-            XCTAssertNil(store.messages.last?.localImage)
+            XCTAssertEqual(store.messages.last?.localImages, [])
 
-            store.draftImage = image
+            store.draftImages = [image]
             await store.send()
-            XCTAssertNil(store.draftImage)
-            XCTAssertEqual(store.messages.last?.localImage, image)
+            XCTAssertTrue(store.draftImages.isEmpty)
+            XCTAssertEqual(store.messages.last?.localImages, [image])
             XCTAssertNotNil(store.failedDraft)
             await store.send(retrying: true)
             XCTAssertEqual(store.messages.count, 3)
             store.editFailed()
             XCTAssertEqual(store.messages.count, 2)
-            XCTAssertEqual(store.draftImage, image)
+            XCTAssertEqual(store.draftImages, [image])
             XCTAssertTrue(store.draft.isEmpty)
 
             await store.send(question: "普通提问")
-            XCTAssertEqual(store.draftImage, image)
-            XCTAssertNil(store.messages.last?.localImage)
+            XCTAssertEqual(store.draftImages, [image])
+            XCTAssertEqual(store.messages.last?.localImages, [])
             let posts = try self.requestBodies()
             guard posts.count == 3 else { return XCTFail("Expected image, retry and text requests") }
             let id = try XCTUnwrap(posts[0]["client_id"] as? String)
             for post in posts.prefix(2) {
                 XCTAssertEqual(post["client_id"] as? String, id)
                 XCTAssertEqual(post["image_jpeg"] as? String, image.base64EncodedString())
+                XCTAssertNil(post["image_jpegs"])
+                XCTAssertEqual(post["content"] as? String, "请帮我看看这张图片。")
                 XCTAssertTrue(post["shape_context"] is NSNull)
             }
             XCTAssertEqual(posts[2]["content"] as? String, "普通提问")
             XCTAssertNil(posts[2]["image_jpeg"])
+            XCTAssertNil(posts[2]["image_jpegs"])
             store.startNew()
-            XCTAssertNil(store.draftImage)
+            XCTAssertTrue(store.draftImages.isEmpty)
             XCTAssertNil(store.failedDraft)
+        }
+    }
+
+    func testOrderedImagesRetryEditHistoryAndAccountIsolation() async throws {
+        try await withChat { store in
+            let images = (1...4).map { Data([0xff, 0xd8, UInt8($0), 0xff, 0xd9]) }
+            SessionProtocol.addedHistory.withLock {
+                $0 = #",{"id":"many","role":"user","content":"多图","citations":[],"created_at":"","image_id":"b","image_ids":["b","a","d","c"]}"#
+            }
+            let thread = GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: "")
+            await store.open(thread)
+            XCTAssertEqual(store.messages.last?.imageIDs, ["b", "a", "d", "c"])
+            XCTAssertEqual(store.messages.last?.image_id, "b")
+            store.draftImages = images
+            SessionProtocol.delivery.withLock { $0 = .disconnected }
+            await store.send()
+            XCTAssertEqual(store.messages.last?.localImages, images)
+            XCTAssertTrue(store.draftImages.isEmpty)
+            store.draftImages = [images[2]]
+            await store.open(thread)
+            await store.send(retrying: true)
+            let posts = try self.requestBodies()
+            XCTAssertEqual(posts.count, 2)
+            let id = try XCTUnwrap(posts.first?["client_id"] as? String)
+            for post in posts {
+                XCTAssertEqual(post["client_id"] as? String, id)
+                XCTAssertEqual(post["content"] as? String, "请帮我看看这些图片。")
+                XCTAssertNil(post["image_jpeg"])
+                XCTAssertEqual(post["image_jpegs"] as? [String], images.map { $0.base64EncodedString() })
+                XCTAssertTrue(post["shape_context"] is NSNull)
+            }
+            XCTAssertFalse(store.canEditFailed)
+            XCTAssertEqual(store.draftImages, [images[2]])
+            store.draftImages = []
+            store.editFailed()
+            XCTAssertEqual(store.draftImages, images)
+            XCTAssertTrue(store.draft.isEmpty)
+            store.chat.clear()
+            XCTAssertTrue(store.draftImages.isEmpty)
+            XCTAssertTrue(store.messages.isEmpty)
+            XCTAssertNil(store.failedDraft)
+        }
+    }
+
+    func testOversizedImageBatchKeepsDraftAndSendsNothing() async throws {
+        try await withChat { store in
+            await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
+            let image = Data([0xff, 0xd8, 0xff, 0xd9])
+            for images in [Array(repeating: image, count: 5), [image, Data(count: 2 * 1024 * 1024 + 1)]] {
+                store.draftImages = images
+                await store.send()
+                XCTAssertEqual(store.draftImages, images)
+                XCTAssertNotNil(store.error)
+                store.error = nil
+            }
+            XCTAssertTrue(try self.requestBodies().isEmpty)
         }
     }
 
@@ -536,14 +617,14 @@ final class SessionRenewalTests: XCTestCase {
 
             store.draft = ""
             let newImage = Data([0xff, 0xd8, 0xff, 0xd9])
-            store.draftImage = newImage
+            store.draftImages = [newImage]
             XCTAssertFalse(store.canEditFailed)
             store.editFailed()
-            XCTAssertEqual(store.draftImage, newImage)
+            XCTAssertEqual(store.draftImages, [newImage])
             XCTAssertTrue(store.draft.isEmpty)
             XCTAssertEqual(store.failedDraft, "第一条")
 
-            store.draftImage = nil
+            store.draftImages = []
             store.editFailed()
             XCTAssertEqual(store.draft, "第一条")
             XCTAssertNil(store.failedDraft)

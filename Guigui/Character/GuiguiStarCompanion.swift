@@ -116,6 +116,8 @@ struct GuiguiStarCompanion: View {
 
     @Environment(\.scenePhase) private var scene
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var enabled
+    @State private var decoder = FrameDecoder()
     @State private var taps = 0
     @State private var playback = StarPlayback()
     @State private var frame: Sprite?
@@ -129,7 +131,7 @@ struct GuiguiStarCompanion: View {
 
     var body: some View {
         let cue = StarCue(step: step, landing: landing, taps: taps, thinking: thinking,
-                          moving: moving, keyboard: keyboard, reduced: reduceMotion, active: scene == .active)
+                          moving: moving, keyboard: keyboard, reduced: reduceMotion, active: enabled && scene == .active)
         GeometryReader { geometry in
             let side = min(geometry.size.width, geometry.size.height)
             Color.clear.overlay(alignment: .bottom) {
@@ -142,6 +144,10 @@ struct GuiguiStarCompanion: View {
                         .id(frame.action)
                         .transition(reduceMotion ? .opacity : .identity)
                         .allowsHitTesting(false)
+                } else if let poster = Self.poster {
+                    Image(decorative: poster, scale: 1).resizable()
+                        .frame(width: side * 672 / 384, height: side)
+                        .offset(y: side * 9 / 384).allowsHitTesting(false)
                 }
             }
             .animation(reduceMotion ? .easeInOut(duration: 0.16) : nil, value: frame?.action)
@@ -160,6 +166,10 @@ struct GuiguiStarCompanion: View {
             if let request { await play(request) }
         }
     }
+
+    private static let poster = Bundle.main.url(forResource: "poster", withExtension: "png",
+                                                 subdirectory: "GuiguiCharacterAssets")
+        .flatMap { UIImage(contentsOfFile: $0.path)?.cgImage }
 
     private func wave() {
         GuiguiUsage.shared.record("character.tap")
@@ -203,9 +213,18 @@ struct GuiguiStarCompanion: View {
     private func play(_ cue: StarCue) async {
         guard !Task.isCancelled, playback.taskCue == cue else { return }
         let actions = playback.sequence(for: cue, topic: topic)
-        guard !actions.isEmpty else { return }
+        // Warm only the first pose while the empty stage is covered. Never
+        // advance the hidden animation or replace a pose when resuming.
+        if actions.isEmpty {
+            if !enabled, frame == nil,
+               let url = Bundle.main.url(forResource: GuiguiAction.idle.rawValue, withExtension: "webp",
+                                         subdirectory: "GuiguiCharacterAssets/clips"),
+               let image = await decoder.image(url, at: 0), !Task.isCancelled {
+                frame = Sprite(image: image, action: .idle, progress: 0, right: false)
+            }
+            return
+        }
         let right = playback.facingRight
-        let decoder = FrameDecoder()
         let clock = ContinuousClock()
         var deadline = clock.now
         for (position, action) in actions.enumerated() {

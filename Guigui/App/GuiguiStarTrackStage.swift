@@ -3,11 +3,11 @@ import SwiftUI
 struct GuiguiStarToggle: View {
     @EnvironmentObject private var store: GuiguiStore
     let active: Bool
-    private var silver: Color { active ? Color(red: 0.88, green: 0.92, blue: 1) : GuiguiStyle.ivory }
+    private var silver: Color { active ? Color(red: 0.88, green: 0.92, blue: 1) : Color(red: 0.16, green: 0.27, blue: 0.45) }
 
     var body: some View {
         Button { store.chat.show(active ? .renli : .tianji) } label: {
-            VStack(spacing: 2) {
+            VStack(spacing: 1) {
                 Image(systemName: "sparkle")
                     .font(.system(size: 15, weight: .light))
                     .foregroundStyle(active ? GuiguiStyle.stage : silver)
@@ -18,7 +18,8 @@ struct GuiguiStarToggle: View {
                 Text(active ? "回人理" : "去天机")
                     .font(.system(size: 12, weight: .medium)).foregroundStyle(silver)
             }
-            .frame(width: 44, height: 44).contentShape(Rectangle())
+            .frame(width: 48, height: 48).contentShape(Rectangle())
+            .chatToolbarGlass()
         }
         .accessibilityLabel(active ? "切到人理" : "切到天机")
         .accessibilityValue(active ? "当前是天机" : "当前是人理")
@@ -32,7 +33,7 @@ extension GuiguiStarTurn {
         if answer?.answerMode == .renli { return "日常闲叙" }
         return GuiguiTopicClassifier.title(for: question?.content ?? "", continuing: previousQuestion)
     }
-    var hasImage: Bool { question?.image_id != nil || question?.localImage != nil }
+    var imageCount: Int { question?.imageCount ?? 0 }
     var visibleReference: GuiguiShapeContext? {
         guard let reference, !reference.isRipple || reference.mode == "explicit" else { return nil }
         return reference
@@ -359,16 +360,18 @@ private struct StarOrbit: View {
                 }
                 if active && layout.questionHeight >= 28, let message = turns[i].question {
                     let ref = turns[i].visibleReference
+                    let photos = turns[i].imageCount
+                    let photoLabel = photos > 0 ? "\(photos) 张图片" : nil
                     Button {
                         if let ref, !ref.isRipple, store.accepts(ref) { onShape(ref) }
                         else { setReading(.answer) }
                     } label: {
-                        GuiguiStarInscription(text: message.content, hasImage: turns[i].hasImage,
+                        GuiguiStarInscription(text: message.content, imageCount: turns[i].imageCount,
                                                reference: ref?.label, compact: layout.tight)
                             .frame(width: layout.width * 0.85, height: layout.questionHeight)
                             .contentShape(Rectangle())
                     }
-                    .accessibilityLabel([message.content, ref?.label].compactMap { $0 }.joined(separator: "，"))
+                    .accessibilityLabel([message.content, photoLabel, ref?.label].compactMap { $0 }.joined(separator: "，"))
                     .accessibilityIdentifier(ref.map { $0.isRipple ? "chat.ripple.reading" : "chat.shape.open." + message.id }
                                              ?? "chat.star.question")
                     .scaleEffect(max(0.72, 1 - depth * 0.17))
