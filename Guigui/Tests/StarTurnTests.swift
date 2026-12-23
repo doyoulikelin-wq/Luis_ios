@@ -13,6 +13,49 @@ final class StarTurnTests: XCTestCase {
         return try JSONDecoder().decode(GuiguiMessage.self, from: JSONSerialization.data(withJSONObject: fields))
     }
 
+    func testTianjiEntryFindsAnswerAcrossPagesAndClearsOnlyTheOldReading() throws {
+        var rows = try [message("orphan", "assistant")]
+        for i in 0..<44 {
+            rows.append(try message("q\(i)", "user"))
+            rows.append(try message("a\(i)", "assistant"))
+        }
+        let position = GuiguiStarPosition()
+        position.expanded = .sources
+        position.readingOffset = 120
+        XCTAssertTrue(position.locate("a1", in: rows))
+        XCTAssertEqual(position.past, "q1")
+        XCTAssertGreaterThanOrEqual(position.pageCount, 43)
+        XCTAssertNil(position.expanded)
+        XCTAssertNil(position.readingOffset)
+        XCTAssertFalse(position.locate("missing", in: rows))
+        XCTAssertEqual(position.past, "q1")
+        XCTAssertTrue(position.locate("orphan", in: rows))
+        XCTAssertEqual(position.past, "orphan")
+        XCTAssertTrue(position.locate("a43", in: rows))
+        XCTAssertNil(position.past)
+        rows.append(GuiguiMessage(pending: "pending", content: "问题"))
+        XCTAssertTrue(position.locate("pending", in: rows))
+        XCTAssertNil(position.past)
+    }
+
+    func testHistoryAndSearchShareModeWithoutGuessingFromWords() throws {
+        func check(_ expected: GuiguiAnswerMode?, _ extra: [String: Any], role: String = "assistant") throws {
+            var row: [String: Any] = ["role": role, "id": "a", "content": "今天和朋友聊到风水命理",
+                                     "citations": [], "created_at": "", "conversation_id": "c"]
+            row.merge(extra) { _, new in new }
+            let data = try JSONSerialization.data(withJSONObject: row)
+            XCTAssertEqual(try JSONDecoder().decode(GuiguiMessage.self, from: data).answerMode, expected)
+            XCTAssertEqual(try JSONDecoder().decode(GuiguiMemoryItem.self, from: data).answerMode, expected)
+        }
+        try check(.tianji, ["answer_mode": "tianji"])
+        try check(.tianji, ["detail": "旧记录有详细推演"])
+        try check(.tianji, ["citations": [["book": "癸癸风水规则", "chapter": "卧室"]]])
+        try check(.renli, ["answer_mode": "renli"])
+        try check(nil, ["answer_mode": "unknown", "detail": "  "])
+        try check(nil, [:])
+        try check(nil, ["answer_mode": "tianji"], role: "user")
+    }
+
     func testOnlyAdjacentMessagesPairAndOrphansStayInOrder() throws {
         let history = try [
             message("a0", "assistant"), message("q1", "user"), message("q2", "user"), message("a2", "assistant"),

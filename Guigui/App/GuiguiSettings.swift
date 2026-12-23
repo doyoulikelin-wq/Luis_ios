@@ -52,6 +52,7 @@ struct GuiguiSettings: View {
     @ObservedObject var island: GuiguiIslandController
     var enterManagement: (() -> Void)? = nil
     var replayGuide: (() -> Void)? = nil
+    var openMemory: (() -> Void)? = nil
     @EnvironmentObject var character: GuiguiCharacterController
     @EnvironmentObject var store: GuiguiStore
     @Environment(\.dismiss) private var dismiss
@@ -109,7 +110,12 @@ struct GuiguiSettings: View {
                             showingImpressions = true
                         }
                         .accessibilityIdentifier("settings.impressions")
-                        NavigationLink("全部记忆") { GuiguiArchive { dismiss() } }.accessibilityIdentifier("settings.memory")
+                        NavigationLink("全部记忆") {
+                            GuiguiArchive {
+                                openMemory?()
+                                dismiss()
+                            }
+                        }.accessibilityIdentifier("settings.memory")
                         Toggle("点按触感", isOn: Binding(get: { store.hapticsEnabled }, set: { store.chooseHaptics($0) }))
                             .tint(GuiguiStyle.switchOn).accessibilityIdentifier("settings.haptics")
                         Toggle("灵动岛与锁屏显示喜用", isOn: Binding(get: { store.canReadBirth && store.islandEnabled }, set: { store.chooseIsland($0) }))
@@ -644,13 +650,20 @@ private struct GuiguiArchive: View {
                 if hits.isEmpty { Text("未找到匹配的记忆").foregroundStyle(.secondary) }
                 ForEach(hits) { hit in
                     if let conversation = store.history.first(where: { $0.id == hit.conversation_id }) {
-                        Button { open(conversation) } label: {
+                        let professional = hit.answerMode == .tianji
+                        Button { open(conversation, tianji: professional ? hit.id : nil) } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text(hit.content).lineLimit(3).foregroundStyle(GuiguiStyle.ivory)
+                                if professional {
+                                    GuiguiTianjiEntry()
+                                } else {
+                                    Text(hit.content).lineLimit(3).foregroundStyle(GuiguiStyle.ivory)
+                                }
                                 Text((hit.role == "user" ? "我" : "癸癸") + " · " + conversation.title)
                                     .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                             }
-                        }.accessibilityIdentifier("memory.hit." + hit.id)
+                        }
+                        .disabled(!store.chat.canOpenMemory(hit))
+                        .accessibilityIdentifier("memory.hit." + hit.id)
                     }
                 }
             }
@@ -690,10 +703,15 @@ private struct GuiguiArchive: View {
         }
     }
 
-    private func open(_ conversation: GuiguiConversation) {
+    private func open(_ conversation: GuiguiConversation, tianji: String? = nil) {
         Task {
-            await store.open(conversation)
-            if store.thread?.id == conversation.id { openChat() }
+            await store.chat.open(conversation, store: store, targetAnswer: tianji)
+            guard store.thread?.id == conversation.id else { return }
+            if let tianji, !store.chat.openTianji(tianji) {
+                issue = "未找到这条天机回答，请刷新后再试。"
+                return
+            }
+            openChat()
         }
     }
 }

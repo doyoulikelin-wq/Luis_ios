@@ -44,6 +44,22 @@ extension GuiguiStarTurn {
     func followLatest() {
         past = nil
         expanded = nil
+        readingOffset = nil
+    }
+
+    @discardableResult
+    func locate(_ messageID: String, in messages: [GuiguiMessage]) -> Bool {
+        let turns = GuiguiStarTurn.pair(messages, pendingReference: nil, startedAt: nil)
+        guard let index = turns.firstIndex(where: {
+            $0.answer?.id == messageID || $0.question?.id == messageID || $0.answer?.clientID == messageID
+        }) else { return false }
+        followLatest()
+        // The regular orbit clamps selection to its loaded window. Reveal the
+        // requested page before setting past, also for an unpaired old answer.
+        let distance = turns.count - index
+        pageCount = max(pageCount, ((distance + 19) / 20) * 20)
+        if distance > 1 { past = turns[index].id }
+        return true
     }
 }
 

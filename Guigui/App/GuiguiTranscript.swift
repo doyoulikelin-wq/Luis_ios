@@ -57,6 +57,8 @@ struct GuiguiTranscript: View {
                                     }
                                 }
                             }
+                        } else if message.role == "assistant", message.answerMode == .tianji {
+                            tianjiEntry(message.id, pending: false)
                         } else if message.role == "assistant" {
                             VStack(alignment: .leading, spacing: 7) {
                                 GuiguiAnswerText(text: message.content, streaming: false)
@@ -66,7 +68,7 @@ struct GuiguiTranscript: View {
                                     followsBottom = false
                                     proxy.scrollTo(message.id, anchor: .top)
                                 }
-                                if message.id == store.impressions.preview?.inviteID, message.answerMode != .tianji {
+                                if message.id == store.impressions.preview?.inviteID {
                                     Button(action: onImpressions) {
                                         HStack(spacing: 10) {
                                             Image(systemName: "sparkles")
@@ -86,7 +88,12 @@ struct GuiguiTranscript: View {
                         }
                     }
                     if store.sending || store.failedDraft != nil {
-                        GuiguiPendingAnswer(stream: store.streaming)
+                        // Never construct selectable / accessible text for an unclassified stream.
+                        if store.chat.pendingMode == .tianji, let id = store.messages.last?.id {
+                            tianjiEntry(id, pending: true)
+                        } else if store.chat.pendingMode == .renli {
+                            GuiguiPendingAnswer(stream: store.streaming)
+                        }
                     }
                     Color.clear.frame(height: 1).id("bottom")
                 }
@@ -126,6 +133,7 @@ struct GuiguiTranscript: View {
                 firstVisibleIndex = recentStart
                 followLatest()
             }
+            .onChange(of: store.chat.pendingMode) { _, _ in requestScrollIfFollowing() }
             .onChange(of: store.impressions.preview?.inviteID) { _, id in
                 if let id, store.messages.last?.id == id { requestScrollIfFollowing() }
             }
@@ -136,6 +144,18 @@ struct GuiguiTranscript: View {
         .foregroundStyle(ChatInk.ivory).background(ChatInk.surface)
     }
 
+    private func tianjiEntry(_ id: String, pending: Bool) -> some View {
+        Button { store.chat.openTianji(id) } label: {
+            GuiguiTianjiEntry()
+                .padding(.horizontal, 14)
+                .background(ChatInk.field, in: RoundedRectangle(cornerRadius: 15))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("天机回答，查看")
+        .accessibilityIdentifier(pending ? "chat.tianji.pending" : "chat.tianji." + id)
+    }
+
     private func followLatest() {
         followsBottom = true
         requestScrollIfFollowing()
@@ -143,6 +163,22 @@ struct GuiguiTranscript: View {
 
     private func requestScrollIfFollowing() {
         if followsBottom { scrollRequest &+= 1 }
+    }
+}
+
+// The whole row, including the trailing action, is one accessible button.
+// The label never receives the answer body, detail, sources or a stream fragment.
+struct GuiguiTianjiEntry: View {
+    var body: some View {
+        HStack(spacing: 9) {
+            Image(systemName: "sparkle").accessibilityHidden(true)
+            Text("天机回答").font(.subheadline.weight(.medium))
+            Spacer(minLength: 8)
+            Text("查看").font(.subheadline)
+            Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 50)
+        .contentShape(Rectangle())
     }
 }
 

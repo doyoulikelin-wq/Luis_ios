@@ -24,7 +24,7 @@ struct GuiguiHome: View {
     @State private var rippleSelection = 2
     @State private var inCompanion = false
     private var starChat: Bool { store.chat.displayMode == .tianji }
-    @State private var starPosition = GuiguiStarPosition()
+    private var starPosition: GuiguiStarPosition { store.chat.starPosition }
     @State private var upgradeGuide = false
     @State private var savingGuide = false
     @StateObject private var dictation = GuiguiDictation()
@@ -57,7 +57,7 @@ struct GuiguiHome: View {
             let w = geometry.size.width
             let h = geometry.size.height
             let chat = store.chatStarted
-            let thinking = store.thinkingProgress != nil
+            let thinking = store.chat.renliProgress != nil
             let attached = store.shapeCandidate?.mode == "explicit"
             let photoAttached = !store.draftImages.isEmpty || photoTask != nil
             let showSuggestions = !photoAttached && dictation.status == nil && !dictation.isActive && !chat && !focused && store.draft.isEmpty && !attached
@@ -118,6 +118,7 @@ struct GuiguiHome: View {
                                 .disabled(!starChat)
                                 .allowsHitTesting(starChat)
                                 .accessibilityHidden(!starChat)
+                                .transition(.identity)
                         }
                         // Keep the ordinary scroll view, its open citations and its loaded pages intact.
                         VStack(spacing: 0) {
@@ -202,7 +203,7 @@ struct GuiguiHome: View {
                                     .allowsHitTesting(false)
                             }
                         }
-                        if let progress = store.thinkingProgress {
+                        if let progress = store.chat.renliProgress {
                             GuiguiThinkingCaption(progress: progress, startedAt: store.chat.startedAt)
                                 .padding(.horizontal, 20)
                                 .frame(maxWidth: .infinity, minHeight: captionH)
@@ -412,6 +413,9 @@ struct GuiguiHome: View {
                 }, replayGuide: {
                     replayAfterSettings = true
                     sheet = nil
+                }, openMemory: {
+                    companionExpanded = false
+                    openCompanion()
                 })
             case .createProfile:
                 NavigationStack {
@@ -464,7 +468,6 @@ struct GuiguiHome: View {
         .task(id: previewTarget) {
             if previewTarget != nil { await store.impressions.refresh() }
         }
-        .onChange(of: store.selection) { _, _ in starPosition = GuiguiStarPosition() }
         .onChange(of: focused) { _, editing in
             if editing { store.chat.keepReading() }
         }
@@ -474,7 +477,6 @@ struct GuiguiHome: View {
         .onChange(of: store.thread?.id) { _, _ in companionExpanded = false }
         .onChange(of: store.sending) { _, busy in
             if busy { companionExpanded = false }
-            if busy && !starChat { starPosition.followLatest() }
             if !busy, store.failedDraft == nil, store.messages.last?.role == "assistant" { character.perform(.recording) }
         }
     }

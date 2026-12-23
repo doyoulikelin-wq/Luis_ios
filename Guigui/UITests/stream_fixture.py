@@ -124,7 +124,11 @@ class ImpressionFixture:
 
 
 # Scripted answers exercise the wire contract. The app cannot infer a mode from the question.
+RETRY_DESK = "书桌摆在哪边合风水？"
+EARLY_CHART = "我的日主怎么看？"
 MODE_REPLIES = {
+    RETRY_DESK: ("tianji", "书桌靠北墙，给椅子后面留出通道。"),
+    EARLY_CHART: ("tianji", "看日柱的天干，你的日主是丁火。"),
     "最近财运怎么样？": ("tianji", "你问的是进账。分开看已经谈妥的回款和刚接触的机会，两件事的时间点不同。"),
     "那下个月呢？": ("tianji", "下个月先看回款时间。已经定下来的合同，有没有写明验收日期？"),
     "我只是担心钱不够，先陪我聊聊。": ("renli", "等着钱到账的这几天，连花笔小钱都得想一遍。"),
@@ -132,6 +136,26 @@ MODE_REPLIES = {
     "我想歇一会儿。": ("renli", "好，我在这儿。"),
     "试试旧版": ("future", "这条仍然可以读。"),
 }
+
+
+def mixed_history(long):
+    rows = []
+    turns = [
+        ("卧室的风水怎么看？", "床头避开东窗。", "先画出床和窗的位置。", "青梧临窗，留隙三寸。"),
+        ("今天想晒太阳。", "一起去东窗边坐坐吧。", None, None),
+        ("命盘怎么看？", "日柱天干是甲木。", "从日柱读起。", "碧木初生，根向幽泉。"),
+        ("下班了。", "辛苦啦，歇一会儿吧。", None, None),
+    ]
+    if long:
+        turns += [(f"第{i}次散步。", f"散步记录{i}。", None, None) for i in range(5, 22)]
+        turns.append(("再看下财运？", "财星透干。", "看时柱。", "石渠聚水。"))
+    for i, (question, answer, detail, quote) in enumerate(turns):
+        stamp = f"2026-12-20T17:{i:02d}:00Z"
+        rows.append(dict(id=f"mq{i}", role="user", content=question, citations=[], created_at=stamp))
+        rows.append(dict(id=f"ma{i}", role="assistant", content=answer, created_at=stamp,
+                         answer_mode="tianji" if detail else "renli", detail=detail,
+                         citations=[dict(book="验收青梧录", chapter="示例", source_kind="classic", quote=quote)] if quote else []))
+    return rows
 
 
 def hour_card(index):
@@ -180,6 +204,10 @@ class ChatFixture(BaseHTTPRequestHandler):
         self.json_reply(page)
 
     def do_GET(self):
+        if self.server.seeded_history in ("mixed", "paged") and urlsplit(self.path).path.endswith("/memory/search"):
+            query = parse_qs(urlsplit(self.path).query)["q"][0]
+            rows = mixed_history(self.server.seeded_history == "paged")
+            return self.json_reply(dict(messages=[dict(row, conversation_id="older") for row in rows if query in row["content"]]))
         if self.server.impressions and urlsplit(self.path).path == "/guigui/api/v1/impressions":
             return self.impressions()
         if "/images/" in self.path:
@@ -231,6 +259,8 @@ class ChatFixture(BaseHTTPRequestHandler):
         elif self.server.seeded_history and self.path.endswith("/conversations"):
             self.json_reply(dict(conversations=[dict(id="older", title="验收历史对话", created_at="", updated_at="")]))
         elif self.server.seeded_history and self.path.endswith("/conversations/older/messages"):
+            if self.server.seeded_history in ("mixed", "paged"):
+                return self.json_reply(dict(messages=mixed_history(self.server.seeded_history == "paged")))
             if self.server.seeded_history == "hours":
                 rows = []
                 for i in range(2):
@@ -373,7 +403,7 @@ class ChatFixture(BaseHTTPRequestHandler):
         elif self.path == "/history/seed":
             self.server.seeded_history = True
             self.json_reply(dict(ok=True))
-        elif self.path in ("/history/star", "/history/hours"):
+        elif self.path in ("/history/star", "/history/hours", "/history/mixed", "/history/paged"):
             self.server.seeded_history = self.path.split("/")[-1]
             self.json_reply(dict(ok=True))
         elif self.path == "/followup/large":
@@ -462,7 +492,7 @@ class ChatFixture(BaseHTTPRequestHandler):
         fingerprint = (content, body.get("image_jpeg"), body.get("image_jpegs"))
         if replay and self.server.turn_ids[key] != fingerprint:
             return self.json_reply({"error": {"code": "wrong_id", "message": "不同问题复用了消息 ID"}}, 409)
-        if content in ("cancel", "broken", "failed", "interrupt") and content in self.server.counts and not replay:
+        if content in ("cancel", "cancel in chat", "broken", "failed", "interrupt", RETRY_DESK) and content in self.server.counts and not replay:
             return self.json_reply({"error": {"code": "wrong_id", "message": "重试更换了消息 ID"}}, 409)
         self.server.turn_ids[key] = fingerprint
         if self.server.birth_mode in ("empty", "unknown") and (
@@ -530,7 +560,7 @@ class ChatFixture(BaseHTTPRequestHandler):
             return self.json_reply(reply)
         if self.server.resume_mode and len(self.server.resume_posts) > 1:
             return self.json_reply(reply)
-        if (replay and "shape_context" not in body) or content in ("next", "chart visit"):
+        if (replay and "shape_context" not in body and content != RETRY_DESK) or content in ("next", "chart visit"):
             return self.json_reply(reply)  # Legacy content negotiation + same-ID replay.
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -547,17 +577,28 @@ class ChatFixture(BaseHTTPRequestHandler):
 
         try:
             self.wfile.write(b": heartbeat\r\n\r\n")
-            if self.server.resume_mode == "stop" or content in ("cancel", "stopthinking"):
+            if self.server.resume_mode == "stop" or content in ("cancel", "cancel in chat", "stopthinking"):
                 self.server.active_cancel = f"{self.path}/{key}/cancel"
             event("start", {"client_id": key})
             if self.server.resume_mode:
                 if self.server.resume_mode in ("stop", "manual"):
-                    event("delta", {"text": "已收到的前半段"})
+                    event("delta", {"text": "已收到的前半段", "answer_mode": "renli"})
                 else:
                     event("progress", {"phase": "chart"})
                 self.server.disconnect.wait(60)
                 return
             if content in MODE_REPLIES:
+                if content == RETRY_DESK:
+                    if replay:
+                        event("done", reply)  # A successful replay has no delta.
+                    else:
+                        event("delta", {"text": text[:5], "answer_mode": mode})
+                        self.server.thinking_gates["done"].wait(60)  # EOF while reading in 人理.
+                    return
+                if content == EARLY_CHART:
+                    event("progress", {"phase": "chart", "answer_mode": mode})
+                    if not self.server.thinking_gates["text"].wait(60):
+                        return
                 if content == "这间房的风水怎么样？":
                     event("progress", {"phase": "understanding"})
                     if not self.server.thinking_gates["text"].wait(40):
@@ -568,7 +609,7 @@ class ChatFixture(BaseHTTPRequestHandler):
                 if content == "最近财运怎么样？":
                     event("progress", {"phase": "chart", "answer_mode": mode})
                 event("delta", {"text": text[:4], "answer_mode": mode})
-                if content == "这间房的风水怎么样？" and not self.server.thinking_gates["done"].wait(40):
+                if content in ("这间房的风水怎么样？", EARLY_CHART) and not self.server.thinking_gates["done"].wait(60):
                     return
                 event("delta", {"text": text[4:]})
                 event("done", reply)
@@ -619,7 +660,10 @@ class ChatFixture(BaseHTTPRequestHandler):
                 assistant.update(content=answer, citations=[])
                 width = 75 if self.server.followup_large and ordinal == 0 else 34
                 for offset in range(0, len(answer), width):
-                    event("delta", {"text": answer[offset:offset+width]})
+                    chunk = {"text": answer[offset:offset+width]}
+                    if offset == 0:
+                        chunk["answer_mode"] = "renli"
+                    event("delta", chunk)
                     if offset == 0:
                         self.trace_followup("first_delta", ordinal)
                     time.sleep(0.045)
@@ -656,7 +700,7 @@ class ChatFixture(BaseHTTPRequestHandler):
                 first = "子月看戊土，先辨寒暖。"
                 last = "还要结合原局看火有无根气。"
                 assistant.update(content=first + last, citations=[sources[0]])
-                event("delta", {"text": first})
+                event("delta", {"text": first, "answer_mode": "tianji" if content.startswith("子月") else "renli"})
                 # A stale status must never re-expand the character over visible text.
                 event("progress", {"phase": "composing"})
                 if gates["done"].wait(90):
@@ -669,13 +713,16 @@ class ChatFixture(BaseHTTPRequestHandler):
                     self.server.active_cancel = None
                     event("done", reply)
                 return
-            event("delta", {"text": "第一段到了🌧️"})
+            opening = {"text": "第一段到了🌧️"}
+            if content in ("scroll", "cancel in chat"):
+                opening["answer_mode"] = "renli"
+            event("delta", opening)
             if content in ("broken", "interrupt"):
                 return  # EOF without a done event.
             if content == "failed":
                 event("error", {"status": 503, "error": {"code": "busy", "message": "测试服务暂忙"}})
                 return
-            if content == "cancel":
+            if content in ("cancel", "cancel in chat"):
                 time.sleep(12)
                 if self.server.active_cancel == f"{self.path}/{key}/cancel":
                     self.server.active_cancel = None

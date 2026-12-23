@@ -14,6 +14,15 @@ struct GuiguiCitation: Codable, Hashable {
 
 enum GuiguiAnswerMode: String, Decodable {
     case renli, tianji
+
+    // Only old professional records need a fallback. No inference from ordinary
+    // reply text, the user's keywords or the current viewing surface.
+    static func stored(_ mode: Self?, detail: String?, citations: [GuiguiCitation]) -> Self? {
+        if let mode { return mode }
+        if detail?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ||
+            citations.contains(where: \.isRule) { return .tianji }
+        return nil
+    }
 }
 
 struct GuiguiThinkingProgress: Decodable, Equatable {
@@ -109,7 +118,7 @@ struct GuiguiMessage: Decodable, Identifiable {
     let id: String
     let role: String
     let content: String
-    let answerMode: GuiguiAnswerMode?
+    var answerMode: GuiguiAnswerMode?
     let clientID: String?
     let detail: String?
     let citations: [GuiguiCitation]
@@ -137,11 +146,11 @@ struct GuiguiMessage: Decodable, Identifiable {
         id = try fields.decode(String.self, forKey: .id)
         role = try fields.decode(String.self, forKey: .role)
         content = try fields.decode(String.self, forKey: .content)
-        // Older servers and unknown future modes must leave the reading surface alone.
-        answerMode = try? fields.decode(GuiguiAnswerMode.self, forKey: .answer_mode)
         clientID = try fields.decodeIfPresent(String.self, forKey: .client_id)
         detail = try fields.decodeIfPresent(String.self, forKey: .detail)?.trimmingCharacters(in: .whitespacesAndNewlines)
         citations = try fields.decode([GuiguiCitation].self, forKey: .citations)
+        let mode = try? fields.decode(GuiguiAnswerMode.self, forKey: .answer_mode)
+        answerMode = role == "assistant" ? GuiguiAnswerMode.stored(mode, detail: detail, citations: citations) : nil
         created_at = try fields.decode(String.self, forKey: .created_at)
         // The legacy image_id repeats the first entry in image_ids.
         if let ids = try fields.decodeIfPresent([String].self, forKey: .image_ids), !ids.isEmpty {
@@ -161,6 +170,16 @@ struct GuiguiMemoryItem: Decodable, Identifiable {
     let role: String
     let content: String
     let conversation_id: String
+    let client_id: String?
+    var answer_mode: String?
+    private let detail: String?
+    private let citations: [GuiguiCitation]?
+
+    var answerMode: GuiguiAnswerMode? {
+        guard role == "assistant" else { return nil }
+        return GuiguiAnswerMode.stored(answer_mode.flatMap(GuiguiAnswerMode.init),
+                                       detail: detail, citations: citations ?? [])
+    }
 }
 
 struct GuiguiConversation: Decodable, Identifiable {

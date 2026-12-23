@@ -110,7 +110,7 @@ final class SessionProtocol: URLProtocol {
     }
     static let profile = OSAllocatedUnfairLock<ProfileReply>(initialState: .empty)
     static let posts = OSAllocatedUnfairLock<[Data]>(initialState: [])
-    enum Delivery { case disconnected, completed, unavailable, pending(XCTestExpectation) }
+    enum Delivery { case disconnected, completed, unavailable, pending(XCTestExpectation), events(String) }
     static let delivery = OSAllocatedUnfairLock<Delivery>(initialState: .unavailable)
     static let cancelReply = OSAllocatedUnfairLock<Bool?>(initialState: nil)
     static let impressions = OSAllocatedUnfairLock<[(Int, String)]>(initialState: [])
@@ -138,6 +138,7 @@ final class SessionProtocol: URLProtocol {
         let url = request.url!
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer renewal-test")
         var status = 200
+        var headers: [String: String]?
         let body: String
         switch url.lastPathComponent {
         case "me":
@@ -197,6 +198,13 @@ final class SessionProtocol: URLProtocol {
             }
         case "resume-fixture" where request.httpMethod == "DELETE", "logout" where request.httpMethod == "POST":
             body = #"{"ok":true}"#
+        case "search" where request.httpMethod == "GET":
+            body = """
+            {"messages":[
+                {"id":"protected","conversation_id":"fixture","role":"assistant","content":"合成回答","answer_mode":"tianji"},
+                {"id":"normal","conversation_id":"fixture","role":"assistant","content":"正常聊天","answer_mode":"renli"}
+            ]}
+            """
         case "messages" where request.httpMethod == "GET":
             body = """
             {"messages":[
@@ -208,6 +216,9 @@ final class SessionProtocol: URLProtocol {
         case "messages" where request.httpMethod == "POST":
             capturePost()
             switch Self.delivery.withLock({ $0 }) {
+            case .events(let frames):
+                headers = ["Content-Type": "text/event-stream"]
+                body = frames
             case .pending(let posted):
                 posted.fulfill()
                 return
@@ -228,7 +239,7 @@ final class SessionProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
         }
-        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -282,6 +293,143 @@ final class SessionRenewalTests: XCTestCase {
     func requestBodies() throws -> [[String: Any]] {
         try SessionProtocol.posts.withLock { $0 }.map {
             try XCTUnwrap(JSONSerialization.jsonObject(with: $0) as? [String: Any])
+        }
+    }
+
+    func testTianjiSurvivesDisconnectReturnAndModeLessReplay() async throws {
+        try await withChat { store in
+            let thread = GuiguiConversation(id: "fixture", title: "测试", created_at: "", updated_at: "")
+            await store.open(thread)
+            SessionProtocol.delivery.withLock {
+                $0 = .events("""
+                event: progress
+                data: {"phase":"reading","sources":[{"book":"合成书","chapter":"合成章"}]}
+
+                event: delta
+                data: {"text":"保密片段","answer_mode":"tianji"}
+
+                \n
+                """)
+            }
+            let checking = store.chat.$pendingMode.sink { mode in
+                if mode == .tianji {
+                    // @Published emits immediately before assignment, while the
+                    // preceding unclassified reading phase is still on screen.
+                    XCTAssertEqual(store.chat.renliProgress?.phase, .reading)
+                    XCTAssertNil(store.chat.renliProgress?.sources)
+                    store.chat.keepReading()
+                }
+            }
+            await store.send(question: "合成问题")
+            checking.cancel()
+            XCTAssertEqual(store.chat.displayMode, .tianji)
+            store.chat.show(.renli)
+            XCTAssertEqual(store.chat.pendingMode, .tianji)
+            XCTAssertEqual(store.streaming.text, "保密片段")
+            XCTAssertNotNil(store.failedDraft)
+            store.draft = "下一问"
+            store.draftImages = [Data([4, 5])]
+            SessionProtocol.delivery.withLock { $0 = .completed }
+            await store.send(retrying: true)
+            XCTAssertEqual(store.messages.last?.answerMode, .tianji)
+            XCTAssertNil(store.chat.pendingMode)
+            XCTAssertTrue(store.chat.openTianji("a"))
+            XCTAssertEqual(store.draft, "下一问")
+            XCTAssertEqual(store.draftImages, [Data([4, 5])])
+            let posts = try self.requestBodies()
+            XCTAssertEqual(posts.count, 2)
+            XCTAssertEqual(posts.first?["client_id"] as? String, posts.last?["client_id"] as? String)
+            store.chat.show(.renli)
+            store.startNew()
+            SessionProtocol.addedHistory.withLock {
+                $0 = #",{"id":"a","role":"assistant","content":"已完成","citations":[],"created_at":""}"#
+            }
+            await store.open(thread)
+            XCTAssertEqual(store.messages.last?.answerMode, .tianji)
+            store.chat.clear()
+            await store.open(thread)
+            XCTAssertNil(store.messages.last?.answerMode)
+        }
+    }
+
+    func testProfessionalProgressIsNotReopenedAfterAManualReturn() async throws {
+        try await withChat { store in
+            await store.open(GuiguiConversation(id: "fixture", title: "测试", created_at: "", updated_at: ""))
+            SessionProtocol.delivery.withLock {
+                $0 = .events("""
+                event: progress
+                data: {"phase":"reading","answer_mode":"tianji"}
+
+                event: delta
+                data: {"text":"首段"}
+
+                event: delta
+                data: {"text":"续段","answer_mode":"tianji"}
+
+                event: done
+                data: {"user_message":{"id":"u","role":"user","content":"问题","citations":[],"created_at":""},"message":{"id":"a","role":"assistant","content":"回退回答","answer_mode":"renli","citations":[],"created_at":""}}
+
+                \n
+                """)
+            }
+            let first = store.streaming.$text.filter { $0 == "首段" }.sink { _ in
+                XCTAssertEqual(store.chat.displayMode, .tianji)
+                store.chat.show(.renli)
+                XCTAssertNil(store.chat.renliProgress)
+            }
+            await store.send(question: "问题")
+            first.cancel()
+            XCTAssertEqual(store.chat.displayMode, .renli)
+            XCTAssertEqual(store.messages.last?.id, "a")
+            XCTAssertEqual(store.messages.last?.answerMode, .tianji)
+        }
+    }
+
+    func testSearchHitRefreshesMissingTurnWithoutLosingDraftOrOpeningLatest() async throws {
+        try await withChat { store in
+            let thread = GuiguiConversation(id: "fixture", title: "测试", created_at: "", updated_at: "")
+            await store.open(thread)
+            store.draft = "保留草稿"
+            let hits = try await store.searchMemory("合成")
+            XCTAssertEqual(hits.map(\.answerMode), [.tianji, .renli])
+            SessionProtocol.addedHistory.withLock {
+                $0 = """
+                ,{"id":"q","role":"user","content":"问题","citations":[],"created_at":""},
+                {"id":"protected","role":"assistant","content":"合成回答","citations":[],"created_at":""},
+                {"id":"other","role":"user","content":"后一个问题","citations":[],"created_at":""},
+                {"id":"normal","role":"assistant","content":"正常聊天","citations":[],"created_at":""}
+                """
+            }
+            let id = try XCTUnwrap(hits.first?.id)
+            await store.chat.open(thread, store: store, targetAnswer: id)
+            XCTAssertTrue(store.chat.openTianji(id))
+            XCTAssertEqual(store.chat.starPosition.past, "q")
+            XCTAssertEqual(store.messages.first(where: { $0.id == id })?.answerMode, .tianji)
+            XCTAssertEqual(store.draft, "保留草稿")
+        }
+    }
+
+    func testMemoryJumpWhileSendingRequiresOnlyTianjiAnswersToBeLocal() async throws {
+        try await withChat { store in
+            let thread = GuiguiConversation(id: "fixture", title: "测试", created_at: "", updated_at: "")
+            for synced in [false, true] {
+                if synced {
+                    SessionProtocol.addedHistory.withLock {
+                        $0 = #",{"id":"protected","role":"assistant","content":"合成回答","answer_mode":"tianji","citations":[],"created_at":""}"#
+                    }
+                }
+                await store.open(thread)
+                let posted = self.expectation(description: "Waiting for done")
+                SessionProtocol.delivery.withLock { $0 = .pending(posted) }
+                let job = Task { await store.send(question: "问题") }
+                await self.fulfillment(of: [posted], timeout: 4)
+                let hits = try await store.searchMemory("合成")
+                XCTAssertTrue(store.sending)
+                XCTAssertEqual(hits.map(store.chat.canOpenMemory), [synced, true])
+                if synced { XCTAssertTrue(store.chat.openTianji("protected")) }
+                store.chat.clear()
+                await job.value
+            }
         }
     }
 
