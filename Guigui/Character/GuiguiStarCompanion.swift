@@ -1,8 +1,8 @@
 import SwiftUI
 
-private extension GuiguiAction {
-    // Inclusive, zero-based frame numbers from the bundled 24 fps clips.
-    var starFrames: [Int] {
+extension GuiguiAction {
+    // Inclusive, zero-based frame numbers from the authored 24 fps clips.
+    private var starFrames: [Int] {
         switch self {
         case .idle: return Array(0...120)
         case .look: return Array(18...138)
@@ -27,7 +27,7 @@ private extension GuiguiAction {
         return (indices, .seconds(flight / Double(count)))
     }
 
-    static func response(to topic: String) -> Self {
+    fileprivate static func response(to topic: String) -> Self {
         if topic == "心境安顿" || topic.contains("调养") { return .fan }
         if topic == "人际往来" || topic.contains("避忌") { return .knock }
         if topic == "择日择时" || topic == "穿搭器物" || topic.contains("情缘") || topic.contains("考运") {
@@ -167,6 +167,10 @@ struct GuiguiStarCompanion: View {
                     .accessibilityAction { wave() }
             }
         }
+        .onReceive(GuiguiActionPack.shared.$isInstalled) { installed in
+            // Reduced Motion may have finished its task with a single downloaded pose.
+            if !installed, frame?.action == .knock { frame = nil }
+        }
         .onChange(of: cue, initial: true) { _, next in playback.receive(next) }
         .task(id: playback.taskCue) { [request = playback.taskCue] in
             if let request { await play(request) }
@@ -219,12 +223,12 @@ struct GuiguiStarCompanion: View {
     private func play(_ cue: StarCue) async {
         guard !Task.isCancelled, playback.taskCue == cue else { return }
         let actions = playback.sequence(for: cue, topic: topic)
+        let pack = GuiguiActionPack.shared
         // Warm only the first pose while the empty stage is covered. Never
         // advance the hidden animation or replace a pose when resuming.
         if actions.isEmpty {
             if !enabled, frame == nil,
-               let url = Bundle.main.url(forResource: GuiguiAction.idle.rawValue, withExtension: "webp",
-                                         subdirectory: "GuiguiCharacterAssets/clips"),
+               let url = pack.clipURL(GuiguiAction.idle.rawValue),
                let image = await decoder.image(url, at: 0), !Task.isCancelled {
                 frame = Sprite(image: image, action: .idle, progress: 0, right: false)
             }
@@ -233,23 +237,34 @@ struct GuiguiStarCompanion: View {
         let right = playback.facingRight
         let clock = ContinuousClock()
         var deadline = clock.now
-        for (position, action) in actions.enumerated() {
-            guard let url = Bundle.main.url(forResource: action.rawValue, withExtension: "webp",
-                                            subdirectory: "GuiguiCharacterAssets/clips") else { return }
+        func render(_ action: GuiguiAction, last: Bool) async -> Bool {
+            guard let url = pack.clipURL(action.rawValue) else { return false }
             let (indices, period) = action.samples(right: right, reduced: cue.reduced)
-            let last = position == actions.count - 1
-            if action == .air { playback.flight = cue }
             repeat {
                 for (tick, index) in indices.enumerated() {
                     guard !Task.isCancelled, let image = await decoder.image(url, at: index),
-                          !Task.isCancelled else { return }
+                          !Task.isCancelled, action != .knock || pack.isInstalled else { return false }
                     let progress = CGFloat(tick) / CGFloat(max(1, indices.count - 1))
                     frame = Sprite(image: image, action: action, progress: progress, right: right)
-                    if cue.reduced && last { return }
+                    if cue.reduced && last { return true }
                     deadline = max(deadline + period, clock.now)
-                    do { try await clock.sleep(until: deadline) } catch { return }
+                    do { try await clock.sleep(until: deadline) } catch { return false }
                 }
             } while last
+            return true
+        }
+
+        for (position, action) in actions.enumerated() {
+            let last = position == actions.count - 1
+            if action == .air { playback.flight = cue }
+            // Resolve each clip at playback time. A replacement owns its frame
+            // interval, pose and accessibility feedback, including in reduced motion.
+            var candidate: GuiguiAction? = action.resolved(packInstalled: pack.isInstalled)
+            while let current = candidate {
+                if await render(current, last: last) { break }
+                guard !Task.isCancelled else { return }
+                candidate = current.fallback ?? (last && current != .idle ? .idle : nil)
+            }
             if action == .air {
                 playback.flight = nil
                 if playback.taskCue != cue { return }

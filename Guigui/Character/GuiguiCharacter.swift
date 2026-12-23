@@ -1,3 +1,4 @@
+import Combine
 import ImageIO
 import SwiftUI
 import UIKit
@@ -5,24 +6,31 @@ import UIKit
 enum GuiguiAction: String {
     case idle = "01", look = "03", wave = "04", fan = "15", run = "44", knock = "45"
     case land = "48", thinking = "74", celebrate = "76", air = "110", recording = "113"
+
+    var fallback: Self? { self == .knock ? .wave : nil }
+
+    func resolved(packInstalled: Bool) -> Self {
+        packInstalled ? self : (fallback ?? self)
+    }
 }
 
 private struct AnimationCatalog: Decodable {
     let fps: Int
-    let actions: [Clip]
-    struct Clip: Decodable {
-        let id: String
-        let file: String
-        let tapName: String
-    }
 }
 
 struct GuiguiTouchDeck {
-    private let ids: [String]
+    private var ids: [String]
     private var remaining: [String] = []
     private var last: String?
 
     init(ids: [String]) { self.ids = ids }
+
+    mutating func update(ids: [String]) -> Bool {
+        guard self.ids != ids else { return false }
+        self.ids = ids
+        remaining.removeAll()
+        return true
+    }
 
     mutating func reserve(excluding missing: Set<String>) -> String? {
         remaining.removeAll { missing.contains($0) }
@@ -36,7 +44,8 @@ struct GuiguiTouchDeck {
     }
 
     mutating func displayed(_ id: String) {
-        if remaining.last == id { remaining.removeLast(); last = id }
+        if remaining.last == id { remaining.removeLast() }
+        last = id
     }
 }
 
@@ -221,6 +230,8 @@ final class GuiguiCharacterController: ObservableObject {
     private let decoder = FrameDecoder()
     private let displayTarget = DisplayTarget()
     private let surfaces = NSHashTable<CharacterSurface>.weakObjects()
+    private let pack = GuiguiActionPack.shared
+    private var packChanges: AnyCancellable?
     private var deck: GuiguiTouchDeck
     private var unavailable: Set<String> = []
     private var displayLink: CADisplayLink?
@@ -256,7 +267,11 @@ final class GuiguiCharacterController: ObservableObject {
     private var deadline: CFTimeInterval?
 
     init() {
-        deck = GuiguiTouchDeck(ids: library?.catalog.actions.map(\.id) ?? [])
+        deck = GuiguiTouchDeck(ids: pack.availableIDs)
+        packChanges = pack.$isInstalled.dropFirst().sink { [weak self] _ in
+            // @Published sends before the pack's new URLs are visible.
+            Task { @MainActor in self?.refreshPack() }
+        }
         displayTarget.owner = self
         let center = NotificationCenter.default
         for (notification, visible) in [(UIApplication.didBecomeActiveNotification, true),
@@ -292,8 +307,23 @@ final class GuiguiCharacterController: ObservableObject {
         }
     }
 
-    func perform(_ action: GuiguiAction) {
-        guard !thinking, !unavailable.contains(action.rawValue) else { return }
+    private func refreshPack() {
+        let ids = pack.availableIDs
+        guard deck.update(ids: ids) else { return }
+        unavailable.removeAll()
+        guard !ids.contains(playback.id) else { return }
+        // Invalidate queued frames and any in-flight read from the removed pack.
+        if let fallback = GuiguiAction(rawValue: playback.id)?.fallback {
+            begin(.reaction(fallback), soften: true)
+        } else {
+            begin(thinking ? .thinking : .idle, soften: true)
+        }
+    }
+
+    func perform(_ requested: GuiguiAction) {
+        guard !thinking else { return }
+        refreshPack()
+        let action = requested.resolved(packInstalled: pack.isInstalled)
         if playback == .finishingThought { afterThought = action; return }
         if case .touch = playback { return }
         guard playback != .reaction(action) else { return }
@@ -301,6 +331,7 @@ final class GuiguiCharacterController: ObservableObject {
     }
 
     func performTouch() {
+        refreshPack()
         guard let id = deck.reserve(excluding: unavailable) else { return }
         // Coalesce taps while the first frame is loading; after it actually plays,
         // another tap draws the next action immediately, even in the middle of a clip.
@@ -321,16 +352,29 @@ final class GuiguiCharacterController: ObservableObject {
         refill()
     }
 
+    private func skipUnavailable() {
+        unavailable.insert(playback.id)
+        if case .touch = playback, let next = deck.reserve(excluding: unavailable) {
+            begin(.touch(next), soften: true)
+        } else if case .reaction(let action) = playback, let fallback = action.fallback {
+            begin(.reaction(fallback), soften: true)
+        } else if playback != .idle {
+            begin(.idle, soften: true)
+        }
+    }
+
     private func refill() {
         guard foreground, surfaces.anyObject != nil, !reading, buffer.count <= 2,
-              let library, !unavailable.contains(playback.id),
-              let clip = library.catalog.actions.first(where: { $0.id == playback.id }) else { return }
+              library != nil else { return }
         if let frameCount, nextIndex >= frameCount {
             guard playback.loops else { return }
             nextIndex = 0
         }
+        guard !unavailable.contains(playback.id), let url = pack.clipURL(playback.id) else {
+            if playback != .idle || !unavailable.contains(playback.id) { skipUnavailable() }
+            return
+        }
         let ticket = generation, start = nextIndex
-        let url = library.directory.appendingPathComponent(clip.file)
         // The first read is short to minimize touch latency. Subsequent batches
         // keep at most six ready frames, independent of catalog and clip length.
         let amount = buffer.isEmpty && firstFrame ? 1 : 4
@@ -341,12 +385,7 @@ final class GuiguiCharacterController: ObservableObject {
             reading = false
             guard ticket == generation else { refill(); return }
             guard let batch, let last = batch.frames.last else {
-                unavailable.insert(clip.id)
-                if case .touch = playback, let next = deck.reserve(excluding: unavailable) {
-                    begin(.touch(next), soften: true)
-                } else if playback != .idle {
-                    begin(.idle, soften: true)
-                }
+                skipUnavailable()
                 return
             }
             frameCount = batch.total

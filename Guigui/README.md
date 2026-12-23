@@ -127,6 +127,10 @@ python3 UITests/account_service_fixture.py --port 19738 --runner-env "$runner_en
 
 ## 随包资源
 
-[动作清单](Character/GuiguiCharacterAssets/animations.json) 对应 [114 个离线 WebP](Character/GuiguiCharacterAssets/clips/)，共约 630 MiB。动画按编号读取，待机使用 01，思考使用 74。保留文件夹结构和[角色素材署名与许可](Character/GuiguiCharacterAssets/ASSET-LICENSE.md)。历法、地理资料和字体分别见 [lunar](CalendarResources/lunar-MIT-LICENSE.txt)、[GeoNames](CalendarResources/GeoNames-LICENSE.txt) 和 [字体许可](Shape/Resources/natal-sky-type-LICENSE.txt)。
+[动作清单](Character/GuiguiCharacterAssets/animations.json) 保留 [114 个原始 WebP](Character/GuiguiCharacterAssets/clips/)。[构建脚本](Character/pack_actions.py) 仅将 01、03、04、15、44、48、74、76、110 和 113 复制到应用，约 56 MB，同时生成扩展文件大小和 SHA-256 清单。未安装完整包时，天机用挥手回应原先的敲击场景。
+
+设置 → 癸癸的动作 → 下载完整动作包。通过[独立静态地址](https://github.com/doyoulikelin-wq/Luis_alg/blob/main/SERVER.md#癸癸动作下载)补齐 104 个动作，另需约 605 MB。每个文件校验后才保存，暂停或中断后从未完成的文件继续。下载完成后即可离线使用全部 114 个动作，移除后保留内置的 10 个。保留[角色素材署名与许可](Character/GuiguiCharacterAssets/ASSET-LICENSE.md)。
+
+历法、地理资料和字体分别见 [lunar](CalendarResources/lunar-MIT-LICENSE.txt)、[GeoNames](CalendarResources/GeoNames-LICENSE.txt) 和 [字体许可](Shape/Resources/natal-sky-type-LICENSE.txt)。
 
 App 的 [taoniq-engine.js](Shape/Resources/taoniq-engine.js) 内嵌参数，Luis_alg 的形状引擎从单独的 JSON 加载参数。修改两端共用算法时，请分别运行本目录测试与 Luis_alg 的形状测试。

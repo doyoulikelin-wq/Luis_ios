@@ -27,11 +27,17 @@ targets:
       - CalendarResources
       - Shared
       - path: Character
-        excludes: ["GuiguiCharacterAssets"]
-      - path: Character/GuiguiCharacterAssets
-        type: folder
-        buildPhase: resources
+        excludes: ["GuiguiCharacterAssets", "pack_actions.py"]
       - Artwork
+    preBuildScripts:
+      - name: Bundle core character actions
+        script: /usr/bin/python3 -B "$SRCROOT/Character/pack_actions.py"
+        inputFiles:
+          - $(SRCROOT)/Character/pack_actions.py
+          - $(SRCROOT)/Character/GuiguiCharacterAssets
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GuiguiCharacterAssets
+        basedOnDependencyAnalysis: false
     dependencies:
       - target: GuiguiIsland
         embed: true

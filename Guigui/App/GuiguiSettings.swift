@@ -100,6 +100,8 @@ struct GuiguiSettings: View {
                         if let replayGuide {
                             Button("回看使用指引", action: replayGuide).accessibilityIdentifier("settings.guide")
                         }
+                        NavigationLink("癸癸的动作") { GuiguiActionPackView() }
+                            .accessibilityIdentifier("settings.actions")
                         Button("桌面小组件") { showingWidgetGuide = true }
                             .accessibilityIdentifier("settings.widgetGuide")
                         Button("癸癸眼中的我") {
@@ -693,5 +695,67 @@ private struct GuiguiArchive: View {
             await store.open(conversation)
             if store.thread?.id == conversation.id { openChat() }
         }
+    }
+}
+
+private struct GuiguiActionPackView: View {
+    @ObservedObject private var pack = GuiguiActionPack.shared
+    @EnvironmentObject private var character: GuiguiCharacterController
+    @State private var confirmRemoval = false
+
+    private func size(_ bytes: Int) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    }
+
+    var body: some View {
+        List {
+            GuiguiCharacterView(controller: character)
+                .frame(width: 132, height: 142).frame(maxWidth: .infinity)
+                .listRowBackground(GuiguiStyle.stage)
+            Section {
+                LabeledContent("当前可用", value: "\(pack.availableIDs.count) 个动作")
+                    .accessibilityIdentifier("actions.count")
+            } footer: {
+                Text(pack.isInstalled ? "轻点癸癸，看看她的下一个动作。" : "内置 10 个常用动作。下载后，轻点癸癸就能看到更多动作。")
+            }
+            Section {
+                if pack.isDownloading || (pack.downloaded > 0 && !pack.isInstalled) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        ProgressView(value: Double(pack.downloaded), total: Double(pack.totalSize))
+                        Text("\(size(pack.downloaded)) / \(size(pack.totalSize))")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                if pack.isDownloading {
+                    Button("暂停下载") { pack.pause() }.accessibilityIdentifier("actions.pause")
+                } else if !pack.isInstalled {
+                    Button {
+                        pack.start()
+                    } label: {
+                        Label(pack.downloaded == 0 ? "下载完整动作包" : "继续下载", systemImage: "arrow.down.circle")
+                    }.accessibilityIdentifier("actions.download")
+                } else {
+                    Label("完整动作包已下载", systemImage: "checkmark.circle")
+                        .accessibilityIdentifier("actions.installed")
+                }
+                if let issue = pack.issue { Text(issue).font(.footnote).foregroundStyle(.secondary) }
+                if !pack.isDownloading && pack.downloaded > 0 {
+                    Button(pack.isInstalled ? "移除完整动作包" : "清除已下载内容", role: .destructive) {
+                        confirmRemoval = true
+                    }.accessibilityIdentifier("actions.remove")
+                }
+            } header: {
+                Text("完整动作包 · \(pack.totalCount) 个动作")
+            } footer: {
+                Text(pack.isInstalled ? "占用 \(size(pack.downloaded))。移除后保留 10 个内置动作。"
+                     : "还需下载 \(size(pack.totalSize - pack.downloaded))，建议连接无线局域网。下载完成后可离线使用。")
+            }
+        }
+        .guiguiListBackground()
+        .navigationTitle("癸癸的动作").navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("移除下载的动作？", isPresented: $confirmRemoval, titleVisibility: .visible) {
+            Button("移除下载内容", role: .destructive) { pack.remove() }
+            Button("取消", role: .cancel) {}
+        } message: { Text("仍可使用 10 个内置动作，之后可以重新下载。") }
     }
 }
