@@ -1,7 +1,7 @@
 import SwiftUI
 
 private enum GuiguiSheet: String, Identifiable {
-    case settings, history, birth, createProfile, dayMaster, widgetGuide
+    case settings, history, birth, createProfile, dayMaster, widgetGuide, impressions
     var id: Self { self }
 }
 
@@ -61,12 +61,16 @@ struct GuiguiHome: View {
             let attached = store.shapeCandidate?.mode == "explicit"
             let photoAttached = !store.draftImages.isEmpty || photoTask != nil
             let showSuggestions = !photoAttached && dictation.status == nil && !dictation.isActive && !chat && !focused && store.draft.isEmpty && !attached
+            let welcome = showSuggestions && !starChat && store.impressions.preview?.hasEntry == true
+                ? store.impressions.preview : nil
+            let welcomeHeight: CGFloat = welcome == nil ? 0 : (welcome?.greeting == nil ? 44 : 88)
             let lineHeight = min(68, max(44, suggestionHeight))
             let fieldHeight = !focused && store.draft.isEmpty ? min(132, homeFieldHeight) : homeFieldHeight
             let inputHeight = min(h * 0.39, max(84, fieldHeight + (focused ? 26 : 0)))
             let photoHeight: CGFloat = store.draftImages.count >= 3 && photoTask == nil ? 88 : 64
             let mediaHeight: CGFloat = (photoAttached ? photoHeight : 0) + (dictation.status == nil ? 0 : 44)
-            let homePanelHeight = inputHeight + mediaHeight + 24 + (attached ? 44 : 0) + (showSuggestions ? 3 * lineHeight + 6 : 0)
+            let homePanelHeight = inputHeight + mediaHeight + 24 + welcomeHeight
+                + (attached ? 44 : 0) + (showSuggestions ? 3 * lineHeight + 6 : 0)
             let headerH = thinking ? min(450, h * 0.51) : chat ? min(146, h * 0.29) : max(54, h - homePanelHeight)
             let captionH = min(captionSpace, headerH * 0.45)
             let inkUnit = min(24, (w - 34) / 17.2)
@@ -121,7 +125,7 @@ struct GuiguiHome: View {
                                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.32), value: thinking)
                             if chat {
                                 // The first reply can arrive while the large character is still moving up.
-                                GuiguiTranscript(onShape: restoreShape, covered: starChat,
+                                GuiguiTranscript(onShape: restoreShape, onImpressions: openImpressions, covered: starChat,
                                                  followsBottom: $followsBottom, nearBottom: $nearBottom)
                                     .layoutPriority(1)
                                     .transition(reduceMotion ? .identity : .asymmetric(
@@ -129,6 +133,7 @@ struct GuiguiHome: View {
                                         removal: .opacity))
                             }
                             if showSuggestions && !starChat {
+                                if let welcome { impressionWelcome(welcome) }
                                 GuiguiQuickEntries(prompts: $prompts, star: false, rowHeight: lineHeight, onChart: openDayMaster)
                                     .padding(.top, 5).padding(.horizontal, 20)
                                     .background(ChatInk.surface)
@@ -187,7 +192,7 @@ struct GuiguiHome: View {
                                 .animation(reduceMotion ? nil : .easeOut(duration: 0.26), value: thinking)
                                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: chat)
                         }
-                        if showSuggestions && !chat {
+                        if showSuggestions && !chat && welcome?.greeting == nil {
                             let bottom = compactY + 182 * roleScale
                             if headerH - bottom > 44 {
                                 Text("今天过得怎么样？")
@@ -398,6 +403,7 @@ struct GuiguiHome: View {
                     .disabled(savingGuide)
                     .interactiveDismissDisabled(savingGuide)
             case .history: GuiguiHistory()
+            case .impressions: GuiguiImpressionSheet()
             case .settings:
                 GuiguiSettings(island: island, enterManagement: {
                     guard store.session?.role == "admin" else { return }
@@ -447,8 +453,17 @@ struct GuiguiHome: View {
         }
     }
 
+    private var previewTarget: String? {
+        guard !showingRipple, !starChat, guide == nil, sheet == nil, !store.sending, !store.loadingMessages,
+              store.failedDraft == nil else { return nil }
+        return store.messages.last?.id ?? "home"
+    }
+
     private var conversation: some View {
         presentedHome
+        .task(id: previewTarget) {
+            if previewTarget != nil { await store.impressions.refresh() }
+        }
         .onChange(of: store.selection) { _, _ in starPosition = GuiguiStarPosition() }
         .onChange(of: focused) { _, editing in
             if editing { store.chat.keepReading() }
@@ -489,10 +504,14 @@ struct GuiguiHome: View {
         .onChange(of: store.session?.username, initial: true) { _, name in
             prompts = name.map { GuiguiQuickPrompts(username: $0) }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in prompts?.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            prompts?.refresh()
+            if previewTarget != nil { Task { await store.impressions.refresh() } }
+        }
         .onChange(of: scene) { _, phase in
             if phase == .active {
                 prompts?.refresh()
+                if previewTarget != nil { Task { await store.impressions.refresh() } }
                 syncIsland()
             }
             else if phase == .background, store.canReadBirth, store.islandEnabled { island.showCompanionPose() }
@@ -560,6 +579,60 @@ struct GuiguiHome: View {
         sheet = .birth
     }
 
+    private func openImpressions() {
+        focused = false
+        store.impressions.prepare()
+        sheet = .impressions
+    }
+
+    private var welcomeVisible: Bool {
+        guard scene == .active, previewTarget != nil, !showingShape, !companionExpanded,
+              !askIsland, store.error == nil else { return false }
+        // A system picker or the app-level ripple sheet can also cover this screen.
+        let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }?.keyWindow
+        guard let root = window?.rootViewController else { return false }
+        return root.presentedViewController == nil || root.presentedViewController?.isBeingDismissed == true
+    }
+
+    private func impressionWelcome(_ preview: GuiguiImpressions.Preview) -> some View {
+        VStack(spacing: 0) {
+            if let greeting = preview.greeting {
+                Text(verbatim: greeting)
+                    .font(.custom("GuiguiInkSong-Regular", size: 16)).tracking(0.8)
+                    .lineLimit(2).multilineTextAlignment(.center).frame(height: 44)
+                    .accessibilityIdentifier("impression.greeting")
+            }
+            HStack(spacing: 10) {
+                Button(action: openImpressions) {
+                    Label("癸癸眼中的我", systemImage: "sparkles")
+                        .padding(.horizontal, 12).frame(height: 44).contentShape(Capsule())
+                }
+                .chatToolbarGlass()
+                .accessibilityIdentifier("impression.entry")
+                if let id = preview.resumeID {
+                    Button {
+                        Task { await store.chat.resume(id, store: store) }
+                    } label: {
+                        Text("接着聊上次的事").frame(height: 44).contentShape(Rectangle())
+                    }
+                    .disabled(store.loadingMessages)
+                    .accessibilityIdentifier("impression.continue")
+                }
+            }
+            .buttonStyle(ChatToolPress()).font(.subheadline)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .lineLimit(1).minimumScaleFactor(0.85)
+        }
+        .foregroundStyle(ChatInk.ivory)
+        .padding(.horizontal, 12)
+        .onChange(of: welcomeVisible ? preview.welcome : nil, initial: true) { _, welcome in
+            guard let welcome else { return }
+            // A quick tap on “接着聊” removes this row. Let the receipt finish independently.
+            Task { await store.impressions.markSeen(welcome) }
+        }
+    }
+
     private func openSettings() {
         GuiguiUsage.shared.record("settings.open")
         focused = false
@@ -585,6 +658,16 @@ struct GuiguiHome: View {
             boundToken = session.token; boundProfile = store.profile; boundCutover = store.chart?.validUntil
         }
         island.refresh(enabled: store.islandEnabled, phase: store.thinkingProgress != nil ? .thinking : .idle, favorable: favorable, validUntil: [store.chart?.validUntil, session.deadline].compactMap { $0 }.min())
+    }
+}
+
+struct GuiguiImpressionSheet: View {
+    @EnvironmentObject private var store: GuiguiStore
+
+    var body: some View {
+        GuiguiImpressionView(model: store.impressions)
+            .task { await store.impressions.perform("open") }
+            .onDisappear { store.impressions.close() }
     }
 }
 

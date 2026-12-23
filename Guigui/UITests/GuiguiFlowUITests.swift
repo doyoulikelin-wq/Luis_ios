@@ -101,11 +101,13 @@ final class GuiguiFlowUITests: XCTestCase {
         ProcessInfo.processInfo.environment["GUIGUI_STREAM_TEST_PORT"] ?? "19737"
     }
 
-    private func signalFixture(_ path: String, expectedBrief: String? = nil) {
+    private func signalFixture(_ path: String, expectedBrief: String? = nil, answers: [String: String]? = nil) {
         var request = URLRequest(url: URL(string: "http://127.0.0.1:\(fixturePort)/\(path)")!)
         request.httpMethod = "POST"
         if let expectedBrief {
             request.httpBody = try? JSONEncoder().encode(["brief": expectedBrief])
+        } else if let answers {
+            request.httpBody = try? JSONEncoder().encode(answers)
         }
         let ready = expectation(description: "本机分块服务已确认 " + path)
         URLSession.shared.dataTask(with: request) { _, response, error in
@@ -114,8 +116,10 @@ final class GuiguiFlowUITests: XCTestCase {
         wait(for: [ready], timeout: 5)
     }
 
-    private func launchStreamFixture(birthMode: String? = nil, observeCompanion: Bool = false, ripple: Bool = false, guide: Bool = false) {
+    private func launchStreamFixture(birthMode: String? = nil, observeCompanion: Bool = false, ripple: Bool = false,
+                                     guide: Bool = false, impressions: Bool = false) {
         signalFixture("reset")
+        if impressions { signalFixture("impression-test/enable") }
         if let birthMode { signalFixture("birth/" + birthMode) }
         if observeCompanion { signalFixture("companion/start") }
         app.launchEnvironment["GUIGUI_PROMPT_TEST_ID"] = promptFixture
@@ -3224,6 +3228,291 @@ extension GuiguiFlowUITests {
         assertSkyFrames(fixed, frames)
         print("SkyGesture smaller=\(smaller.radius) rotation=\(rotated.difference(from: smaller)) resume=\(resumed.difference(from: returned))")
         snapshot("手势-中断恢复后可旋转")
+    }
+}
+#endif
+
+#if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
+extension GuiguiFlowUITests {
+    private var impressionInput: XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "impression.input").firstMatch
+    }
+
+    private func openImpressionsFromSettings() {
+        tap(app.buttons["home.settings"])
+        tap(app.buttons["settings.impressions"])
+        XCTAssertTrue(app.buttons["impression.close"].waitForExistence(timeout: 5))
+    }
+
+    private func closeImpressions(fromSettings: Bool = false) {
+        let close = app.buttons["impression.close"]
+        tap(close)
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        if fromSettings { closeSettings() }
+        XCTAssertTrue(app.buttons["home.settings"].waitForExistence(timeout: 5))
+    }
+
+    private func checkImpressionQuestion(_ text: String) {
+        let question = app.staticTexts["impression.question"]
+        XCTAssertTrue(question.waitForExistence(timeout: 6))
+        XCTAssertEqual(question.label, text)
+        for index in 0..<3 {
+            XCTAssertTrue(app.buttons["impression.choice.\(index)"].exists)
+        }
+        // Free text must already be part of the question, without choosing "other".
+        XCTAssertTrue(impressionInput.exists)
+        XCTAssertTrue(app.buttons["impression.send"].exists)
+        XCTAssertFalse(app.buttons["impression.send"].isEnabled)
+    }
+
+    func testImpressionsChatInvitationQuoteAndDraft() {
+        launchStreamFixture(birthMode: "empty", impressions: true)
+        let entry = app.buttons["impression.entry"]
+        XCTAssertFalse(entry.exists)
+        paste("今天又加班了。", into: editor)
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(app.staticTexts["如果能早点走，你想去哪儿？"].waitForExistence(timeout: 8))
+        XCTAssertFalse(entry.exists)
+        let original = "想去河边坐坐，自己待一会儿。"
+        paste(original, into: editor)
+        tap(app.buttons["chat.send"])
+        let last = app.staticTexts["那就让手机在包里歇会儿，听听水声。"]
+        waitUI("人理第二轮回答下出现一处邀请", timeout: 8) {
+            last.exists && entry.isHittable && entry.frame.minY >= last.frame.maxY - 1
+        }
+        XCTAssertEqual(app.buttons.matching(identifier: "impression.entry").count, 1)
+        snapshot("印象-对话邀请")
+        let draft = "keep this draft"
+        editor.tap(); editor.typeText(draft)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        waitUI("人理输入草稿后可以直接点邀请", timeout: 5) { entry.isHittable }
+        snapshot("印象-人理键盘与邀请")
+        tap(entry)
+        checkImpressionQuestion("你说「今天好累」的时候，希望我怎么陪你？")
+        XCTAssertTrue(app.staticTexts["我的一个猜想"].exists)
+        let note = app.staticTexts["impression.note"]
+        let thought = "我猜你想给自己留一段安静的时间，哪怕什么都不做，也不用急着回应谁。"
+        XCTAssertEqual(note.label, thought)
+        snapshot("印象-邀请进入首屏")
+        tap(app.buttons["impression.source"])
+        let quote = app.staticTexts["impression.quote"]
+        XCTAssertTrue(quote.waitForExistence(timeout: 5))
+        XCTAssertEqual(quote.label, "「" + original + "」")
+        snapshot("印象-猜想与本人原话")
+        tap(app.buttons["impression.confirm"])
+        XCTAssertTrue(app.staticTexts["你确认过的"].waitForExistence(timeout: 5))
+        closeImpressions()
+        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        XCTAssertEqual(editor.value as? String, draft)
+        XCTAssertFalse(entry.exists)
+        snapshot("印象-返回保留对话草稿")
+
+        openImpressionsFromSettings()
+        XCTAssertTrue(app.staticTexts["你确认过的"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["impression.question"].exists)
+        tap(app.buttons["impression.edit"])
+        let field = impressionInput
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, thought)
+        field.tap(); field.typeKey("a", modifierFlags: .command); field.typeText("Quiet time")
+        tap(app.buttons["impression.send"])
+        waitUI("改写后显示自己的表述", timeout: 5) { note.exists && note.label == "Quiet time" }
+        tap(app.buttons["impression.dismiss"])
+        tap(app.alerts.buttons["不留这条"])
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+        closeImpressions(fromSettings: true)
+        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts[original].exists)
+        XCTAssertEqual(editor.value as? String, draft)
+        XCTAssertFalse(entry.exists)
+    }
+
+    func testImpressionsCustomRetryPresetEditAndForget() {
+        launchStreamFixture(birthMode: "empty", impressions: true)
+        openImpressionsFromSettings()
+        checkImpressionQuestion("你说「今天好累」的时候，希望我怎么陪你？")
+        let input = impressionInput
+        let send = app.buttons["impression.send"]
+        waitUI("题卡直接显示自填框", timeout: 5) { input.isHittable }
+        snapshot("印象-首题与自填框")
+        let custom = "Let me finish first"
+        input.tap(); input.typeText(custom)
+        let keyboard = app.keyboards.firstMatch
+        waitUI("键盘上方可直接发送自填内容", timeout: 5) {
+            keyboard.exists && send.isEnabled && send.isHittable && input.isHittable
+                && max(send.frame.maxY, input.frame.maxY) <= keyboard.frame.minY + 1
+        }
+        snapshot("印象-带键盘自填")
+        // The Chinese candidate row can cover a hittable button above the keyboard's key rows.
+        let candidates = app.otherElements["SystemInputAssistantView"].firstMatch
+        let top = candidates.exists && !candidates.frame.isEmpty
+            ? min(candidates.frame.minY, keyboard.frame.minY) : keyboard.frame.minY
+        let bottom = max(send.frame.maxY, input.frame.maxY)
+        print("Impression input \(input.frame), send \(send.frame), keyboard \(keyboard.frame), visible top \(top)")
+        signalFixture("impression-test/fail-answer")
+        tap(send)
+        XCTAssertTrue(app.staticTexts["impression.error"].waitForExistence(timeout: 5))
+        XCTAssertEqual(input.value as? String, custom)
+        snapshot("印象-保存失败保留自填")
+        signalFixture("impression-test/answers", answers: [:])
+        tap(send)
+        let next = app.buttons["impression.next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["impression.feedback"].label, "这句就照你写的留着，随时可以改。")
+        XCTAssertFalse(app.staticTexts["impression.question"].exists)
+        XCTAssertFalse(app.staticTexts["impression.error"].exists)
+        signalFixture("impression-test/answers", answers: ["company": custom])
+        tap(next)
+        checkImpressionQuestion("有件事咱们没聊完。下次见面，你希望我怎么做？")
+        let preset = "给我留个续聊的入口"
+        XCTAssertTrue(app.buttons["impression.choice.1"].label.contains(preset))
+        tap(app.buttons["impression.choice.1"])
+        let followup = app.buttons["impression.answer.followup"]
+        XCTAssertTrue(followup.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["impression.feedback"].label, "好，你点了「接着聊」，咱们再继续。")
+        XCTAssertFalse(next.exists)
+        snapshot("印象-第二题反馈与两条回答")
+        signalFixture("impression-test/answers", answers: ["company": custom, "followup": preset])
+        closeImpressions(fromSettings: true)
+
+        openImpressionsFromSettings()
+        XCTAssertTrue(followup.waitForExistence(timeout: 5))
+        XCTAssertTrue(followup.label.contains(preset))
+        XCTAssertFalse(app.staticTexts["impression.question"].exists)
+        XCTAssertFalse(app.buttons["impression.resume"].exists)
+        tap(followup)
+        XCTAssertTrue(app.buttons["impression.choice.1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["impression.choice.1"].isSelected)
+        tap(app.buttons["impression.choice.0"])
+        waitUI("编辑已有回答，不再多问一题", timeout: 5) {
+            followup.exists && followup.label.contains("等我自己提")
+        }
+        signalFixture("impression-test/answers", answers: ["company": custom, "followup": "等我自己提"])
+        tap(followup)
+        tap(app.buttons["impression.forget"])
+        tap(app.alerts.buttons["忘掉这条"])
+        XCTAssertTrue(app.buttons["impression.forget"].waitForNonExistence(timeout: 5))
+        let company = app.buttons["impression.answer.company"]
+        XCTAssertTrue(company.waitForExistence(timeout: 5))
+        XCTAssertTrue(company.label.contains(custom))
+        XCTAssertFalse(followup.exists)
+        signalFixture("impression-test/answers", answers: ["company": custom])
+        closeImpressions(fromSettings: true)
+        openImpressionsFromSettings()
+        XCTAssertTrue(company.waitForExistence(timeout: 5))
+        XCTAssertFalse(followup.exists)
+        XCTAssertFalse(app.buttons["impression.resume"].exists)
+        XCTAssertFalse(app.staticTexts["impression.question"].exists)
+        snapshot("印象-忘掉后重开")
+        // Finish testing retry and persistence even if the candidate row covered part of the send button.
+        XCTAssertLessThanOrEqual(bottom, top + 1, "自填框和发送按钮应完整露在候选栏上方，见「印象-带键盘自填」")
+    }
+
+    func testImpressionsUnsentReplySurvivesMidnight() {
+        launchStreamFixture(birthMode: "empty", impressions: true)
+        openImpressionsFromSettings()
+        checkImpressionQuestion("你说「今天好累」的时候，希望我怎么陪你？")
+        let original = "Let me finish first"
+        impressionInput.tap()
+        impressionInput.typeText(original)
+        signalFixture("impression-test/tomorrow")
+        tap(app.buttons["impression.send"])
+        let unsent = app.staticTexts["impression.unsent"]
+        XCTAssertTrue(unsent.waitForExistence(timeout: 8))
+        XCTAssertEqual(unsent.label, original)
+        XCTAssertNotEqual(impressionInput.value as? String, original)
+        signalFixture("impression-test/answers", answers: [:])
+        snapshot("印象-跨日未发送原文")
+        tap(app.buttons["impression.unsent.clear"])
+        XCTAssertTrue(unsent.waitForNonExistence(timeout: 5))
+        checkImpressionQuestion("有件事咱们没聊完。下次见面，你希望我怎么做？")
+        closeImpressions(fromSettings: true)
+    }
+
+    func testImpressionsSkipStopAndReopenNextDay() {
+        launchStreamFixture(birthMode: "empty", impressions: true)
+        openImpressionsFromSettings()
+        checkImpressionQuestion("你说「今天好累」的时候，希望我怎么陪你？")
+        tap(app.buttons["impression.skip"])
+        let resume = app.buttons["impression.resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["impression.question"].exists)
+        closeImpressions(fromSettings: true)
+        openImpressionsFromSettings()
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["impression.question"].exists)
+        tap(resume)
+        checkImpressionQuestion("有件事咱们没聊完。下次见面，你希望我怎么做？")
+        tap(app.buttons["impression.stop"])
+        let finished = app.staticTexts["今天就聊到这里。"]
+        XCTAssertTrue(finished.waitForExistence(timeout: 5))
+        closeImpressions(fromSettings: true)
+        openImpressionsFromSettings()
+        XCTAssertTrue(finished.waitForExistence(timeout: 5))
+        XCTAssertFalse(resume.exists)
+        XCTAssertFalse(app.staticTexts["impression.question"].exists)
+        closeImpressions(fromSettings: true)
+        signalFixture("impression-test/tomorrow")
+        openImpressionsFromSettings()
+        checkImpressionQuestion("今天推开家门，你最想看见什么？")
+        signalFixture("impression-test/answers", answers: [:])
+        snapshot("印象-次日新题")
+    }
+
+    func testImpressionsHomeKeepsThreeDayQuickQuestions() {
+        launchStreamFixture(birthMode: "empty", impressions: true)
+        openImpressionsFromSettings()
+        tap(app.buttons["impression.choice.0"])
+        XCTAssertTrue(app.buttons["impression.next"].waitForExistence(timeout: 5))
+        closeImpressions(fromSettings: true)
+        let entry = app.buttons["impression.entry"]
+        let first = app.buttons["home.question.0"]
+        let second = app.buttons["home.question.1"]
+        waitUI("人理空态入口与两条快问都可点", timeout: 6) {
+            entry.isHittable && first.isHittable && second.isHittable
+        }
+        XCTAssertFalse(entry.frame.intersects(first.frame))
+        XCTAssertFalse(entry.frame.intersects(second.frame))
+        XCTAssertEqual(first.label, "八字里的日主怎么看？")
+        XCTAssertEqual(second.label, "大运和流年有什么区别？")
+        snapshot("印象-人理入口与三日快问")
+        tap(first)
+        XCTAssertTrue(app.staticTexts["收到完整回答：八字里的日主怎么看？"].waitForExistence(timeout: 8))
+        tap(app.buttons["home.history"])
+        tap(app.buttons["history.new"])
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertEqual(first.label, "下班后怎么让自己松口气？")
+        tap(entry)
+        XCTAssertTrue(app.buttons["impression.resume"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["impression.question"].exists)
+        closeImpressions()
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertEqual(first.label, "下班后怎么让自己松口气？")
+        XCTAssertEqual(second.label, "大运和流年有什么区别？")
+        tap(second)
+        XCTAssertTrue(app.staticTexts["收到完整回答：大运和流年有什么区别？"].waitForExistence(timeout: 8))
+        signalFixture("suggestions/check")
+        signalFixture("impression-test/answers", answers: ["company": "先听我讲完"])
+    }
+
+    func testImpressionsUnavailableKeepsOriginalChat() {
+        launchStreamFixture(birthMode: "empty", impressions: true)
+        signalFixture("impression-test/unavailable")
+        tap(app.buttons["home.question.0"])
+        let first = app.staticTexts["收到完整回答：八字里的日主怎么看？"]
+        XCTAssertTrue(first.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["impression.entry"].exists)
+        openImpressionsFromSettings()
+        let issue = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "暂时没能打开")).firstMatch
+        XCTAssertTrue(issue.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["impression.question"].exists)
+        closeImpressions(fromSettings: true)
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        paste("今天又加班了。", into: editor)
+        tap(app.buttons["chat.send"])
+        XCTAssertTrue(app.staticTexts["如果能早点走，你想去哪儿？"].waitForExistence(timeout: 8))
+        XCTAssertTrue(first.exists)
+        XCTAssertFalse(app.buttons["impression.entry"].exists)
     }
 }
 #endif

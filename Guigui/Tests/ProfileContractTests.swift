@@ -98,7 +98,7 @@ final class ProfileContractTests: XCTestCase {
 import os
 import Combine
 
-private final class SessionProtocol: URLProtocol {
+final class SessionProtocol: URLProtocol {
     enum Reply {
         case offline, renewed(String), gateway(Int), rejected
     }
@@ -113,10 +113,26 @@ private final class SessionProtocol: URLProtocol {
     enum Delivery { case disconnected, completed, unavailable, pending(XCTestExpectation) }
     static let delivery = OSAllocatedUnfairLock<Delivery>(initialState: .unavailable)
     static let cancelReply = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+    static let impressions = OSAllocatedUnfairLock<[(Int, String)]>(initialState: [])
     static let addedHistory = OSAllocatedUnfairLock<String>(initialState: "")
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    private func capturePost() {
+        var data = request.httpBody ?? Data()
+        if let stream = request.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while true {
+                let count = stream.read(&buffer, maxLength: 4096)
+                if count <= 0 { break }
+                data.append(contentsOf: buffer.prefix(count))
+            }
+        }
+        Self.posts.withLock { [data] in $0.append(data) }
+    }
 
     override func startLoading() {
         let url = request.url!
@@ -164,6 +180,23 @@ private final class SessionProtocol: URLProtocol {
                 status = 404
                 body = "{}"
             }
+        case "impressions":
+            let offset = TimeZone.current.secondsFromGMT() / 60
+            if request.httpMethod == "GET" {
+                XCTAssertEqual(url.query, "offset=\(offset)")
+            } else {
+                XCTAssertEqual(request.httpMethod, "POST")
+                capturePost()
+            }
+            (status, body) = Self.impressions.withLock {
+                guard !$0.isEmpty else {
+                    XCTFail("Unexpected impression request")
+                    return (500, "{}")
+                }
+                return $0.removeFirst()
+            }
+        case "resume-fixture" where request.httpMethod == "DELETE", "logout" where request.httpMethod == "POST":
+            body = #"{"ok":true}"#
         case "messages" where request.httpMethod == "GET":
             body = """
             {"messages":[
@@ -173,18 +206,7 @@ private final class SessionProtocol: URLProtocol {
             ]}
             """
         case "messages" where request.httpMethod == "POST":
-            var data = request.httpBody ?? Data()
-            if let stream = request.httpBodyStream {
-                stream.open()
-                defer { stream.close() }
-                var buffer = [UInt8](repeating: 0, count: 4096)
-                while true {
-                    let count = stream.read(&buffer, maxLength: 4096)
-                    if count <= 0 { break }
-                    data.append(contentsOf: buffer.prefix(count))
-                }
-            }
-            Self.posts.withLock { [data] in $0.append(data) }
+            capturePost()
             switch Self.delivery.withLock({ $0 }) {
             case .pending(let posted):
                 posted.fulfill()
@@ -217,8 +239,8 @@ private final class SessionProtocol: URLProtocol {
 
 @MainActor
 final class SessionRenewalTests: XCTestCase {
-    private func withChat(profile: SessionProtocol.ProfileReply = .empty,
-                          perform: (GuiguiStore) async throws -> Void) async throws {
+    func withChat(profile: SessionProtocol.ProfileReply = .empty,
+                  perform: (GuiguiStore) async throws -> Void) async throws {
         SessionProtocol.profile.withLock { $0 = profile }
         let original = GuiguiAPI.session
         let config = URLSessionConfiguration.ephemeral
@@ -231,6 +253,7 @@ final class SessionRenewalTests: XCTestCase {
             SessionProtocol.posts.withLock { $0.removeAll() }
             SessionProtocol.delivery.withLock { $0 = .unavailable }
             SessionProtocol.cancelReply.withLock { $0 = nil }
+            SessionProtocol.impressions.withLock { $0.removeAll() }
             SessionProtocol.addedHistory.withLock { $0 = "" }
             SessionProtocol.profile.withLock { $0 = .empty }
         }
@@ -256,7 +279,7 @@ final class SessionRenewalTests: XCTestCase {
         try await perform(store)
     }
 
-    private func requestBodies() throws -> [[String: Any]] {
+    func requestBodies() throws -> [[String: Any]] {
         try SessionProtocol.posts.withLock { $0 }.map {
             try XCTUnwrap(JSONSerialization.jsonObject(with: $0) as? [String: Any])
         }

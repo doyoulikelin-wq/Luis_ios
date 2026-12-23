@@ -19,11 +19,13 @@ final class GuiguiStore: ObservableObject {
     private var initialized = false
 
     let chat = GuiguiChatStore()
+    private(set) lazy var impressions = GuiguiImpressions(store: self)
     let birth = GuiguiProfileStore()
     private var changes: AnyCancellable?
 
     init() {
-        changes = chat.objectWillChange.merge(with: birth.objectWillChange)
+        let previewChanges = impressions.$preview.removeDuplicates().dropFirst().map { _ in () }
+        changes = chat.objectWillChange.merge(with: birth.objectWillChange, previewChanges)
             .sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
@@ -185,6 +187,7 @@ final class GuiguiStore: ObservableObject {
     }
 
     private func clear() {
+        impressions.clear()
         chat.clear()
         birth.clear()
         profileLoaded = false

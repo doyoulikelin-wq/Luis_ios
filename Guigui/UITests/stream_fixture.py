@@ -3,8 +3,10 @@ import argparse
 import base64
 import json
 import time
+from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Event
+from urllib.parse import parse_qs, urlsplit
 
 
 FOLLOWUPS = ("Tell me about my chart.", "What about this year?", "And this month?", "Can you summarize?")
@@ -15,6 +17,110 @@ FOLLOWUP_SECTIONS = (
     "回到你当前问的时间范围。传统取法把原局、大运、流年、流月分层看，同一种干支关系，在不同时间尺度上会有不同的侧重。",
 )
 SUGGESTIONS = ("八字里的日主怎么看？", "大运和流年有什么区别？")
+
+# Opt in after /reset. Only these two completed turns in one conversation create an invitation.
+IMPRESSION_CHAT = {
+    "今天又加班了。": "如果能早点走，你想去哪儿？",
+    "想去河边坐坐，自己待一会儿。": "那就让手机在包里歇会儿，听听水声。",
+}
+IMPRESSION_QUESTIONS = (
+    dict(id="company", text="你说「今天好累」的时候，希望我怎么陪你？",
+         choices=["先听我讲完", "帮我一起想个办法", "聊点别的，让我缓缓"]),
+    dict(id="followup", text="有件事咱们没聊完。下次见面，你希望我怎么做？",
+         choices=["等我自己提", "给我留个续聊的入口", "见面时，轻轻问我一句"]),
+    dict(id="home", text="今天推开家门，你最想看见什么？",
+         choices=["亮着一盏暖灯", "有人在厨房忙活", "安安静静，家里就我一个人"]),
+    dict(id="news", text="你刚做成一件很难的事，最想听我说什么？",
+         choices=["快说说，你是怎么做到的？", "太好了！我就知道你行。", "辛苦了，今晚好好歇歇。"]),
+)
+IMPRESSION_REPLIES = {
+    "company": ("好，你慢慢说。我先听着。", "那咱们一起想个省力点儿的办法。", "好，烦心的事先搁一会儿。"),
+    "followup": ("那就等你开口。", "好，你点了「接着聊」，咱们再继续。", "嗯，轻轻问一句就好。你想聊别的也行。"),
+    "home": ("一进门就有一小圈暖光。", "在门口就能闻到饭香了。", "门一关，外头的声音也小了。"),
+    "news": ("那我得把经过也听全了。", "好，下次先陪你高兴！", "嗯，忙了这么久，今晚歇一歇。"),
+}
+
+
+class ImpressionFixture:
+    """A scripted queue for UI tests. No question selection or inference from production."""
+    def __init__(self):
+        self.day = date(2026, 12, 23)
+        self.answers = {}
+        self.remaining = list(IMPRESSION_QUESTIONS)
+        self.thread = self.note = self.invite = None
+        self.discovered = self.fail_answer = self.unavailable = False
+        self.start_day()
+
+    def start_day(self):
+        self.opened = False
+        self.question = None
+        self.issued = 0
+
+    def completed(self, thread, user, reply):
+        if self.discovered:
+            return
+        if user["content"] == "今天又加班了。":
+            self.thread = thread
+        elif self.thread == thread:
+            self.discovered = True
+            self.invite = reply["id"]
+            self.note = dict(id=user["id"], text="我猜你想给自己留一段安静的时间，哪怕什么都不做，也不用急着回应谁。",
+                             source=user["content"], confirmed=False)
+
+    def advance(self):
+        self.question = None
+        if self.issued < 2 and self.remaining:
+            self.question = self.remaining.pop(0)
+            self.issued += 1
+
+    def page(self, ask=False, feedback=None):
+        return dict(day=self.day.isoformat(), ask=ask, question=self.question,
+                    answers=list(reversed(self.answers.values())), impression=self.note,
+                    invite_id=self.invite, feedback=feedback)
+
+    def perform(self, body):
+        action, key = body.get("action"), body.get("id")
+        if action == "open":
+            first = not self.opened
+            self.invite = None
+            self.opened = True
+            if first:
+                self.advance()
+            return self.page(ask=first and self.question is not None)
+        if not self.opened or body.get("day") != self.day.isoformat():
+            return None
+        if action != "stop" and not isinstance(key, str):
+            return None
+        current = self.question and key == self.question["id"]
+        if action == "answer" and (current or key in self.answers):
+            value = body.get("answer")
+            if not isinstance(value, str) or not 1 <= len(value.strip()) <= 160:
+                return None
+            if current:
+                self.answers[key] = dict(self.question, day=body["day"], answer=value.strip())
+                self.advance()
+            else:
+                self.answers[key]["answer"] = value.strip()
+            replies = dict(zip(self.answers[key]["choices"], IMPRESSION_REPLIES[key]))
+            return self.page(feedback=replies.get(value.strip(), "这句就照你写的留着，随时可以改。"))
+        if action == "skip" and current:
+            self.advance()
+        elif action == "stop":
+            self.question = None
+        elif action == "forget" and key in self.answers:
+            del self.answers[key]
+        elif self.note and key == self.note["id"] and action in ("confirm", "edit", "dismiss"):
+            if action == "dismiss":
+                self.note = None
+            elif action == "confirm":
+                self.note["confirmed"] = True
+            elif isinstance(body.get("text"), str) and body["text"].strip():
+                self.note.update(text=body["text"].strip(), confirmed=True)
+            else:
+                return None
+        else:
+            return None
+        return self.page()
 
 
 # Scripted answers exercise the wire contract. The app cannot infer a mode from the question.
@@ -52,7 +158,30 @@ class ChatFixture(BaseHTTPRequestHandler):
             with open(self.server.followup_log, "a", encoding="utf8") as trace:
                 trace.write(json.dumps(dict(t=time.monotonic(), turn=ordinal + 1, stage=stage)) + "\n")
 
+    def impressions(self, body=None):
+        if self.headers.get("Authorization") != "Bearer test-only":
+            return self.json_reply({}, 401)
+        state = self.server.impressions
+        if state.unavailable:
+            return self.json_reply(dict(error=dict(code="not_found", message="没有这个接口。")), 404)
+        if body is None:
+            values = parse_qs(urlsplit(self.path).query).get("offset", [])
+            if len(values) != 1 or not values[0].removeprefix("-").isdigit():
+                return self.json_reply({}, 400)
+            return self.json_reply(state.page())
+        if type(body.get("offset")) is not int:
+            return self.json_reply({}, 400)
+        if state.fail_answer and body.get("action") == "answer":
+            state.fail_answer = False
+            return self.json_reply(dict(error=dict(code="busy", message="暂时没存上，请再试一次。")), 503)
+        page = state.perform(body)
+        if page is None:
+            return self.json_reply(dict(error=dict(code="stale", message="请重新打开今天的问题。")), 409)
+        self.json_reply(page)
+
     def do_GET(self):
+        if self.server.impressions and urlsplit(self.path).path == "/guigui/api/v1/impressions":
+            return self.impressions()
         if "/images/" in self.path:
             if self.headers.get("Authorization") != "Bearer test-only":
                 return self.json_reply({}, 401)
@@ -185,7 +314,26 @@ class ChatFixture(BaseHTTPRequestHandler):
             self.server.daily_brief = None
             self.server.birth_mode = None
             self.server.saved_birth = None
+            self.server.impressions = None
             self.json_reply(dict(ok=True))
+        elif self.path == "/impression-test/enable":
+            self.server.impressions = ImpressionFixture()
+            self.json_reply(dict(ok=True))
+        elif self.server.impressions and self.path == "/impression-test/tomorrow":
+            self.server.impressions.day += timedelta(days=1)
+            self.server.impressions.start_day()
+            self.json_reply(dict(ok=True))
+        elif self.server.impressions and self.path == "/impression-test/fail-answer":
+            self.server.impressions.fail_answer = True
+            self.json_reply(dict(ok=True))
+        elif self.server.impressions and self.path == "/impression-test/unavailable":
+            self.server.impressions.unavailable = True
+            self.json_reply(dict(ok=True))
+        elif self.server.impressions and self.path == "/impression-test/answers":
+            stored = {key: row["answer"] for key, row in self.server.impressions.answers.items()}
+            self.json_reply(dict(ok=stored == body), 200 if stored == body else 409)
+        elif self.server.impressions and self.path == "/guigui/api/v1/impressions":
+            return self.impressions(body)
         elif self.path in ("/birth/known", "/birth/unknown", "/birth/empty", "/birth/editable",
                            "/birth/hidden-wood", "/birth/no-wood", "/birth/address", "/birth/legacy"):
             self.server.birth_mode = self.path.split("/")[-1]
@@ -370,6 +518,9 @@ class ChatFixture(BaseHTTPRequestHandler):
         if content in MODE_REPLIES:
             mode, text = MODE_REPLIES[content]
             assistant.update(content=text, answer_mode=mode, citations=[])
+        impressions = self.server.impressions
+        if impressions and content in IMPRESSION_CHAT:
+            assistant.update(content=IMPRESSION_CHAT[content], answer_mode="renli", citations=[])
         if photos and not self.server.resume_mode:
             conversation = self.path.split("/")[-2]
             assistant["client_id"] = key
@@ -424,6 +575,8 @@ class ChatFixture(BaseHTTPRequestHandler):
                 return
             if "detail" in assistant or "answer_mode" in assistant:
                 event("delta", {"text": assistant["content"]})
+                if impressions and content in IMPRESSION_CHAT:
+                    impressions.completed(self.path.split("/")[-2], user, assistant)
                 event("done", reply)
                 return
             if content == "growing":
@@ -556,4 +709,5 @@ if __name__ == "__main__":
     server.thinking_gates = {}
     server.birth_mode = None
     server.saved_birth = None
+    server.impressions = None
     server.serve_forever()

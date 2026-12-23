@@ -270,6 +270,8 @@ final class GuiguiChatStore: ObservableObject {
             history.removeAll { $0.id == conversation.id }
             if thread?.id == conversation.id { startNew() }
             rememberedShapes.removeValue(forKey: conversation.id)
+            // The source of the invitation or greeting may have been deleted.
+            store.impressions.clear()
         } catch {
             if let text = store.scoped(error, token: token) { throw GuiguiFailure.local(text) }
             throw CancellationError()
@@ -290,7 +292,18 @@ final class GuiguiChatStore: ObservableObject {
         return reference
     }
 
-    func open(_ conversation: GuiguiConversation, store: GuiguiStore) async {
+    private var canResume: Bool {
+        displayMode == .renli && !chatStarted && draft.isEmpty && draftImages.isEmpty && shapeCandidate?.mode != "explicit"
+    }
+
+    func resume(_ id: String, store: GuiguiStore) async {
+        guard canResume, !loadingMessages, store.impressions.preview?.resumeID == id else { return }
+        let conversation = history.first { $0.id == id }
+            ?? GuiguiConversation(id: id, title: "", created_at: "", updated_at: "")
+        await open(conversation, store: store, resuming: true)
+    }
+
+    func open(_ conversation: GuiguiConversation, store: GuiguiStore, resuming: Bool = false) async {
         guard let token = store.session?.token, !sending else { return }
         let current = thread?.id == conversation.id
         if current && attempt == nil && thread?.updated_at == conversation.updated_at { return }
@@ -302,6 +315,8 @@ final class GuiguiChatStore: ObservableObject {
         do {
             let result = try await GuiguiAPI.request(GuiguiAPI.Messages.self, "GET", ["conversations", conversation.id, "messages"], token: token)
             guard selection == target, store.session?.token == token else { return }
+            // A user can start typing or switch modes during a slow read from the home screen.
+            if resuming && !canResume { return }
             if current {
                 let changed = attempt?.referenceChanged == true
                 if let attempt {
@@ -328,7 +343,10 @@ final class GuiguiChatStore: ObservableObject {
             }
             draft = ""; draftImages = []; failedDraft = nil; attempt = nil; turnIssue = nil; streaming.reset()
         } catch {
-            if selection == target, let text = store.scoped(error, token: token) { store.error = text }
+            if selection == target, let text = store.scoped(error, token: token) {
+                if resuming, case GuiguiFailure.http(404, _, _) = error { store.impressions.clear() }
+                store.error = text
+            }
         }
     }
 

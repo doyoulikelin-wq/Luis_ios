@@ -58,6 +58,7 @@ struct GuiguiSettings: View {
     @State private var loggingOut = false
     @State private var currentCity: GuiguiCurrentCity?
     @State private var showingWidgetGuide = false
+    @State private var showingImpressions = false
     @State private var changingConsent = false
     @State private var issue: String?
     var body: some View {
@@ -101,6 +102,11 @@ struct GuiguiSettings: View {
                         }
                         Button("桌面小组件") { showingWidgetGuide = true }
                             .accessibilityIdentifier("settings.widgetGuide")
+                        Button("癸癸眼中的我") {
+                            store.impressions.prepare()
+                            showingImpressions = true
+                        }
+                        .accessibilityIdentifier("settings.impressions")
                         NavigationLink("全部记忆") { GuiguiArchive { dismiss() } }.accessibilityIdentifier("settings.memory")
                         Toggle("点按触感", isOn: Binding(get: { store.hapticsEnabled }, set: { store.chooseHaptics($0) }))
                             .tint(GuiguiStyle.switchOn).accessibilityIdentifier("settings.haptics")
@@ -148,6 +154,7 @@ struct GuiguiSettings: View {
             }
             .guiguiListBackground()
             .navigationTitle("设置")
+            .sheet(isPresented: $showingImpressions) { GuiguiImpressionSheet() }
             .sheet(isPresented: $showingWidgetGuide) {
                 GuiguiWidgetGuide { showingWidgetGuide = false }
             }

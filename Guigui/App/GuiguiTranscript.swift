@@ -2,6 +2,7 @@ import SwiftUI
 
 struct GuiguiTranscript: View {
     let onShape: (GuiguiShapeContext) -> Void
+    let onImpressions: () -> Void
     var covered = false
     @EnvironmentObject var store: GuiguiStore
     @Binding var followsBottom: Bool
@@ -65,6 +66,22 @@ struct GuiguiTranscript: View {
                                     followsBottom = false
                                     proxy.scrollTo(message.id, anchor: .top)
                                 }
+                                if message.id == store.impressions.preview?.inviteID, message.answerMode != .tianji {
+                                    Button(action: onImpressions) {
+                                        HStack(spacing: 10) {
+                                            Image(systemName: "sparkles")
+                                            VStack(alignment: .leading, spacing: 3) {
+                                                Text("癸癸眼中的我").font(.subheadline.weight(.medium))
+                                                Text("有个猜想，想让你看看").font(.footnote).foregroundStyle(ChatInk.secondary)
+                                            }
+                                            Image(systemName: "chevron.right").font(.caption)
+                                        }
+                                        .padding(.horizontal, 14).padding(.vertical, 10)
+                                        .background(ChatInk.field, in: RoundedRectangle(cornerRadius: 16))
+                                    }
+                                    .accessibilityIdentifier("impression.entry")
+                                    .padding(.top, 4)
+                                }
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
@@ -108,6 +125,9 @@ struct GuiguiTranscript: View {
             .onChange(of: store.thread?.id, initial: true) { _, _ in
                 firstVisibleIndex = recentStart
                 followLatest()
+            }
+            .onChange(of: store.impressions.preview?.inviteID) { _, id in
+                if let id, store.messages.last?.id == id { requestScrollIfFollowing() }
             }
             .onChange(of: store.messages.last?.id) { _, _ in
                 requestScrollIfFollowing()
