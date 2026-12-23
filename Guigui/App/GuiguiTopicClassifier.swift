@@ -15,7 +15,9 @@ enum GuiguiTopicClassifier {
         }
     }
 
-    private static let exams = "学业|考运|考试|考研|考公|留学|面试|上岸|读书|学习|论文|成绩|考证"
+    private static let examContext = "学业|考运|考试|考研|考博|保研|考公|国考|省考|升学|招生|复试|留学|考证"
+    private static let interviewExam = Rule("考运", examContext)
+    private static let exams = examContext + "|上岸|读书|学习|论文|成绩"
 
     // The order of both lists matters when a question mentions several dates or topics.
     private static let periods: [Rule] = [
@@ -73,8 +75,14 @@ enum GuiguiTopicClassifier {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         // A time-only follow-up inherits its subject, never the previous time range.
         let period = periods.first(where: { $0.matches(text) })
+        let subjectText = previous ?? text
+        // 工作经历 can occur in an academic interview, 学习经历 in a job interview.
+        if subjectText.contains("面试") {
+            let exam = interviewExam.matches(subjectText)
+            return period.map { $0.label + (exam ? "考运" : "事业") } ?? (exam ? "学业考运" : "事业仕途")
+        }
         if period != nil || previous != nil,
-           let subject = subjects.first(where: { $0.rule.matches(previous ?? text) }) {
+           let subject = subjects.first(where: { $0.rule.matches(subjectText) }) {
             // A week has no chart layer. Keep the subject without implying a month or year.
             return period.map { $0.label + subject.rule.label } ?? subject.title
         }
@@ -84,8 +92,16 @@ enum GuiguiTopicClassifier {
         return topics.first(where: { $0.matches(topicText) })?.label ?? "随问随解"
     }
 
-    // Use the chart's glyph assignments and the dialogue's exact sRGB values.
-    private static let colors: [String: Color] = [
+    // The day inks need to remain legible even where the paper fades into the hills.
+    private static let dayColors: [String: Color] = [
+        "木": Color(red: 0, green: 50/255, blue: 26/255),
+        "火": Color(red: 92/255, green: 9/255, blue: 12/255),
+        "土": Color(red: 72/255, green: 32/255, blue: 13/255),
+        "金": Color(red: 56/255, green: 42/255, blue: 0),
+        "水": Color(red: 5/255, green: 41/255, blue: 93/255)
+    ]
+
+    private static let nightColors: [String: Color] = [
         "木": Color(red: 122/255, green: 204/255, blue: 158/255),
         "火": Color(red: 245/255, green: 140/255, blue: 125/255),
         "土": Color(red: 204/255, green: 160/255, blue: 117/255),
@@ -93,7 +109,8 @@ enum GuiguiTopicClassifier {
         "水": Color(red: 135/255, green: 181/255, blue: 252/255)
     ]
 
-    static func styled(_ text: String) -> AttributedString {
+    static func styled(_ text: String, scheme: ColorScheme = .dark) -> AttributedString {
+        let colors = scheme == .dark ? nightColors : dayColors
         var result = AttributedString(text)
         var previous: Character = " "
         var linked = false

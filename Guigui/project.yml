@@ -65,8 +65,7 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLSchemes: [guigui]
         ITSAppUsesNonExemptEncryption: false
-        UIUserInterfaceStyle: Dark
-        UIAppFonts: [GuiguiShoujin-Regular.ttf, GuiguiInkSong-Regular.ttf, GuiguiBrush-Regular.ttf, GuiguiXingkai-Regular.ttf]
+        UIAppFonts: [GuiguiShoujin-Regular.ttf, GuiguiInkSong-Regular.ttf, GuiguiBrush-Regular.ttf, GuiguiXingkai-Regular.ttf, LXGWWenKaiGB-Regular.ttf, LXGWWenKaiGB-Medium.ttf]
         UILaunchScreen:
           UIColorName: StageBlack
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

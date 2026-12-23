@@ -5,6 +5,7 @@ struct GuiguiTranscript: View {
     let onImpressions: () -> Void
     var covered = false
     @EnvironmentObject var store: GuiguiStore
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var followsBottom: Bool
     @Binding var nearBottom: Bool
 
@@ -19,11 +20,18 @@ struct GuiguiTranscript: View {
     private func transcript(_ proxy: ScrollViewProxy) -> some View {
         let recentStart = max(0, store.messages.count - Self.historyPageSize)
         let start = min(firstVisibleIndex ?? recentStart, store.messages.count)
+        let visible = store.messages[start...]
+        let pending = pendingQuestionID
+        let latest = pending == nil ? visible.last(where: { $0.role == "assistant" })?.id : nil
         return GeometryReader { viewport in
+            let compact = viewport.size.width < 370 || typeSize.isAccessibilitySize
+            let inset: CGFloat = compact ? 12 : 19
+            let width = max(1, viewport.size.width - 2 * inset)
+            let limit = width * (compact ? 0.92 : 0.85)
             ScrollView {
                 // A completed answer can span many screens. Its real height must survive
                 // the handoff from the streaming row and the next keyboard transition.
-                VStack(alignment: .leading, spacing: 19) {
+                VStack(alignment: .leading, spacing: 0) {
                     if start > 0 {
                         Button("查看更早的消息") {
                             firstVisibleIndex = max(0, start - Self.historyPageSize)
@@ -32,73 +40,24 @@ struct GuiguiTranscript: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .accessibilityIdentifier("chat.earlier")
                     }
-                    ForEach(store.messages[start...]) { message in
+                    ForEach(visible) { message in
                         if message.role == "user" {
-                            HStack {
-                                Spacer(minLength: 29)
-                                VStack(alignment: .trailing, spacing: 4) {
-                                    ChatMessagePhotos(message: message, token: store.session?.token, viewportHeight: viewport.size.height)
-                                    if !message.content.isEmpty {
-                                        Text(verbatim: message.content).textSelection(.enabled).padding(.vertical, 10).padding(.horizontal, 14)
-                                            .background(ChatInk.bubble, in: RoundedRectangle(cornerRadius: 17))
-                                    }
-                                    if let ref = message.shape_context, !ref.isRipple || ref.mode == "explicit" {
-                                        let tag = store.accepts(ref) ? ref.label : ref.label + " · 资料已更改"
-                                        if ref.isRipple {
-                                            Text(tag).font(.footnote).foregroundStyle(ChatInk.secondary)
-                                                .accessibilityIdentifier("chat.ripple.reading")
-                                        } else {
-                                            Button { onShape(ref) } label: {
-                                                Label(tag, systemImage: "sparkles").font(.footnote).frame(minHeight: 38)
-                                            }
-                                            .disabled(!store.accepts(ref))
-                                            .accessibilityIdentifier("chat.shape.open." + message.id)
-                                        }
-                                    }
-                                }
-                            }
-                        } else if message.role == "assistant", message.answerMode == .tianji {
-                            tianjiEntry(message.id, pending: false)
+                            question(message, limit: limit, height: viewport.size.height)
+                                .padding(.top, message.id == visible.first?.id ? 0 : 21)
                         } else if message.role == "assistant" {
-                            VStack(alignment: .leading, spacing: 7) {
-                                GuiguiAnswerText(text: message.content, streaming: false)
-                                    .accessibilityIdentifier("chat.answer." + message.id)
-                                GuiguiCitations(citations: message.citations, detail: message.detail) {
-                                    // Keep the conclusion and the beginning of a long analysis in view.
-                                    followsBottom = false
-                                    proxy.scrollTo(message.id, anchor: .top)
-                                }
-                                if message.id == store.impressions.preview?.inviteID {
-                                    Button(action: onImpressions) {
-                                        HStack(spacing: 10) {
-                                            Image(systemName: "sparkles")
-                                            VStack(alignment: .leading, spacing: 3) {
-                                                Text("癸癸眼中的我").font(.subheadline.weight(.medium))
-                                                Text("有个猜想，想让你看看").font(.footnote).foregroundStyle(ChatInk.secondary)
-                                            }
-                                            Image(systemName: "chevron.right").font(.caption)
-                                        }
-                                        .padding(.horizontal, 14).padding(.vertical, 10)
-                                        .background(ChatInk.field, in: RoundedRectangle(cornerRadius: 16))
-                                    }
-                                    .accessibilityIdentifier("impression.entry")
-                                    .padding(.top, 4)
-                                }
-                            }.frame(maxWidth: .infinity, alignment: .leading)
+                            reply(message, latest: latest == message.id, limit: limit, proxy: proxy)
+                                .padding(.top, 13)
                         }
                     }
-                    if store.sending || store.failedDraft != nil {
-                        // Never construct selectable / accessible text for an unclassified stream.
-                        if store.chat.pendingMode == .tianji, let id = store.messages.last?.id {
-                            tianjiEntry(id, pending: true)
-                        } else if store.chat.pendingMode == .renli {
-                            GuiguiPendingAnswer(stream: store.streaming)
-                        }
+                    if let pending, let mode = store.chat.pendingMode {
+                        GuiguiPendingAnswer(stream: store.streaming, mode: mode, questionID: pending,
+                                            limit: limit, covered: covered)
                     }
                     Color.clear.frame(height: 1).id("bottom")
                 }
                 .accessibilityHidden(covered)
-                .padding(18)
+                .padding(.horizontal, inset)
+                .padding(.vertical, 16)
                 .background {
                     if #available(iOS 18.0, *) {
                         StopTranscriptGlide(requested: followsBottom && !nearBottom).allowsHitTesting(false)
@@ -141,19 +100,76 @@ struct GuiguiTranscript: View {
                 requestScrollIfFollowing()
             }
         }
-        .foregroundStyle(ChatInk.ivory).background(ChatInk.surface)
+        .foregroundStyle(ChatInk.ivory)
     }
 
-    private func tianjiEntry(_ id: String, pending: Bool) -> some View {
-        Button { store.chat.openTianji(id) } label: {
-            GuiguiTianjiEntry()
-                .padding(.horizontal, 14)
-                .background(ChatInk.field, in: RoundedRectangle(cornerRadius: 15))
-                .contentShape(Rectangle())
+    private var pendingQuestionID: String? {
+        // Completion replaces the local question with a pair before sending clears.
+        guard let question = store.messages.last, question.role == "user" else { return nil }
+        if store.sending { return question.id }
+        // A stopped turn with no visible fragment leaves the previous reply as the last one.
+        guard store.failedDraft != nil, let mode = store.chat.pendingMode else { return nil }
+        return store.streaming.renliText(for: mode) == nil ? nil : question.id
+    }
+
+    private func question(_ message: GuiguiMessage, limit: CGFloat, height: CGFloat) -> some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            ChatMessagePhotos(message: message, token: store.session?.token, viewportHeight: height)
+            if !message.content.isEmpty {
+                Text(verbatim: message.content)
+                    .font(.body).lineSpacing(4).textSelection(.enabled)
+                    .modifier(RenliBubble(outgoing: true))
+                    .frame(maxWidth: limit, alignment: .trailing)
+            }
+            if let ref = message.shape_context, !ref.isRipple || ref.mode == "explicit" {
+                let tag = store.accepts(ref) ? ref.label : ref.label + " · 资料已更改"
+                if ref.isRipple {
+                    Text(tag).font(.footnote).foregroundStyle(ChatInk.secondary)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(ChatInk.field, in: RoundedRectangle(cornerRadius: 13))
+                        .accessibilityIdentifier("chat.ripple.reading")
+                } else {
+                    Button { onShape(ref) } label: {
+                        Label(tag, systemImage: "sparkles").font(.footnote)
+                            .padding(.horizontal, 12).frame(minHeight: 44)
+                            .background(ChatInk.field, in: RoundedRectangle(cornerRadius: 13))
+                    }
+                    .disabled(!store.accepts(ref))
+                    .accessibilityIdentifier("chat.shape.open." + message.id)
+                }
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("天机回答，查看")
-        .accessibilityIdentifier(pending ? "chat.tianji.pending" : "chat.tianji." + id)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    private func reply(_ message: GuiguiMessage, latest: Bool, limit: CGFloat, proxy: ScrollViewProxy) -> some View {
+        let professional = message.answerMode == .tianji
+        return VStack(alignment: .leading, spacing: 7) {
+            RenliReply(text: message.renliSummary, id: message.id, professional: professional,
+                       streaming: false, latest: latest, covered: covered, limit: limit)
+            if !professional {
+                GuiguiCitations(citations: message.citations, detail: message.detail) {
+                    followsBottom = false
+                    proxy.scrollTo(message.id, anchor: .top)
+                }
+                if message.id == store.impressions.preview?.inviteID {
+                    Button(action: onImpressions) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "sparkles")
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("癸癸眼中的我").font(.subheadline.weight(.medium))
+                                Text("有个猜想，想让你看看").font(.footnote).foregroundStyle(ChatInk.secondary)
+                            }
+                            Image(systemName: "chevron.right").font(.caption)
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(ChatInk.field, in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    .accessibilityIdentifier("impression.entry")
+                    .padding(.top, 4)
+                }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func followLatest() {
@@ -166,18 +182,140 @@ struct GuiguiTranscript: View {
     }
 }
 
-// The whole row, including the trailing action, is one accessible button.
-// The label never receives the answer body, detail, sources or a stream fragment.
+// Keep these hairlines in the lower padding, even on a one-character reply.
+private struct RenliWaterlines: Shape {
+    func path(in rect: CGRect) -> Path {
+        var lines = Path()
+        lines.move(to: CGPoint(x: 1, y: 17))
+        lines.addCurve(to: CGPoint(x: 69, y: 11), control1: CGPoint(x: 32, y: 18), control2: CGPoint(x: 45, y: 9))
+        lines.addCurve(to: CGPoint(x: 118, y: 7), control1: CGPoint(x: 93, y: 13), control2: CGPoint(x: 100, y: 20))
+        lines.move(to: CGPoint(x: 21, y: 20))
+        lines.addCurve(to: CGPoint(x: 71, y: 14), control1: CGPoint(x: 43, y: 17), control2: CGPoint(x: 53, y: 12))
+        lines.addCurve(to: CGPoint(x: 116, y: 11), control1: CGPoint(x: 89, y: 16), control2: CGPoint(x: 101, y: 21))
+        lines.move(to: CGPoint(x: 25, y: 21))
+        lines.addCurve(to: CGPoint(x: 106, y: 6), control1: CGPoint(x: 66, y: 20), control2: CGPoint(x: 67, y: 7))
+        return lines.applying(CGAffineTransform(scaleX: rect.width / 118, y: rect.height / 22))
+    }
+}
+
+private struct RenliBubble: ViewModifier {
+    let outgoing: Bool
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let night = scheme == .dark
+        let palette = InkChatPalette(star: false, dark: night)
+        let paper = [palette.paper, palette.wash]
+        let ink = [Color(white: night ? 0.863 : 0.255), Color(white: night ? 0.788 : 0.161)]
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: outgoing ? 20 : 5,
+                                           bottomTrailingRadius: outgoing ? 5 : 20, topTrailingRadius: 20,
+                                           style: .continuous)
+        let edge = Color(white: night ? 0.96 : 0.12).opacity(contrast == .increased ? 0.55 : (night ? 0.23 : 0.17))
+        content
+            .foregroundStyle(outgoing ? Color(white: night ? 0.094 : 0.98) : palette.ink)
+            .padding(.horizontal, 17).padding(.vertical, 11)
+            .frame(minHeight: 48)
+            .background {
+                shape.fill(LinearGradient(colors: outgoing ? ink : paper,
+                                          startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .opacity(outgoing || opaque || contrast == .increased ? 1 : 0.95)
+                    .overlay(alignment: .bottomTrailing) {
+                        if outgoing && contrast != .increased {
+                            RenliWaterlines()
+                                .stroke(Color(white: night ? 0.14 : 1).opacity(0.14),
+                                        style: StrokeStyle(lineWidth: 0.7, lineCap: .round))
+                                .frame(maxWidth: 92).frame(height: 14)
+                                .padding(.leading, 14).padding(.trailing, 1).padding(.bottom, 0.5)
+                                .allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                    }
+                    .overlay { shape.strokeBorder(edge, lineWidth: 0.8) }
+                    .shadow(color: .black.opacity(night ? 0.13 : 0.05), radius: 5, y: 3)
+            }
+    }
+}
+
+private struct RenliAvatar: View {
+    @EnvironmentObject private var character: GuiguiCharacterController
+
+    var body: some View {
+        // Reserve a stable hit target even when a wide prop needs a smaller canvas.
+        let height = min(52, 60 * 384 / character.centeredWidth)
+        Button { character.tapCharacter() } label: {
+            Color.clear.frame(width: 48, height: 52)
+                .overlay(alignment: .bottom) {
+                    GuiguiCharacterView(controller: character, decorative: true)
+                        .frame(width: 48, height: height)
+                        .offset(y: height * 9 / 384)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("癸癸")
+        .accessibilityHint("轻点和癸癸互动")
+        .accessibilityIdentifier("chat.latest.character")
+        .renliCompanionDrag()
+    }
+}
+
+private struct RenliReply: View {
+    let text: String
+    let id: String
+    let professional: Bool
+    let streaming: Bool
+    let latest: Bool
+    let covered: Bool
+    let limit: CGFloat
+    @EnvironmentObject private var store: GuiguiStore
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            // Home owns the only visible character while its progress row is on screen.
+            if latest && store.chat.renliProgress == nil {
+                // Keep the line breaks on return, but detach the hidden player in Tianji.
+                if covered || !enabled {
+                    Color.clear.frame(width: 48, height: 52)
+                } else {
+                    RenliAvatar().layoutPriority(1)
+                }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                if !text.isEmpty {
+                    GuiguiAnswerText(text: text, streaming: streaming)
+                        .font(.body)
+                        .accessibilityIdentifier(streaming ? "chat.partial" : "chat.answer." + id)
+                }
+                if professional {
+                    if !text.isEmpty {
+                        Divider().overlay(ChatInk.line.opacity(0.45)).padding(.top, 10)
+                    }
+                    Button { store.chat.openTianji(id) } label: { GuiguiTianjiEntry() }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("详细推演")
+                        .accessibilityHint("在天机查看这一轮的完整回答")
+                        .accessibilityIdentifier(streaming ? "chat.tianji.pending" : "chat.tianji." + id)
+                }
+            }
+            .modifier(RenliBubble(outgoing: false))
+            .frame(maxWidth: limit, alignment: .leading)
+        }
+    }
+}
+
+// The history list can also put this label inside its own button.
 struct GuiguiTianjiEntry: View {
     var body: some View {
         HStack(spacing: 9) {
             Image(systemName: "sparkle").accessibilityHidden(true)
-            Text("天机回答").font(.subheadline.weight(.medium))
-            Spacer(minLength: 8)
-            Text("查看").font(.subheadline)
+            Text("详细推演").font(.subheadline.weight(.semibold))
+            Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
         }
-        .frame(maxWidth: .infinity, minHeight: 50)
+        .frame(maxWidth: .infinity, minHeight: 44)
         .contentShape(Rectangle())
     }
 }
@@ -295,12 +433,26 @@ private struct GuiguiNearBottom: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value && nextValue() }
 }
 
+private extension GuiguiStreamingText {
+    // Keep unclassified text and professional detail out of selection, copy and VoiceOver.
+    func renliText(for mode: GuiguiAnswerMode) -> String? {
+        let visible = mode == .tianji ? renliSummary : text
+        return visible.contains(where: { !$0.isWhitespace }) ? visible : nil
+    }
+}
+
 private struct GuiguiPendingAnswer: View {
     @ObservedObject var stream: GuiguiStreamingText
+    let mode: GuiguiAnswerMode
+    let questionID: String
+    let limit: CGFloat
+    let covered: Bool
+
     var body: some View {
-        if stream.text.contains(where: { !$0.isWhitespace }) {
-            GuiguiAnswerText(text: stream.text, streaming: true)
-                .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("chat.partial")
+        if let text = stream.renliText(for: mode) {
+            RenliReply(text: text, id: questionID, professional: mode == .tianji,
+                       streaming: true, latest: true, covered: covered, limit: limit)
+                .padding(.top, 13)
         }
     }
 }
@@ -311,6 +463,8 @@ struct GuiguiAnswerText: View {
     let text: String
     let streaming: Bool
     var star = false
+    var originalText: String?
+    var textForCopy: String { originalText ?? text }
     @ScaledMetric(relativeTo: .body) private var paragraphGap: CGFloat = 24
 
     private var blocks: [String] {
@@ -336,10 +490,9 @@ struct GuiguiAnswerText: View {
         let paragraphs = VStack(alignment: .leading, spacing: paragraphGap) {
             ForEach(parts.indices, id: \.self) { i in
                 if star {
-                    StarParagraph(text: parts[i], answer: text)
+                    StarParagraph(text: parts[i], answer: textForCopy)
                 } else {
-                    Text(verbatim: parts[i]).lineSpacing(4)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: parts[i]).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -348,7 +501,7 @@ struct GuiguiAnswerText: View {
         }
         .accessibilityRepresentation { Text(verbatim: text) }
         if star {
-            passage.accessibilityAction(named: "复制全文") { UIPasteboard.general.string = text }
+            passage.accessibilityAction(named: "复制全文") { UIPasteboard.general.string = textForCopy }
         } else {
             passage.contextMenu { Button("复制全文") { UIPasteboard.general.string = text } }
         }
@@ -361,10 +514,12 @@ private struct StarParagraph: UIViewRepresentable {
     let text: String
     let answer: String
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
 
     final class Selectable: UITextView, UITextViewDelegate {
         var answer = ""
         var renderedSize: DynamicTypeSize?
+        var renderedScheme: ColorScheme?
 
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange,
                       suggestedActions: [UIMenuElement]) -> UIMenu? {
@@ -385,24 +540,26 @@ private struct StarParagraph: UIViewRepresentable {
         view.textContainerInset = .zero
         view.textContainer.lineFragmentPadding = 0
         view.backgroundColor = .clear
-        view.tintColor = .lightGray
         return view
     }
 
     func updateUIView(_ view: Selectable, context: Context) {
         view.answer = answer
-        guard view.text != text || view.renderedSize != typeSize else { return }
+        guard view.text != text || view.renderedSize != typeSize || view.renderedScheme != scheme else { return }
         view.renderedSize = typeSize
+        view.renderedScheme = scheme
+        let palette = InkChatPalette(star: true, dark: scheme == .dark)
+        view.tintColor = UIColor(palette.tint)
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 6
         let content = NSMutableAttributedString(string: text, attributes: [
-            .font: UIFont.preferredFont(forTextStyle: .body, compatibleWith: view.traitCollection),
-            .foregroundColor: UIColor.label,
+            .font: GuiguiKai.uiFont(17),
+            .foregroundColor: UIColor(palette.ink),
             .paragraphStyle: style
         ])
-        let styled = GuiguiTopicClassifier.styled(text)
+        let styled = GuiguiTopicClassifier.styled(text, scheme: scheme)
         for run in styled.runs {
-            if let color = run.foregroundColor {
+            if let color = run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] {
                 content.addAttribute(.foregroundColor, value: UIColor(color), range: NSRange(run.range, in: styled))
             }
         }

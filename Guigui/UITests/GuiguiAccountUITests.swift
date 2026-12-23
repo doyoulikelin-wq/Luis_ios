@@ -239,7 +239,12 @@ final class GuiguiAccountUITests: XCTestCase {
         enter(question, in: get("chat.input"))
         tap(get("chat.send"))
         let detail = get("chat.detail.text")
-        guard get("chat.detail").waitForExistence(timeout: 25) else { return XCTFail("未收到可展开的城市短答") }
+        let entry = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'chat.tianji.' AND identifier != 'chat.tianji.pending'")).firstMatch
+        let star = get("chat.star.toggle")
+        guard entry.waitForExistence(timeout: 25) else { return XCTFail("未收到可展开的城市短答") }
+        XCTAssertEqual(star.label, "切到天机")
+        XCTAssertEqual(entry.label, "详细推演")
         XCTAssertTrue(app.staticTexts[question].exists)
         let summary = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'chat.answer.'")).firstMatch
         let today = DateFormatter()
@@ -249,8 +254,10 @@ final class GuiguiAccountUITests: XCTestCase {
         let header = "杭州市当地 " + today.string(from: Date())
         XCTAssertTrue(summary.label.hasPrefix(header), summary.label)
         XCTAssertFalse(detail.exists)
+        let original = summary.label
         screenshot("03-城市短答")
-        tap(get("chat.detail"))
+        tap(entry)
+        XCTAssertEqual(star.label, "切到人理")
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         let text = detail.label
         XCTAssertTrue(text.hasPrefix(header) && text.contains("Asia/Shanghai"))
@@ -261,17 +268,21 @@ final class GuiguiAccountUITests: XCTestCase {
             XCTAssertTrue(row.hasPrefix(span) && row.contains("\(branch)时 · 宜") && row.contains("，忌"), row)
         }
         screenshot("04-十二时辰上")
-        app.scrollViews.firstMatch.swipeUp()
+        app.scrollViews["chat.star.reading"].swipeUp()
         screenshot("05-十二时辰下")
-        tap(get("chat.star.toggle"))
-        tap(get("chat.detail"))
+        tap(star)
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        XCTAssertFalse(detail.exists)
+        XCTAssertEqual(summary.label, original)
+        tap(entry)
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         XCTAssertEqual(detail.label, text)
         screenshot("05b-星空十二时辰")
         tap(get("chat.zoom.shrink"))
-        tap(get("chat.star.toggle"))
-        XCTAssertTrue(detail.waitForExistence(timeout: 5))
-        XCTAssertEqual(detail.label, text)
+        tap(star)
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        XCTAssertEqual(summary.label, original)
+        XCTAssertFalse(detail.exists)
         let (_, after) = try await service("profile", token: token)
         XCTAssertEqual(after["profile_revision"] as? String, revision)
         XCTAssertEqual(after["profile"] as? NSDictionary, birth as NSDictionary)

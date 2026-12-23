@@ -126,7 +126,39 @@ class ImpressionFixture:
 # Scripted answers exercise the wire contract. The app cannot infer a mode from the question.
 RETRY_DESK = "书桌摆在哪边合风水？"
 EARLY_CHART = "我的日主怎么看？"
+DONE_ONLY = "没有首段时也能看风水吗？"
+INTERVIEW = "我是甲木日主，周五有两场面试，怎么安排更稳？"
+LONG_LAYOUT = "书房一开门就看见屏幕，怎么摆书桌？"
+WINDOW_DESK = "书桌可以靠窗摆吗？"
+FIVE_STEMS = "甲木、丙火、戊土、庚金、壬水为什么都属阳？"
+LAYOUT_BRIEF = "先把屏幕转向侧墙，门口别放高柜。"
+# Distinct text for each surface catches wrong-turn jumps and detail leaks.
+MODE_DETAILS = {
+    INTERVIEW: (
+        "先看日程，再看五行。甲木、丙火、戊土、庚金、壬水，正好是木火土金水。别拿一个日主替你挑公司。\n\n"
+        "上午 09:30，A 公司。把“你解决了什么问题？”练成一句话，再用 2 个数字讲清结果。\n\n"
+        "中午至少留 45 分钟，吃点东西，写下刚才没答好的那一问。别在路上赶着改完全部 PPT。\n\n"
+        "下午 14:00，B 公司。问清试用期目标、团队分工和反馈节奏。对方说的“弹性”，具体到几点？\n\n"
+        "🌿 回来再对照两份记录，选你更愿意一起做事的团队。"
+    ),
+    FIVE_STEMS: "甲木、丙火、戊土、庚金、壬水依次对应木火土金水。每一行都配一阴一阳两个天干，例如甲木属阳，乙木属阴。",
+    EARLY_CHART: "先找到日柱，再读上方的丁字。",
+    RETRY_DESK: "先量好椅背与过道的距离，再移动书桌。",
+    DONE_ONLY: "从平面图上标记门的位置，再看光从哪里来。",
+    "这间房的风水怎么样？": "用半透的帘子保留采光。",
+    "最近财运怎么样？": "先把签约和收款分成两栏。",
+    "那下个月呢？": "把下月合同中的验收条款单独列出来。",
+}
 MODE_REPLIES = {
+    LONG_LAYOUT: ("tianji", LAYOUT_BRIEF + "\n\n" +
+                  "过道宽约一米，椅子会占去一半。先坐下看窗户的倒影，再站到门口看屏幕还露出多少。" +
+                  "把常用的几本书放在伸手能碰到的位置，桌上腾出一小块空地方，试着写两行字。" +
+                  "等到下午光线最强时再试一次。如果右手边仍有反光，用薄帘挡一挡，先别换家具。"),
+    FIVE_STEMS: ("tianji", "甲木、丙火、戊土、庚金、壬水在十天干里依次排第一、三、五、七、九位。按传统分法，奇数位属阳。"),
+    WINDOW_DESK: ("tianji", "书桌可以靠窗摆。前提是侧面采光，屏幕没有反光，椅背和墙之间能留出足够的距离。请先坐下来，把电脑转向侧墙，再看看窗户的倒影和进门的视线。早上和下午的光线不同，建议各看一次。如果椅子挡住门，就不要这样摆。"),
+    INTERVIEW: ("tianji", "先约最想去的那家，两场之间至少留 45 分钟。"),
+    DONE_ONLY: ("tianji", "先看入户门和窗的位置。"),
+    "fresh chat": ("renli", "新话题从这里开始。"),
     RETRY_DESK: ("tianji", "书桌靠北墙，给椅子后面留出通道。"),
     EARLY_CHART: ("tianji", "看日柱的天干，你的日主是丁火。"),
     "最近财运怎么样？": ("tianji", "你问的是进账。分开看已经谈妥的回款和刚接触的机会，两件事的时间点不同。"),
@@ -155,6 +187,15 @@ def mixed_history(long):
         rows.append(dict(id=f"ma{i}", role="assistant", content=answer, created_at=stamp,
                          answer_mode="tianji" if detail else "renli", detail=detail,
                          citations=[dict(book="验收青梧录", chapter="示例", source_kind="classic", quote=quote)] if quote else []))
+    return rows
+
+
+def article_history():
+    rows = mixed_history(False)
+    for i in (1, 5):
+        row = rows[i]
+        row["detail"] += "\n\n" + "\n\n".join(
+            f"第{n}段。" + FOLLOWUP_SECTIONS[n % len(FOLLOWUP_SECTIONS)] for n in range(1, 13))
     return rows
 
 
@@ -204,9 +245,10 @@ class ChatFixture(BaseHTTPRequestHandler):
         self.json_reply(page)
 
     def do_GET(self):
-        if self.server.seeded_history in ("mixed", "paged") and urlsplit(self.path).path.endswith("/memory/search"):
+        if self.server.seeded_history in ("mixed", "paged", "articles") and urlsplit(self.path).path.endswith("/memory/search"):
             query = parse_qs(urlsplit(self.path).query)["q"][0]
-            rows = mixed_history(self.server.seeded_history == "paged")
+            rows = (article_history() if self.server.seeded_history == "articles"
+                    else mixed_history(self.server.seeded_history == "paged"))
             return self.json_reply(dict(messages=[dict(row, conversation_id="older") for row in rows if query in row["content"]]))
         if self.server.impressions and urlsplit(self.path).path == "/guigui/api/v1/impressions":
             return self.impressions()
@@ -261,6 +303,8 @@ class ChatFixture(BaseHTTPRequestHandler):
         elif self.server.seeded_history and self.path.endswith("/conversations/older/messages"):
             if self.server.seeded_history in ("mixed", "paged"):
                 return self.json_reply(dict(messages=mixed_history(self.server.seeded_history == "paged")))
+            if self.server.seeded_history == "articles":
+                return self.json_reply(dict(messages=article_history()))
             if self.server.seeded_history == "hours":
                 rows = []
                 for i in range(2):
@@ -268,7 +312,8 @@ class ChatFixture(BaseHTTPRequestHandler):
                     rows.append(dict(id=f"hq{i}", role="user", content="这个时辰如何？", citations=[],
                                      created_at=card["observed_at"], shape_context=card))
                     rows.append(dict(id=f"ha{i}", role="assistant", content=card["pillar"] + "时的解读。",
-                                     citations=[], created_at=card["observed_at"], answer_mode="tianji"))
+                                     detail=card["pillar"] + "时的完整推演。", citations=[],
+                                     created_at=card["observed_at"], answer_mode="tianji"))
                 return self.json_reply(dict(messages=rows))
             if self.server.seeded_history == "star":
                 rows = []
@@ -403,7 +448,7 @@ class ChatFixture(BaseHTTPRequestHandler):
         elif self.path == "/history/seed":
             self.server.seeded_history = True
             self.json_reply(dict(ok=True))
-        elif self.path in ("/history/star", "/history/hours", "/history/mixed", "/history/paged"):
+        elif self.path in ("/history/star", "/history/hours", "/history/mixed", "/history/paged", "/history/articles"):
             self.server.seeded_history = self.path.split("/")[-1]
             self.json_reply(dict(ok=True))
         elif self.path == "/followup/large":
@@ -501,6 +546,10 @@ class ChatFixture(BaseHTTPRequestHandler):
             return self.json_reply({"error":{"code":"stale", "message":"资料不全仍带入分析"}}, 409)
         if content in ("interrupt", "next") and "analysis_input" in body:
             return self.json_reply({"error": {"code": "stale", "message": "携带了不适用的排盘"}}, 409)
+        if content == "fresh chat" and (not self.path.endswith("/conversations/fixture-1/messages")
+                                        or self.server.chat_count != 1 or replay
+                                        or any(body.get(k) for k in ("shape_context", "image_jpeg", "image_jpegs"))):
+            return self.json_reply({"error": {"code": "wrong_thread", "message": "新对话沿用旧会话或附件"}}, 409)
         if content == "next" and "profile_revision" in body:
             return self.json_reply({"error": {"code": "stale", "message": "档案读取失败后携带了旧版本"}}, 409)
         count = self.server.counts.get(content, 0) + 1
@@ -548,6 +597,8 @@ class ChatFixture(BaseHTTPRequestHandler):
         if content in MODE_REPLIES:
             mode, text = MODE_REPLIES[content]
             assistant.update(content=text, answer_mode=mode, citations=[])
+            if content in MODE_DETAILS:
+                assistant["detail"] = MODE_DETAILS[content]
         impressions = self.server.impressions
         if impressions and content in IMPRESSION_CHAT:
             assistant.update(content=IMPRESSION_CHAT[content], answer_mode="renli", citations=[])
@@ -577,7 +628,7 @@ class ChatFixture(BaseHTTPRequestHandler):
 
         try:
             self.wfile.write(b": heartbeat\r\n\r\n")
-            if self.server.resume_mode == "stop" or content in ("cancel", "cancel in chat", "stopthinking"):
+            if self.server.resume_mode == "stop" or content in ("cancel", "cancel in chat", "stopthinking", RETRY_DESK):
                 self.server.active_cancel = f"{self.path}/{key}/cancel"
             event("start", {"client_id": key})
             if self.server.resume_mode:
@@ -592,8 +643,8 @@ class ChatFixture(BaseHTTPRequestHandler):
                     if replay:
                         event("done", reply)  # A successful replay has no delta.
                     else:
-                        event("delta", {"text": text[:5], "answer_mode": mode})
-                        self.server.thinking_gates["done"].wait(60)  # EOF while reading in 人理.
+                        event("delta", {"text": text, "answer_mode": mode})
+                        self.server.thinking_gates["done"].wait(60)  # EOF or an explicit stop while reading.
                     return
                 if content == EARLY_CHART:
                     event("progress", {"phase": "chart", "answer_mode": mode})
@@ -603,15 +654,22 @@ class ChatFixture(BaseHTTPRequestHandler):
                     event("progress", {"phase": "understanding"})
                     if not self.server.thinking_gates["text"].wait(40):
                         return
-                if content == "我想歇一会儿。":
+                if content in ("我想歇一会儿。", DONE_ONLY):
                     event("done", reply)
                     return
                 if content == "最近财运怎么样？":
                     event("progress", {"phase": "chart", "answer_mode": mode})
-                event("delta", {"text": text[:4], "answer_mode": mode})
-                if content in ("这间房的风水怎么样？", EARLY_CHART) and not self.server.thinking_gates["done"].wait(60):
-                    return
-                event("delta", {"text": text[4:]})
+                if content in ("这间房的风水怎么样？", EARLY_CHART, LONG_LAYOUT, WINDOW_DESK):
+                    # The same gate holds an unfinished first phrase or a long unsplit legacy answer.
+                    first = text if content in (LONG_LAYOUT, WINDOW_DESK) else text[:4]
+                    event("delta", {"text": first, "answer_mode": mode})
+                    if not self.server.thinking_gates["done"].wait(60):
+                        return
+                    if first != text:
+                        event("delta", {"text": text[len(first):]})
+                else:
+                    event("delta", {"text": text[:4], "answer_mode": mode})
+                    event("delta", {"text": text[4:]})
                 event("done", reply)
                 return
             if "detail" in assistant or "answer_mode" in assistant:
@@ -687,7 +745,7 @@ class ChatFixture(BaseHTTPRequestHandler):
                 event("delta", {"text": assistant["content"]})
                 event("done", reply)
                 return
-            if content in ("winter earth", "子月的戊土怎么调候？"):
+            if content in ("winter walk", "子月的戊土怎么调候？"):
                 gates = self.server.thinking_gates
                 event("progress", {"phase": "understanding"})
                 event("delta", {"text": " \n"})
@@ -697,10 +755,12 @@ class ChatFixture(BaseHTTPRequestHandler):
                 event("progress", {"phase": "reading", "sources": sources})
                 if not gates["text"].wait(90):
                     return
-                first = "子月看戊土，先辨寒暖。"
-                last = "还要结合原局看火有无根气。"
-                assistant.update(content=first + last, citations=[sources[0]])
-                event("delta", {"text": first, "answer_mode": "tianji" if content.startswith("子月") else "renli"})
+                if content.startswith("子月"):
+                    first, last, mode = "子月看戊土，先辨寒暖。", "还要结合原局看火有无根气。", "tianji"
+                else:
+                    first, last, mode = "冬夜散步，先找一条有路灯的小路。", "走到街角就可以折返。", "renli"
+                assistant.update(content=first + last, citations=[sources[0]], answer_mode=mode)
+                event("delta", {"text": first, "answer_mode": mode})
                 # A stale status must never re-expand the character over visible text.
                 event("progress", {"phase": "composing"})
                 if gates["done"].wait(90):

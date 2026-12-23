@@ -49,7 +49,6 @@ struct GuiguiApp: App {
             .environmentObject(character)
             .onReceive(store.$hapticsEnabled) { character.hapticsEnabled = $0 }
             .tint(GuiguiStyle.ivory)
-            .preferredColorScheme(.dark)
             .task { await store.start() }
             .onOpenURL { url in
                 guard url.scheme == "guigui", url.host == "ripple" else { return }
@@ -90,14 +89,22 @@ struct GuiguiApp: App {
 }
 
 enum GuiguiStyle {
-    static let stage = Color.black
-    static let surface = Color(red: 0.058, green: 0.058, blue: 0.054)
-    static let field = Color(red: 0.103, green: 0.103, blue: 0.096)
-    static let bubble = Color(red: 0.191, green: 0.185, blue: 0.167)
-    static let line = Color(red: 0.42, green: 0.41, blue: 0.37)
-    static let ivory = Color(red: 0.938, green: 0.925, blue: 0.873)
-    static let secondary = Color(red: 0.72, green: 0.70, blue: 0.65)
-    static let switchOn = Color(red: 0.42, green: 0.40, blue: 0.34)
+    static func adaptive(_ day: Color, _ night: Color) -> Color {
+        let light = UIColor(day), dark = UIColor(night)
+        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
+
+    private static let day = InkChatPalette(star: false, dark: false)
+    // The first SwiftUI frame and the launch screen share the same paper.
+    static let stage = Color("StageBlack")
+    static let surface = adaptive(day.paper, Color(red: 0.058, green: 0.058, blue: 0.054))
+    static let field = adaptive(day.paper, Color(red: 0.103, green: 0.103, blue: 0.096))
+    static let bubble = adaptive(Color(white: 0.90), Color(red: 0.191, green: 0.185, blue: 0.167))
+    static let line = adaptive(Color(white: 0.76), Color(red: 0.42, green: 0.41, blue: 0.37))
+    static let nightIvory = Color(red: 0.938, green: 0.925, blue: 0.873)
+    static let ivory = adaptive(day.ink, nightIvory)
+    static let secondary = adaptive(day.secondary, Color(red: 0.72, green: 0.70, blue: 0.65))
+    static let switchOn = adaptive(day.tint, Color(red: 0.42, green: 0.40, blue: 0.34))
 }
 
 private struct GuiguiSignedIn: View {

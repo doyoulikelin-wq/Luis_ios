@@ -26,14 +26,14 @@ enum GuiguiGuideStep: Int, CaseIterable {
         case .shape:
             "资料齐全后，在图内滑动可以转动生辰核，在图外上滑可以收起它。选好流盘，点「问癸癸」就能带图提问。"
         case .history:
-            "在这里回到上次的对话，或点「新对话」换个话题。"
+            "点这里查看对话记录，选一段接着聊。"
         case .sky:
             "轻点日期下方的干支，切换流年、流月、流日或流时。拖动星砂，可以从不同角度看你的生辰核。"
         case .rhythm:
             complete ? "「清」的成数越高，流日与流时在你命盘上的作用越协调。点「问癸癸」，就能带着此刻的读数去问原因，问题可以改。"
                 : "补齐生辰资料后，这里会显示「宜动」或「宜静」和清的成数。点「问癸癸」，她会结合你的命盘解释。"
         case .chat:
-            "点首页的「癸癸」来聊天。人理陪你聊日常和心事，慢慢了解你。天机解读命盘和风水。发送后会按问题自动切换，也能点圆星切换。打字、说话或发图后，点箭头发送。"
+            "点首页「癸癸」开始聊天。在「人理」先看简答，想看详情就点「详细推演」进入天机。点对话记录右侧的圆星切换模式，点左上角「＋」开新对话。"
         }
     }
 }
@@ -125,15 +125,15 @@ struct GuiguiGuide: View {
         }
         .foregroundStyle(GuiguiStyle.ivory)
         .padding(.horizontal, 18).padding(.vertical, 12)
-        .background(Color(white: 0.10), in: RoundedRectangle(cornerRadius: 18))
-        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.23)) }
+        .background(GuiguiStyle.adaptive(.white, Color(white: 0.10)), in: RoundedRectangle(cornerRadius: 18))
+        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(GuiguiStyle.adaptive(.black, .white).opacity(0.23)) }
         .accessibilityElement(children: .contain).accessibilityIdentifier("guide." + String(step.rawValue))
     }
 
     private func primary(_ title: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).padding(.horizontal, 18).frame(minHeight: 44)
-                .background(GuiguiStyle.ivory, in: Capsule()).foregroundStyle(.black)
+                .background(GuiguiStyle.ivory, in: Capsule()).foregroundStyle(GuiguiStyle.stage)
         }.buttonStyle(.plain).accessibilityIdentifier(id)
     }
 

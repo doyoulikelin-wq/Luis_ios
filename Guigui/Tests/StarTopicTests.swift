@@ -82,6 +82,23 @@ final class StarTopicTests: XCTestCase {
         XCTAssertEqual(GuiguiTopicClassifier.title(for: "这周要注意什么？"), "避忌提醒")
     }
 
+    func testInterviewTopicUsesExamContextAndKeepsItForTimeFollowups() {
+        let question = "我是甲木日主，周五有两场面试，怎么安排更稳？"
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: question), "事业仕途")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "两家公司面试怎么选？"), "事业仕途")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "公司面试会问学习经历吗？"), "事业仕途")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "今天面试怎么样？"), "今日事业")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "那明天呢？", continuing: question), "流日事业")
+        for context in ["考研", "升学", "国考", "考公", "复试"] {
+            let exam = "\(context)面试怎么准备？"
+            XCTAssertEqual(GuiguiTopicClassifier.title(for: exam), "学业考运", exam)
+            XCTAssertEqual(GuiguiTopicClassifier.title(for: "那明天呢？", continuing: exam), "流日考运", exam)
+        }
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "明天复试怎么样？"), "流日考运")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "考研面试怎么讲工作经历？"), "学业考运")
+        XCTAssertEqual(GuiguiTopicClassifier.title(for: "明天国考面试该注意什么？"), "流日考运")
+    }
+
     func testChoosingATimeVersusAskingForTheClock() {
         for question in ["今天几点出门合适？", "明天几点出发？", "什么时间签约？",
                          "送礼选在什么时间比较合适？", "几点去签合同好？", "哪个时段动身更好？"] {
@@ -135,6 +152,33 @@ final class StarTopicTests: XCTestCase {
         check([("木", wood), ("生", nil), ("火", fire), ("，", nil), ("水", water), ("克", nil), ("火", fire)])
     }
 
+    func testElementContrastOnDayPaperAndOriginalNightColors() {
+        let sample = "甲木、丙火、戊土、庚金、壬水"
+        let night = GuiguiTopicClassifier.styled(sample, scheme: .dark)
+        XCTAssertEqual(night, GuiguiTopicClassifier.styled(sample))
+        let day = GuiguiTopicClassifier.styled(sample, scheme: .light)
+        let colors = day.runs.compactMap { $0[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] }
+        XCTAssertEqual(colors.count, 5)
+        XCTAssertEqual(Set(colors).count, 5)
+
+        func luminance(_ color: Color) -> Float {
+            let c = color.resolve(in: EnvironmentValues())
+            return 0.2126 * c.linearRed + 0.7152 * c.linearGreen + 0.0722 * c.linearBlue
+        }
+        let paper = InkChatPalette(star: true, dark: false).paper.resolve(in: EnvironmentValues())
+        // 46 pt header on the tallest 320 pt card, with the top quarter fading from 45%.
+        let firstLine = 0.76 * (0.45 + 0.55 * 46 / 80)
+        for opacity in [firstLine, 0.76, 0.94, 1.0] {
+            // Black under the translucent paper gives the darkest composite. Reduce Transparency uses 1.
+            let background = Color(red: Double(paper.red) * opacity, green: Double(paper.green) * opacity,
+                                   blue: Double(paper.blue) * opacity)
+            for color in colors {
+                XCTAssertGreaterThanOrEqual((luminance(background) + 0.05) / (luminance(color) + 0.05),
+                                            4.5, "\(color) at paper opacity \(opacity)")
+            }
+        }
+    }
+
     func testOrdinaryWordsAndUnrelatedTextKeepCallerStyle() {
         for text in ["癸癸，什么时候有时间？未来的时辰未定，出生时辰未填。",
                      "上午喝温水，午饭后买水果，午后休息，下午时间留给自己。",
@@ -143,6 +187,7 @@ final class StarTopicTests: XCTestCase {
                      "照顾孩子时也要照顾自己，申请的日子未必记得。",
                      "孩子未归，房子未装修。晚上生火做饭，不要喝生水。", ""] {
             XCTAssertEqual(GuiguiTopicClassifier.styled(text), AttributedString(text), text)
+            XCTAssertEqual(GuiguiTopicClassifier.styled(text, scheme: .light), AttributedString(text), text)
         }
     }
 

@@ -353,16 +353,17 @@ struct ShapeNatalChartPanel: View {
 }
 
 enum BirthPalette {
-    static let divider = Color(white: 0.19)
+    static let divider = GuiguiStyle.adaptive(Color(white: 0.83), Color(white: 0.19))
+    private static let elements: [String: Color] = [
+        "木": GuiguiStyle.adaptive(Color(red: 0.15, green: 0.39, blue: 0.27), Color(red: 0.48, green: 0.80, blue: 0.62)),
+        "火": GuiguiStyle.adaptive(Color(red: 0.62, green: 0.22, blue: 0.18), Color(red: 0.97, green: 0.55, blue: 0.49)),
+        "土": GuiguiStyle.adaptive(Color(red: 0.48, green: 0.30, blue: 0.20), Color(red: 0.80, green: 0.62, blue: 0.46)),
+        "金": GuiguiStyle.adaptive(Color(red: 0.48, green: 0.36, blue: 0.09), Color(red: 0.94, green: 0.82, blue: 0.48)),
+        "水": GuiguiStyle.adaptive(Color(red: 0.16, green: 0.34, blue: 0.53), Color(red: 0.53, green: 0.71, blue: 0.99))
+    ]
+
     static func element(_ element: String) -> Color {
-        switch element {
-        case "木": Color(red: 0.48, green: 0.80, blue: 0.62)
-        case "火": Color(red: 0.97, green: 0.55, blue: 0.49)
-        case "土": Color(red: 0.80, green: 0.62, blue: 0.46)
-        case "金": Color(red: 0.94, green: 0.82, blue: 0.48)
-        case "水": Color(red: 0.53, green: 0.71, blue: 0.99)
-        default: GuiguiStyle.ivory
-        }
+        elements[element] ?? GuiguiStyle.ivory
     }
 
     static let glyphElements: [Character: String] = {

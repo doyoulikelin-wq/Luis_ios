@@ -56,6 +56,128 @@ final class StarTurnTests: XCTestCase {
         try check(nil, ["answer_mode": "tianji"], role: "user")
     }
 
+    func testProfessionalBriefKeepsTheConditionInHistoryAndSearch() throws {
+        func check(_ content: String, detail: String? = nil, mode: String? = "tianji", expected: String) throws {
+            var row: [String: Any] = ["role": "assistant", "id": "a", "content": content,
+                                      "citations": [], "created_at": "", "conversation_id": "c"]
+            row["answer_mode"] = mode
+            row["detail"] = detail
+            let data = try JSONSerialization.data(withJSONObject: row)
+            let message = try JSONDecoder().decode(GuiguiMessage.self, from: data)
+            XCTAssertEqual(message.renliSummary, expected)
+            XCTAssertEqual(try JSONDecoder().decode(GuiguiMemoryItem.self, from: data).renliSummary, expected)
+            XCTAssertEqual(message.content, content)
+            XCTAssertEqual(message.detail, detail)
+        }
+
+        let verdict = "屏风可以放。但过道窄于一人时不要放。"
+        let hundred = String(repeating: "字", count: 100 - verdict.unicodeScalars.count) + verdict
+        let detail = "屏风可以放。\n\n但过道窄于一人时不要放。\n\n" + String(repeating: "详细依据。", count: 25)
+        try check(verdict, expected: verdict)
+        try check(hundred, expected: hundred)
+        try check(hundred, detail: detail, expected: hundred)
+        try check(detail, expected: verdict)
+        let reason = String(repeating: "详细依据", count: 30)
+        try check("屏风可以放。\n过道太窄就先别放。\n" + reason, expected: "屏风可以放。过道太窄就先别放。")
+        try check("屏风可以放，但过道太窄就先别放，" + reason, expected: "屏风可以放，但过道太窄就先别放…")
+        try check("建议和适用条件请一起看，完整内容在「详细分析」里。", detail: detail, mode: nil, expected: verdict)
+        try check("完整判断和适用条件请一起看，内容在「详细分析」里。", detail: detail, expected: verdict)
+        try check(detail, mode: "renli", expected: detail)
+
+        // Older caption fallbacks persisted a warning and a text-only answer in content.
+        let notice = "这次我看不到图片。\n\n"
+        let decision = "按你描述的门厅，屏风可以放。"
+        let restriction = "但过道太窄就先别放。"
+        let caption = notice + decision + restriction
+        let oldPhoto = caption + "\n\n屏风能挡住从门外看向客厅的视线，给沙发边留点隐私。你可以先在地上比划一下摆放位置，打开大门，走一趟从门口到客厅的路线，看看平常进出拐弯时会不会被挡住。"
+        XCTAssertEqual(oldPhoto.unicodeScalars.count, 112)
+        try check(oldPhoto, expected: caption)
+        try check(oldPhoto, mode: "renli", expected: oldPhoto)
+        try check(caption, expected: caption)
+
+        // A whole explanatory sentence can push a qualification beyond the cut.
+        let explanation = "屏风在门与客厅之间能稍微挡一下视线，让开门的人不用直接看到沙发和餐桌，这个做法主要照顾的是家里人的隐私，也能让来访的人在门口先有一个放东西和换鞋的地方，给客厅留出一块更适合聊天的空间。"
+        let long = decision + explanation + restriction
+        try check(long, expected: decision + restriction)
+        try check(notice + long, expected: caption)
+        try check(notice + reason, expected: "这次我看不到图片。")
+
+        // The final pronoun refers to the second subject. Keep its lead-in intact.
+        let first = "鞋柜可以先放在入户门左侧。"
+        let mirror = "穿衣镜更适合挪到卧室侧墙，既能在换衣服的时候照到全身，也能避免一开门就看到人影。站在门外和床边分别看一眼，你就能知道这面镜子平时会映到哪些地方。如果会照到床，就把它装在衣柜门内侧。"
+        XCTAssertEqual((first + mirror).unicodeScalars.count, 103)
+        try check(first + mirror, expected: mirror)
+        let shorter = mirror.replacingOccurrences(of: "分别", with: "各")
+        try check(first + shorter, expected: shorter)
+        try check("完整判断和适用条件请一起看，内容在「详细分析」里。", detail: first + mirror, mode: nil, expected: mirror)
+
+        // An intervening subject that cannot fit must not be elided before a pronoun.
+        let ambiguous = "书桌可以留在原位。书桌旁的落地灯" + reason + "。如果挡住门，就把它移到墙边。"
+        try check(ambiguous, expected: "这条判断有适用条件，请在「详细推演」里一起看。")
+        try check(first + "站在门内和门外分别看一眼，" + reason + "。", expected: first)
+    }
+
+    @MainActor
+    func testStarDetailSkipsOneWholeOpeningButCopiesTheOriginal() throws {
+        let brief = "不一定。辛金生在夏天，要先看火势。火多时，己土才可能起到晦火、生金的作用。"
+        let rest = "先看全局。\n再看水能否制火。\n\n" + brief
+        for separator in ["\n", "\n\n", "\r\n\r\n"] {
+            let original = brief + separator + rest
+            let detail = try XCTUnwrap(GuiguiStarDetail.detailText(original, after: brief))
+            XCTAssertEqual(detail.text, rest)
+            XCTAssertEqual(detail.textForCopy, original)
+        }
+        XCTAssertNil(GuiguiStarDetail.detailText(brief, after: brief))
+        XCTAssertNil(GuiguiStarDetail.detailText(brief + "\n\n", after: brief))
+    }
+
+    @MainActor
+    func testStarDetailKeepsQualificationsAndNonidenticalOpenings() throws {
+        let brief = "屏风可以放。"
+        for original in [brief + "但过道太窄就先别放。\n\n量一下过道。",
+                         "屏风可以放在门旁。\n\n先试摆。",
+                         "屏风可以放吗？\n\n先看过道。",
+                         "先看过道。\n\n" + brief] {
+            let detail = try XCTUnwrap(GuiguiStarDetail.detailText(original, after: brief))
+            XCTAssertEqual(detail.text, original)
+            XCTAssertEqual(detail.textForCopy, original)
+        }
+    }
+
+    @MainActor
+    func testProfessionalStreamStartsAtFirstCharacterAndNeverCutsACondition() {
+        let stream = GuiguiStreamingText()
+        stream.append("屏")
+        XCTAssertEqual(stream.renliSummary, "屏")
+        stream.append("风可以放。")
+        stream.append("但过道窄于一人时不要放。")
+        stream.flush()
+        let verdict = "屏风可以放。但过道窄于一人时不要放。"
+        XCTAssertEqual(stream.renliSummary, verdict)
+        let extra = String(repeating: "👩🏽‍💻", count: 30)
+        stream.append(extra)
+        stream.flush()
+        XCTAssertEqual(stream.renliSummary, verdict)
+        XCTAssertEqual(stream.text, verdict + extra)
+
+        stream.reset()
+        let notice = "这次我看不到图片。\n\n"
+        stream.append(notice)
+        stream.append(verdict + "\n\n" + extra)
+        stream.flush()
+        XCTAssertEqual(stream.renliSummary, notice + verdict)
+        XCTAssertEqual(stream.text, notice + verdict + "\n\n" + extra)
+
+        stream.reset()
+        stream.append("屏风可以放。\n过道太窄就先别放。\n" + extra)
+        XCTAssertEqual(stream.renliSummary, "屏风可以放。过道太窄就先别放。")
+
+        stream.reset()
+        stream.append("屏风可以放。但" + extra + "时不要放。")
+        XCTAssertFalse(stream.renliSummary.contains("可以放"))
+        XCTAssertLessThanOrEqual(stream.renliSummary.unicodeScalars.count, 100)
+    }
+
     func testOnlyAdjacentMessagesPairAndOrphansStayInOrder() throws {
         let history = try [
             message("a0", "assistant"), message("q1", "user"), message("q2", "user"), message("a2", "assistant"),

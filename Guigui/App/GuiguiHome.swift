@@ -5,14 +5,44 @@ private enum GuiguiSheet: String, Identifiable {
     var id: Self { self }
 }
 
+// Present from the visible button so each sheet keeps its place on cancellation.
+struct GuiguiChatDestinationButton<Content: View>: View {
+    @EnvironmentObject private var store: GuiguiStore
+    var conversationID: String? = nil
+    let needsConfirmation: () -> Bool
+    let action: () -> Void
+    @ViewBuilder let label: () -> Content
+    @State private var confirming = false
+    private var isNew: Bool { conversationID == nil }
+
+    var body: some View {
+        Button {
+            if (isNew || conversationID != store.thread?.id) && needsConfirmation() {
+                confirming = true
+            } else {
+                action()
+            }
+        } label: { label() }
+        .disabled(isNew && store.sending)
+        .alert(isNew ? "新建对话？" : "切换对话？", isPresented: $confirming) {
+            Button("取消", role: .cancel) {}
+                .accessibilityIdentifier(isNew ? "chat.new.cancel" : "chat.switch.cancel")
+            Button(isNew ? "新建对话" : "切换对话", role: .destructive, action: action)
+                .accessibilityIdentifier(isNew ? "chat.new.confirm" : "chat.switch.confirm")
+        } message: {
+            Text("将清除未发送的内容、图片、引用和待重试的问题。已保存的对话仍在对话记录里。")
+        }
+    }
+}
+
 struct GuiguiHome: View {
+    private static let toolbarHeight: CGFloat = 48
     @EnvironmentObject var store: GuiguiStore
     @Environment(\.scenePhase) private var scene
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject var character: GuiguiCharacterController
     @ObservedObject var island: GuiguiIslandController
     let enterManagement: () -> Void
-    @ScaledMetric(relativeTo: .footnote) private var captionSpace: CGFloat = 78
     @State private var sheet: GuiguiSheet?
     @State private var showingShape = false
     @State private var openManagementAfterSettings = false
@@ -32,8 +62,6 @@ struct GuiguiHome: View {
     @State private var companionExpanded = false
     @State private var followsBottom = true
     @State private var nearBottom = true
-    @GestureState(resetTransaction: Transaction(animation: .easeOut(duration: 0.20)))
-    private var companionDrag: CGFloat = 0
     @State private var favorableSeen: String?
     @ScaledMetric(relativeTo: .body) private var homeFieldHeight: CGFloat = 88
     @ScaledMetric(relativeTo: .subheadline) private var suggestionHeight: CGFloat = 44
@@ -52,257 +80,290 @@ struct GuiguiHome: View {
         return GuiguiFavorable.compact(current)
     }
 
+    private var canExpand: Bool {
+        store.chatStarted && !starChat && !store.sending && store.chat.renliProgress == nil
+    }
+
+    private var hasUnsentContent: Bool {
+        !store.draft.isEmpty || !store.draftImages.isEmpty || photoTask != nil ||
+            dictation.isActive || store.shapeCandidate?.mode == "explicit" || store.failedDraft != nil
+    }
+
+    private func startNewConversation() {
+        guard !store.sending else { return }
+        focused = false
+        dictation.discard()
+        photoTask?.cancel()
+        photoTask = nil
+        companionExpanded = false
+        shapeRestoration = nil
+        focusAfterShape = false
+        store.startNew()
+        if sheet == .history { sheet = nil }
+    }
+
     private var companion: some View {
         GeometryReader { geometry in
-            let w = geometry.size.width
-            let h = geometry.size.height
+            let size = geometry.size
             let chat = store.chatStarted
-            let thinking = store.chat.renliProgress != nil
-            let attached = store.shapeCandidate?.mode == "explicit"
-            let photoAttached = !store.draftImages.isEmpty || photoTask != nil
-            let showSuggestions = !photoAttached && dictation.status == nil && !dictation.isActive && !chat && !focused && store.draft.isEmpty && !attached
-            let welcome = showSuggestions && !starChat && store.impressions.preview?.hasEntry == true
-                ? store.impressions.preview : nil
-            let welcomeHeight: CGFloat = welcome == nil ? 0 : (welcome?.greeting == nil ? 44 : 88)
-            let lineHeight = min(68, max(44, suggestionHeight))
+            let clearDraft = store.draftImages.isEmpty && photoTask == nil && !dictation.isActive
+                && store.shapeCandidate?.mode != "explicit" && store.draft.isEmpty
             let fieldHeight = !focused && store.draft.isEmpty ? min(132, homeFieldHeight) : homeFieldHeight
-            let inputHeight = min(h * 0.39, max(84, fieldHeight + (focused ? 26 : 0)))
-            let photoHeight: CGFloat = store.draftImages.count >= 3 && photoTask == nil ? 88 : 64
-            let mediaHeight: CGFloat = (photoAttached ? photoHeight : 0) + (dictation.status == nil ? 0 : 44)
-            let homePanelHeight = inputHeight + mediaHeight + 24 + welcomeHeight
-                + (attached ? 44 : 0) + (showSuggestions ? 3 * lineHeight + 6 : 0)
-            let headerH = thinking ? min(450, h * 0.51) : chat ? min(146, h * 0.29) : max(54, h - homePanelHeight)
-            let captionH = min(captionSpace, headerH * 0.45)
-            let inkUnit = min(24, (w - 34) / 17.2)
-            let inkY = 64 + inkUnit * 1.8
-            let inkBottom = inkY + inkUnit * 1.8
-            let hideInk = chat || headerH < inkBottom + 100
-            // The idle animation occupies rows 62...374 in the 384 pt canvas.
-            // Reserve that silhouette, leaving gesture animations free to cross the lettering.
-            let idleTop = hideInk ? 0 : inkBottom + 10
-            let idleHeight = min(headerH * 0.83, 400, (headerH - idleTop - 8) * 384 / 313)
-            let roleH = thinking ? max(1, headerH - captionH - 14)
-                : chat ? max(38, min(100, headerH - 44)) : max(100, idleHeight)
-            let roleWidth = chat && !thinking ? 125.0 : 300.0
-            let canExpand = chat && !store.sending && !thinking
-            let travel = max(1, h - headerH)
-            let reveal = canExpand ? min(1, max(0, (companionExpanded ? 1 : 0) + companionDrag / travel)) : 0
-            let stageHeight = headerH + travel * reveal
-            let largeHeight = min(h * 0.83, 400)
-            let characterHeight = roleH + (largeHeight - roleH) * reveal
-            let characterWidth = min(w - 92, roleWidth + (300 - roleWidth) * reveal)
-            let roleScale = min(characterWidth / 352, characterHeight / 384)
-            let idleY = max(headerH * 0.51, idleTop + 130 * roleScale)
-            let compactY = thinking ? (headerH - captionH) / 2 + 4 : chat ? min(headerH - 15, (headerH + 44) / 2) : idleY
-            ZStack(alignment: .topLeading) {
-                ChatInk.stage.ignoresSafeArea()
-                // Expanding the character hides the transcript, never the mode's background.
-                StarBackdrop().ignoresSafeArea()
-                CompanionPaper().ignoresSafeArea()
-                    .opacity(starChat ? 0 : 1)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: starChat)
-                VStack(spacing: 0) {
-                    ZStack {
-                        // Prepare the empty sky while the companion is on screen. No
-                        // messages, active clock, gestures or accessibility when covered.
-                        if starChat || !chat {
-                            GuiguiStarTrackStage(reading: starPosition, focused: $focused, prompts: $prompts,
-                                canSuggest: starChat && !photoAttached && !dictation.isActive && !attached && store.draft.isEmpty,
-                                onChart: openDayMaster, onShape: restoreShape)
-                                .id(store.selection)
-                                .padding(.top, 48)
-                                .environment(\.colorScheme, .dark)
-                                .opacity(starChat ? 1 : 0)
-                                .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: starChat)
-                                .zIndex(starChat ? 1 : 0)
-                                .disabled(!starChat)
-                                .allowsHitTesting(starChat)
-                                .accessibilityHidden(!starChat)
-                                .transition(.identity)
-                        }
-                        // Keep the ordinary scroll view, its open citations and its loaded pages intact.
-                        VStack(spacing: 0) {
-                            Color.clear.frame(height: chat ? headerH : nil)
-                                .animation(reduceMotion ? nil : .easeInOut(duration: 0.32), value: thinking)
-                            if chat {
-                                // The first reply can arrive while the large character is still moving up.
-                                GuiguiTranscript(onShape: restoreShape, onImpressions: openImpressions, covered: starChat,
-                                                 followsBottom: $followsBottom, nearBottom: $nearBottom)
-                                    .layoutPriority(1)
-                                    .transition(reduceMotion ? .identity : .asymmetric(
-                                        insertion: .opacity.animation(.easeOut(duration: 0.14).delay(0.26)),
-                                        removal: .opacity))
-                            }
-                            if showSuggestions && !starChat {
-                                if let welcome { impressionWelcome(welcome) }
-                                GuiguiQuickEntries(prompts: $prompts, star: false, rowHeight: lineHeight, onChart: openDayMaster)
-                                    .padding(.top, 5).padding(.horizontal, 20)
-                                    .background(ChatInk.surface)
-                            }
-                        }
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: chat)
-                        .opacity(starChat ? 0 : 1)
-                        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: starChat)
-                        .allowsHitTesting(!starChat)
-                        .accessibilityHidden(starChat)
-                    }
-                    .layoutPriority(1)
-                    GuiguiChatComposer(expanded: !chat && !starChat, homeHeight: inputHeight,
-                                       focused: $focused, dictation: dictation, photoTask: $photoTask,
-                                       starPosition: starChat ? starPosition : nil)
-                        .environment(\.colorScheme, starChat ? .dark : .light)
-                        .onChange(of: sheet) { _, value in if value != nil { dictation.stop() } }
-                        .onChange(of: showingShape) { _, value in if value { dictation.stop() } }
-                        .onChange(of: companionExpanded) { _, value in if value { dictation.stop() } }
-                        .layoutPriority(2)
-                }
-                .frame(height: h, alignment: .bottom)
-                .opacity(companionExpanded ? 0 : 1)
-                .disabled(companionExpanded)
-                .accessibilityHidden(companionExpanded)
-                .allowsHitTesting(!companionExpanded)
-                if !starChat {
-                    ZStack(alignment: .topLeading) {
-                        Color.clear.allowsHitTesting(false)
+            let inputHeight = min(size.height * 0.39, max(84, fieldHeight + (focused ? 26 : 0)))
+            VStack(spacing: 0) {
+                chatToolbar(width: size.width)
+                    .frame(height: Self.toolbarHeight, alignment: .top)
+                    .zIndex(1)
+                ZStack {
+                    // Keep the transcript mounted when switching modes or expanding the character.
+                    VStack(spacing: 0) {
                         ZStack {
-                            if !hideInk, let reading = store.dailyFortune {
-                                GuiguiFortuneHeader(reading: reading, unit: inkUnit)
-                                    .transition(.guiguiInkDispersion)
+                            if starChat || !chat {
+                                GuiguiStarTrackStage(reading: starPosition, focused: $focused, prompts: $prompts,
+                                    canSuggest: starChat && clearDraft, onChart: openDayMaster, onShape: restoreShape)
+                                    .id(store.selection)
+                                    .opacity(starChat ? 1 : 0)
+                                    .zIndex(starChat ? 1 : 0)
+                                    .disabled(!starChat)
+                                    .allowsHitTesting(starChat)
+                                    .accessibilityHidden(!starChat)
+                                    .transition(.identity)
+                            }
+                            if chat {
+                                renliMessages(width: size.width)
+                                    .opacity(starChat ? 0 : 1)
+                                    .allowsHitTesting(!starChat)
+                                    .accessibilityHidden(starChat)
+                            } else if !starChat {
+                                landing(showSuggestions: clearDraft && !focused && dictation.status == nil)
                             }
                         }
-                        .frame(width: w, height: inkUnit * 3.6)
-                        .position(x: w / 2, y: inkY)
-                        .animation(.linear(duration: hideInk ? 0.14 : 0.32), value: hideInk)
-                        .allowsHitTesting(false)
-                        if canExpand {
-                            Color.clear.contentShape(Rectangle())
-                                .gesture(companionPan(travel: travel))
-                                .padding(.top, 44)
-                                .accessibilityHidden(true)
-                        }
-                        if sheet == nil && !showingShape {
-                            // Keep the sprite's frame stable while changing poses. Animate one
-                            // transform so an outgoing pose never lingers at the old size.
-                            GuiguiCharacterView(controller: character)
-                                .frame(width: 352, height: 384)
-                                .scaleEffect(min(roleScale, (w - 16) / character.centeredWidth))
-                                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: character.centeredWidth)
-                                .simultaneousGesture(companionPan(travel: travel), including: canExpand ? .all : .subviews)
-                                .accessibilityIdentifier("guigui.character")
-                                .position(x: w / 2, y: compactY + (h * 0.5 - compactY) * reveal)
-                                .animation(reduceMotion ? nil : .easeOut(duration: 0.26), value: thinking)
-                                .animation(reduceMotion ? nil : .easeInOut(duration: 0.36), value: chat)
-                        }
-                        if showSuggestions && !chat && welcome?.greeting == nil {
-                            let bottom = compactY + 182 * roleScale
-                            if headerH - bottom > 44 {
-                                Text("今天过得怎么样？")
-                                    .font(.custom("GuiguiInkSong-Regular", size: 16)).tracking(1.6)
-                                    .foregroundStyle(ChatInk.ivory.opacity(0.83))
-                                    .position(x: w / 2, y: (bottom + headerH) / 2)
-                                    .allowsHitTesting(false)
-                            }
-                        }
-                        if let progress = store.chat.renliProgress {
-                            GuiguiThinkingCaption(progress: progress, startedAt: store.chat.startedAt)
-                                .padding(.horizontal, 20)
-                                .frame(maxWidth: .infinity, minHeight: captionH)
-                                .frame(maxHeight: .infinity, alignment: .bottom)
-                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        GuiguiChatComposer(expanded: !chat && !starChat, homeHeight: inputHeight,
+                                          focused: $focused, dictation: dictation, photoTask: $photoTask,
+                                          starPosition: starChat ? starPosition : nil)
+                            .onChange(of: sheet) { _, value in if value != nil { dictation.stop() } }
+                            .onChange(of: showingShape) { _, value in if value { dictation.stop() } }
+                            .onChange(of: companionExpanded) { _, value in if value { dictation.stop() } }
+                            .layoutPriority(2)
                     }
-                    .frame(width: w, height: stageHeight)
-                    .animation(.easeInOut(duration: 0.36), value: chat)
-                    .animation(.easeInOut(duration: 0.32), value: thinking)
-                    .transaction { if reduceMotion { $0.animation = nil } }
-                    .overlay(alignment: .topLeading) {
-                        if chat && !companionExpanded && !followsBottom && !nearBottom {
-                            // Keep the control clear of the text even when the keyboard is up.
-                            Button { followsBottom = true } label: {
-                                Image(systemName: "arrow.down.to.line")
-                                    .font(.body.weight(.medium)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                                    .frame(width: 36, height: 36)
-                                    .background(ChatInk.bubble, in: Circle())
-                                    .frame(width: 44, height: 44).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain).foregroundStyle(ChatInk.ivory)
-                            .padding(.leading, 12).padding(.top, max(44, min(headerH, 146) - 48))
-                            .accessibilityLabel("回到最新回答").accessibilityIdentifier("chat.latest")
-                        }
-                    }
-                    .overlay(alignment: .bottomTrailing) {
-                        if canExpand {
-                            Button { setCompanionExpanded(!companionExpanded) } label: {
-                                if companionExpanded {
-                                    Label("返回对话", systemImage: "chevron.up").font(.subheadline.weight(.medium))
-                                        .padding(.horizontal, 14).frame(minHeight: 44).contentShape(Rectangle())
-                                } else {
-                                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
-                                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                                }
-                            }
-                            .buttonStyle(.plain).foregroundStyle(ChatInk.secondary)
-                            .padding(.trailing, 12).padding(.bottom, companionExpanded ? 0 : 4)
-                            .accessibilityLabel(companionExpanded ? "返回对话" : "展开癸癸")
-                            .accessibilityHint(companionExpanded ? "也可以从角色区域上滑" : "也可以从角色区域下拉")
-                            .accessibilityIdentifier(companionExpanded ? "home.companion.close" : "home.companion.expand")
-                        }
+                    .opacity(companionExpanded ? 0 : 1)
+                    .disabled(companionExpanded)
+                    .accessibilityHidden(companionExpanded)
+                    .allowsHitTesting(!companionExpanded)
+                    if companionExpanded {
+                        expandedCompanion
                     }
                 }
-                HStack(spacing: w < 390 ? 2 : 4) {
-                    HStack(spacing: 0) {
-                        if guide == nil {
-                            Button {
-                                focused = false
-                                companionExpanded = false
-                                store.chat.show(.renli)
-                                inCompanion = false
-                            } label: {
-                                Image(systemName: "chevron.backward").frame(width: 44, height: 44).contentShape(Rectangle())
-                            }.accessibilityLabel("返回首页").accessibilityIdentifier("ripple.back")
-                        }
-                        Button { GuiguiUsage.shared.record("history.open"); focused = false; sheet = .history } label: {
-                            Image(systemName: "text.bubble").frame(width: 44, height: 44).contentShape(Rectangle())
-                        }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history").guideTarget(.history)
-                        if !companionExpanded && guide == nil {
-                            GuiguiStarToggle(active: starChat)
-                        }
-                    }.chatToolbarGlass()
-                    Spacer(minLength: 0)
-                    HStack(spacing: 0) {
-                        Button {
-                            openShape()
-                        } label: {
-                            Text("命的形状").padding(.leading, 9).frame(minHeight: 44).contentShape(Rectangle())
-                        }
-                        .font(.system(size: w < 390 ? 14 : 15, weight: .medium))
-                        .accessibilityIdentifier("home.shape")
-                        .guideTarget(.shape)
-                        Button(action: openBirth) {
-                            Text("命盘").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                        }
-                        .font(.system(size: w < 390 ? 14 : 15, weight: .medium))
-                        .accessibilityLabel("基本信息与排盘").accessibilityIdentifier("home.birth")
-                        .guideTarget(.birth)
-                        Button(action: openSettings) {
-                            Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).contentShape(Rectangle())
-                        }.accessibilityLabel("设置").accessibilityIdentifier("home.settings").guideTarget(.profile)
-                    }.chatToolbarGlass()
-                }
-                .environment(\.colorScheme, starChat ? .dark : .light)
-                .buttonStyle(ChatToolPress())
-                .font(.system(size: 18, weight: .regular)).foregroundStyle(ChatInk.ivory)
-                .lineLimit(1)
-                .padding(.horizontal, w < 390 ? 7 : 9)
             }
-            // The icon labels already include their tap targets. System button
-            // chrome would add padding over the centered character and editor.
+            .frame(width: size.width, height: size.height, alignment: .top)
+            .background {
+                InkChatBackdrop(star: starChat)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
             .buttonStyle(.plain)
-            .environment(\.colorScheme, .light)
             .foregroundStyle(ChatInk.ivory)
             .tint(ChatInk.ivory)
-
         }
+    }
+
+    private func renliMessages(width: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            GuiguiTranscript(onShape: restoreShape, onImpressions: openImpressions, covered: starChat,
+                             followsBottom: $followsBottom, nearBottom: $nearBottom)
+                .environment(\.renliExpand, canExpand ? { setCompanionExpanded(true) } : nil)
+            if !starChat, let progress = store.chat.renliProgress {
+                HStack(spacing: 8) {
+                    GuiguiCharacterView(controller: character)
+                        .frame(width: 60, height: 66)
+                        .accessibilityIdentifier("guigui.character")
+                    GuiguiThinkingCaption(progress: progress, startedAt: store.chat.startedAt)
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16).padding(.top, 5)
+            }
+            if !starChat {
+                HStack(spacing: 8) {
+                    if !followsBottom && !nearBottom {
+                        Button { followsBottom = true } label: {
+                            Label("回到最新回答", systemImage: "arrow.down.to.line")
+                                .font(.footnote.weight(.medium)).padding(.horizontal, 14)
+                                .frame(minHeight: 44).contentShape(Capsule())
+                        }
+                        .chatToolbarGlass()
+                        .accessibilityIdentifier("chat.latest")
+                    }
+                    if canExpand && width < 375 { expandButton.chatToolbarGlass() }
+                }
+            }
+        }
+    }
+
+    private func landing(showSuggestions: Bool) -> some View {
+        let welcome = showSuggestions && store.impressions.preview?.hasEntry == true ? store.impressions.preview : nil
+        return VStack(spacing: 0) {
+            GeometryReader { area in
+                let w = area.size.width
+                let h = area.size.height
+                let unit = min(24, (w - 34) / 17.2)
+                let fortuneHeight = unit * 3.6 + 24
+                let showFortune = store.dailyFortune != nil && h >= fortuneHeight + 155
+                let top = showFortune ? fortuneHeight : 0
+                let greet = showSuggestions && welcome?.greeting == nil && h - top >= 245
+                let room = max(0, h - top - (greet ? 50 : 0))
+                let scale = max(0, min(room / 384, min(300, w - 32) / 352, (w - 16) / character.centeredWidth))
+                ZStack(alignment: .top) {
+                    if showFortune, let reading = store.dailyFortune {
+                        GuiguiFortuneHeader(reading: reading, unit: unit)
+                            .overlay { ChatInk.ivory.blendMode(.sourceAtop) }
+                            .compositingGroup()
+                            .frame(maxWidth: .infinity).padding(.top, 16)
+                            .allowsHitTesting(false)
+                            .transition(reduceMotion ? .identity : .guiguiInkDispersion)
+                    }
+                    if room > 0 {
+                        GuiguiCharacterView(controller: character)
+                            .frame(width: 352, height: 384)
+                            .accessibilityIdentifier("guigui.character")
+                            .overlay {
+                                GuiguiDailyLife(controller: character, account: store.session?.username ?? "",
+                                                active: showSuggestions && welcomeVisible)
+                            }
+                            .scaleEffect(scale)
+                            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: character.centeredWidth)
+                            .position(x: w / 2, y: top + room / 2)
+                    }
+                    if greet {
+                        Text("今天过得怎么样？")
+                            .font(.custom("GuiguiInkSong-Regular", size: 17)).tracking(1.6)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .foregroundStyle(ChatInk.ivory)
+                            .position(x: w / 2, y: h - 24)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .frame(width: w, height: h)
+            }
+            if let welcome { impressionWelcome(welcome) }
+            if showSuggestions {
+                GuiguiQuickEntries(prompts: $prompts, star: false, rowHeight: min(68, max(44, suggestionHeight)),
+                                   onChart: openDayMaster)
+                    .padding(.top, 5).padding(.horizontal, 20)
+            }
+        }
+    }
+
+    private var expandedCompanion: some View {
+        GeometryReader { area in
+            let size = area.size
+            let scale = min(min(size.width - 32, 300) / 352, max(1, size.height - 52) / 384,
+                            (size.width - 16) / character.centeredWidth)
+            ZStack(alignment: .bottom) {
+                GuiguiCharacterView(controller: character)
+                    .frame(width: 352, height: 384)
+                    .scaleEffect(max(0, scale))
+                    .position(x: size.width / 2, y: (size.height - 44) / 2)
+                    .accessibilityIdentifier("guigui.character")
+                Button { setCompanionExpanded(false) } label: {
+                    Label("返回对话", systemImage: "chevron.up").font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 14).frame(minHeight: 44).contentShape(Capsule())
+                }
+                .chatToolbarGlass()
+                .accessibilityIdentifier("home.companion.close")
+                .accessibilityHint("也可以从角色区域上滑")
+            }
+            .frame(width: size.width, height: size.height)
+            .contentShape(Rectangle())
+            .simultaneousGesture(DragGesture(minimumDistance: 10).onEnded { drag in
+                if drag.translation.height < -40 && -drag.translation.height > abs(drag.translation.width) {
+                    setCompanionExpanded(false)
+                }
+            })
+        }
+    }
+
+    private var expandButton: some View {
+        Button { setCompanionExpanded(true) } label: {
+            Image(systemName: "chevron.down").font(.system(size: 14, weight: .medium))
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("展开癸癸")
+        .accessibilityHint("也可以从最近回答左侧的癸癸下拉")
+        .accessibilityIdentifier("home.companion.expand")
+    }
+
+    private func chatToolbar(width: CGFloat) -> some View {
+        let edge: CGFloat = width >= 400 ? 9 : (width >= 385 ? 5 : 3)
+        let gap: CGFloat = width >= 390 ? 5 : 2
+        let shapeWidth: CGFloat = width >= 400 ? 68 : (width >= 385 ? 60 : (width >= 375 ? 55 : 48))
+        let inline = width >= 375
+        // Reserve the expansion target even when it is hidden. The leading buttons never shift.
+        let actionWidth: CGFloat = (inline ? 6 : 5) * 44
+        let spare = width - (edge + gap) * 2 - shapeWidth - actionWidth
+        return HStack(spacing: 0) {
+            GuiguiChatDestinationButton(needsConfirmation: { hasUnsentContent }, action: startNewConversation) {
+                HStack(spacing: 3) {
+                    Image(systemName: "plus").font(.system(size: 18, weight: .medium))
+                    if spare >= 88 {
+                        Text("新建对话").font(.system(size: 14, weight: .medium))
+                    }
+                }
+                .frame(width: spare >= 88 ? 88 : 44, height: 44)
+                .contentShape(Capsule())
+            }
+            .chatToolbarGlass()
+            .accessibilityLabel("新建对话")
+            .accessibilityHint("保留当前模式，开始一段新对话")
+            .accessibilityIdentifier("chat.new")
+            .opacity(store.sending ? 0.45 : 1)
+            .padding(.trailing, gap)
+            HStack(spacing: 0) {
+                Button {
+                    focused = false
+                    companionExpanded = false
+                    store.chat.show(.renli)
+                    inCompanion = false
+                } label: {
+                    Image(systemName: "chevron.backward").frame(width: 44, height: 44).contentShape(Rectangle())
+                }.accessibilityLabel("返回首页").accessibilityIdentifier("ripple.back")
+                Button { GuiguiUsage.shared.record("history.open"); focused = false; sheet = .history } label: {
+                    Image(systemName: "text.bubble").frame(width: 44, height: 44).contentShape(Rectangle())
+                }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history").guideTarget(.history)
+                if !companionExpanded {
+                    GuiguiStarToggle(active: starChat)
+                }
+            }.chatToolbarGlass()
+            Spacer(minLength: 0)
+            if inline && canExpand && !companionExpanded {
+                expandButton
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 0) {
+                Button { openShape() } label: {
+                    Text("命的形状").padding(.leading, width >= 375 ? 4 : 2)
+                        .frame(width: shapeWidth, height: 44).contentShape(Rectangle())
+                }
+                .font(.system(size: width < 390 ? 13 : 15, weight: .medium))
+                .minimumScaleFactor(0.85)
+                .accessibilityIdentifier("home.shape")
+                .guideTarget(.shape)
+                Button(action: openBirth) {
+                    Text("命盘").frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .font(.system(size: width < 390 ? 14 : 15, weight: .medium))
+                .accessibilityLabel("基本信息与排盘").accessibilityIdentifier("home.birth")
+                .guideTarget(.birth)
+                Button(action: openSettings) {
+                    Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).contentShape(Rectangle())
+                }.accessibilityLabel("设置").accessibilityIdentifier("home.settings").guideTarget(.profile)
+            }.chatToolbarGlass()
+        }
+        .buttonStyle(ChatToolPress())
+        .font(.system(size: 18, weight: .regular)).foregroundStyle(ChatInk.ivory)
+        .lineLimit(1)
+        .padding(.horizontal, edge)
     }
 
     private var showingRipple: Bool {
@@ -374,6 +435,8 @@ struct GuiguiHome: View {
                     if let next { self.guide = next }
                     else { endGuide() }
                 }, showWidget: { sheet = .widgetGuide })
+                // Leave the controls named by the chat guide visible even when its card scrolls.
+                .padding(.top, guide == .chat ? Self.toolbarHeight : 0)
                 .id(guide)
             }
         }
@@ -403,7 +466,8 @@ struct GuiguiHome: View {
                 GuiguiWidgetGuide(onDone: completeGuide)
                     .disabled(savingGuide)
                     .interactiveDismissDisabled(savingGuide)
-            case .history: GuiguiHistory()
+            case .history:
+                GuiguiHistory(needsConfirmation: { hasUnsentContent }, onNew: startNewConversation)
             case .impressions: GuiguiImpressionSheet()
             case .settings:
                 GuiguiSettings(island: island, enterManagement: {
@@ -416,7 +480,7 @@ struct GuiguiHome: View {
                 }, openMemory: {
                     companionExpanded = false
                     openCompanion()
-                })
+                }, needsChatConfirmation: { hasUnsentContent })
             case .createProfile:
                 NavigationStack {
                     GuiguiProfileEditor(initial: store.profile)
@@ -454,6 +518,7 @@ struct GuiguiHome: View {
                         GuiguiProfileEditor(initial: store.profile)
                     }
             }
+            .preferredColorScheme(.dark)
         }
     }
 
@@ -471,9 +536,26 @@ struct GuiguiHome: View {
         .onChange(of: focused) { _, editing in
             if editing { store.chat.keepReading() }
         }
-        .onChange(of: store.messages.count) { (before: Int, after: Int) in
-            if after < before && starPosition.past == nil { starPosition.expanded = nil }
+        // A search can open the last answer of a shorter thread in the same update.
+        // Selection replaces the entire star position. Only invalidate a missing turn here.
+        .onChange(of: store.messages.count) { _, count in
+            if count == 0 || (starPosition.past.map { id in !store.messages.contains { $0.id == id } } ?? false) {
+                starPosition.followLatest()
+            }
         }
+        .onChange(of: store.failedDraft != nil) { _, failed in
+            // A stopped or interrupted turn is still readable. Editing removes that turn.
+            guard !failed, !store.sending, starPosition.past == nil,
+                  !store.draft.isEmpty || !store.draftImages.isEmpty else { return }
+            starPosition.followLatest()
+        }
+        .onChange(of: store.selection) { _, _ in
+            focused = false
+            companionExpanded = false
+            followsBottom = true
+            nearBottom = true
+        }
+        .onChange(of: starChat) { _, _ in companionExpanded = false }
         .onChange(of: store.thread?.id) { _, _ in companionExpanded = false }
         .onChange(of: store.sending) { _, busy in
             if busy { companionExpanded = false }
@@ -532,27 +614,8 @@ struct GuiguiHome: View {
         } message: { Text("离开 App 后，可在灵动岛和锁屏上查看。") }
     }
 
-    private func companionPan(travel: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 10, coordinateSpace: .global)
-            .updating($companionDrag) { value, offset, transaction in
-                let dy = value.translation.height
-                guard abs(dy) > abs(value.translation.width) else { return }
-                transaction.animation = nil
-                offset = dy
-            }
-            .onEnded { value in
-                let dy = value.translation.height
-                guard abs(dy) > abs(value.translation.width) else { return }
-                let distance = companionExpanded ? -dy : dy
-                let projected = (companionExpanded ? -1.0 : 1.0) * value.predictedEndTranslation.height
-                if distance >= min(84, travel * 0.20) || (distance >= 20 && projected > 120) {
-                    setCompanionExpanded(!companionExpanded)
-                }
-            }
-    }
-
     private func setCompanionExpanded(_ expanded: Bool) {
-        guard expanded != companionExpanded else { return }
+        guard expanded != companionExpanded, !expanded || canExpand else { return }
         GuiguiUsage.shared.record(expanded ? "character.expand" : "character.collapse")
         if expanded { focused = false }
         withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.90)) {
@@ -676,6 +739,7 @@ struct GuiguiImpressionSheet: View {
 // Keep a row's identity when its title changes. Only the original chart shortcut is shared.
 struct GuiguiQuickEntries: View {
     @EnvironmentObject private var store: GuiguiStore
+    @Environment(\.colorScheme) private var scheme
     @Binding var prompts: GuiguiQuickPrompts?
     @State private var departing: GuiguiQuickPrompts?
     let star: Bool
@@ -716,14 +780,23 @@ struct GuiguiQuickEntries: View {
         } label: {
             HStack(spacing: 8) {
                 if chart && !star { Image(systemName: "square.grid.2x2") }
-                Text(star ? GuiguiTopicClassifier.styled(title) : AttributedString(title))
-                    .font(chart && !star ? .body : .subheadline)
-                    .fontWeight(chart ? .semibold : .regular)
+                Text(star ? GuiguiTopicClassifier.styled(title, scheme: scheme) : AttributedString(title))
+                    .font(star ? GuiguiKai.font(slot == 0 ? 16 : 15) : (chart ? .body : .subheadline))
+                    .fontWeight(star ? (slot == 0 ? .medium : .regular) : (chart ? .semibold : .regular))
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .background {
+                        if !star && scheme == .dark && slot > 0 {
+                            LinearGradient(colors: [.black.opacity(0.60), .black.opacity(0.48), .clear],
+                                           startPoint: .leading, endPoint: .trailing)
+                                .padding(.leading, -12).padding(.vertical, -3)
+                                .blur(radius: 6)
+                                .allowsHitTesting(false)
+                        }
+                    }
                 Spacer(minLength: 0)
                 HStack(spacing: 4) {
-                    if asksTianji { Text("问天机") }
+                    if asksTianji { Text("简答") }
                     Image(systemName: chart ? "chevron.right" : "arrow.up.right")
                 }
                 .font(.caption).foregroundStyle(ChatInk.secondary).fixedSize()
@@ -736,7 +809,7 @@ struct GuiguiQuickEntries: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
-        .accessibilityHint(chart ? "" : (asksTianji ? "发送并切到天机" : "发送这条问题"))
+        .accessibilityHint(chart ? "" : (asksTianji ? "发送问题，先在人理看简答，可点详细推演进入天机" : "发送这条问题"))
         .accessibilityIdentifier(chart ? "home.chartAction" : "home.question." + String(slot == 0 ? 2 : slot - 1))
     }
 }
@@ -780,8 +853,7 @@ struct GuiguiThinkingCaption: View {
     }
 }
 
-// Only the chat subtree opts into ink on light paper. Sheets and the water home
-// keep their existing color scheme and button hit regions.
+// Neutral paper and ink follow the system appearance in both conversation modes.
 enum ChatInk {
     private static func adaptive(_ day: UInt32, _ night: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
@@ -790,13 +862,13 @@ enum ChatInk {
                            blue: CGFloat(rgb & 255) / 255, alpha: 1)
         })
     }
-    static let ivory = adaptive(0x192638, 0xF3F6FF)
-    static let secondary = adaptive(0x46556C, 0xC2D0EA)
-    static let surface = adaptive(0xFFFEFC, 0x091226)
-    static let stage = adaptive(0xFFFEFC, 0x071024)
-    static let bubble = adaptive(0xE4ECF9, 0x223352)
-    static let field = adaptive(0xEEF3FA, 0x15223C)
-    static let line = adaptive(0x97A9BE, 0x657590)
+    static let ivory = adaptive(0x202020, 0xF5F4F2)
+    static let secondary = adaptive(0x494847, 0xD2D0CD)
+    static let surface = adaptive(0xFAF9F7, 0x161617)
+    static let stage = adaptive(0xF9F8F6, 0x0E0E10)
+    static let bubble = adaptive(0xE7E6E4, 0x343434)
+    static let field = adaptive(0xF5F4F2, 0x262626)
+    static let line = adaptive(0x94918E, 0x878481)
 }
 
 private struct ChatToolbarGlass: ViewModifier {
@@ -839,26 +911,33 @@ private struct ChatToolPress: ButtonStyle {
     }
 }
 
-private struct CompanionPaper: View {
-    var body: some View {
-        GeometryReader { g in
-            let height = min(345, g.size.height)
-            ZStack(alignment: .top) {
-                ChatInk.surface
-                LinearGradient(colors: [Color(red: 0.69, green: 0.81, blue: 0.94), ChatInk.surface],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: height)
-                RadialGradient(colors: [Color(red: 1, green: 0.89, blue: 0.76), .clear],
-                               center: UnitPoint(x: 0.88, y: 0.23), startRadius: 0, endRadius: 190)
-                    .frame(height: height)
-                Image(decorative: "RippleNight").resizable().scaledToFill()
-                    .frame(width: g.size.width, height: height, alignment: .top).clipped()
-                    .colorInvert().colorMultiply(Color(red: 0.48, green: 0.57, blue: 0.66))
-                    .blendMode(.multiply).opacity(0.33)
-                    .mask(LinearGradient(colors: [.clear, .black, .clear], startPoint: .top, endPoint: .bottom))
-                LinearGradient(colors: [.black.opacity(0.52), .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 76)
-            }
-        }.allowsHitTesting(false).accessibilityHidden(true)
+// Only the latest reply opts into this gesture. Dragging the text scrolls the transcript.
+private struct RenliExpandKey: EnvironmentKey {
+    static let defaultValue: (() -> Void)? = nil
+}
+
+private extension EnvironmentValues {
+    var renliExpand: (() -> Void)? {
+        get { self[RenliExpandKey.self] }
+        set { self[RenliExpandKey.self] = newValue }
     }
+}
+
+private struct RenliCompanionDrag: ViewModifier {
+    @Environment(\.renliExpand) private var expand
+
+    func body(content: Content) -> some View {
+        content.highPriorityGesture(
+            DragGesture(minimumDistance: 10, coordinateSpace: .global).onEnded { drag in
+                let dy = drag.translation.height
+                guard dy > abs(drag.translation.width),
+                      dy >= 54 || (dy >= 20 && drag.predictedEndTranslation.height > 120) else { return }
+                expand?()
+            }, including: expand == nil ? .subviews : .all
+        )
+    }
+}
+
+extension View {
+    func renliCompanionDrag() -> some View { modifier(RenliCompanionDrag()) }
 }

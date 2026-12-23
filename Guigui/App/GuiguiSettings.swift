@@ -6,12 +6,13 @@ private extension View {
     func guiguiListBackground() -> some View {
         self.scrollContentBackground(.hidden)
             .background(GuiguiStyle.stage.ignoresSafeArea())
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbarBackground(GuiguiStyle.stage, for: .navigationBar)
     }
 }
 
 struct GuiguiHistory: View {
+    let needsConfirmation: () -> Bool
+    let onNew: () -> Void
     @EnvironmentObject var store: GuiguiStore
     @Environment(\.dismiss) private var dismiss
     @State private var loading = true
@@ -19,13 +20,14 @@ struct GuiguiHistory: View {
     var body: some View {
         NavigationStack {
             List {
-                Button {
-                    store.startNew(); dismiss()
-                } label: { Label("新对话", systemImage: "square.and.pencil") }.disabled(store.sending).accessibilityIdentifier("history.new")
+                GuiguiChatDestinationButton(needsConfirmation: needsConfirmation, action: onNew) {
+                    Label("新对话", systemImage: "square.and.pencil")
+                }
+                .accessibilityIdentifier("history.new")
                 if loading { ProgressView().frame(maxWidth: .infinity) }
                 else if store.history.isEmpty { Text("暂无对话").foregroundStyle(.secondary) }
                 ForEach(store.history) { conversation in
-                    Button {
+                    GuiguiChatDestinationButton(conversationID: conversation.id, needsConfirmation: needsConfirmation) {
                         Task {
                             await store.open(conversation)
                             if store.thread?.id == conversation.id { dismiss() }
@@ -53,6 +55,7 @@ struct GuiguiSettings: View {
     var enterManagement: (() -> Void)? = nil
     var replayGuide: (() -> Void)? = nil
     var openMemory: (() -> Void)? = nil
+    var needsChatConfirmation: () -> Bool = { false }
     @EnvironmentObject var character: GuiguiCharacterController
     @EnvironmentObject var store: GuiguiStore
     @Environment(\.dismiss) private var dismiss
@@ -111,7 +114,7 @@ struct GuiguiSettings: View {
                         }
                         .accessibilityIdentifier("settings.impressions")
                         NavigationLink("全部记忆") {
-                            GuiguiArchive {
+                            GuiguiArchive(needsConfirmation: needsChatConfirmation) {
                                 openMemory?()
                                 dismiss()
                             }
@@ -301,7 +304,6 @@ struct GuiguiWidgetGuide: View {
         }
         .foregroundStyle(GuiguiStyle.ivory)
         .tint(GuiguiStyle.ivory)
-        .preferredColorScheme(.dark)
     }
 
     private var sample: some View {
@@ -318,6 +320,8 @@ struct GuiguiWidgetGuide: View {
                     .frame(height: 42)
             }
             .frame(width: 172, height: 172)
+            .background(Color.black, in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+            .foregroundStyle(GuiguiStyle.nightIvory)
             .overlay(RoundedRectangle(cornerRadius: 36, style: .continuous).stroke(GuiguiStyle.line))
             .contentShape(Rectangle())
         }
@@ -624,6 +628,7 @@ struct GuiguiProfileEditor: View {
 
 private struct GuiguiArchive: View {
     @EnvironmentObject var store: GuiguiStore
+    let needsConfirmation: () -> Bool
     let openChat: () -> Void
     @State private var search = ""
     @State private var hits: [GuiguiMemoryItem] = []
@@ -638,9 +643,12 @@ private struct GuiguiArchive: View {
             else if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 if store.history.isEmpty { Text("暂无记忆").foregroundStyle(.secondary) }
                 ForEach(store.history) { conversation in
-                    Button { open(conversation) } label: {
+                    GuiguiChatDestinationButton(conversationID: conversation.id, needsConfirmation: needsConfirmation) {
+                        open(conversation)
+                    } label: {
                         Text(conversation.title).lineLimit(2)
                     }
+                    .disabled(store.sending || store.loadingMessages)
                     .swipeActions(allowsFullSwipe: false) {
                         Button("删除", role: .destructive) { deleting = conversation }
                     }
@@ -651,12 +659,16 @@ private struct GuiguiArchive: View {
                 ForEach(hits) { hit in
                     if let conversation = store.history.first(where: { $0.id == hit.conversation_id }) {
                         let professional = hit.answerMode == .tianji
-                        Button { open(conversation, tianji: professional ? hit.id : nil) } label: {
+                        GuiguiChatDestinationButton(conversationID: conversation.id, needsConfirmation: needsConfirmation) {
+                            open(conversation, tianji: professional ? hit.id : nil)
+                        } label: {
                             VStack(alignment: .leading, spacing: 6) {
+                                Text(verbatim: hit.renliSummary)
+                                    .lineLimit(professional ? nil : 3)
+                                    .foregroundStyle(.primary)
                                 if professional {
-                                    GuiguiTianjiEntry()
-                                } else {
-                                    Text(hit.content).lineLimit(3).foregroundStyle(GuiguiStyle.ivory)
+                                    Label("详细推演", systemImage: "sparkle")
+                                        .font(.subheadline.weight(.medium))
                                 }
                                 Text((hit.role == "user" ? "我" : "癸癸") + " · " + conversation.title)
                                     .font(.footnote).foregroundStyle(.secondary).lineLimit(1)

@@ -25,6 +25,108 @@ enum GuiguiAnswerMode: String, Decodable {
     }
 }
 
+enum GuiguiRenliSummary {
+    // Match feng_shui.SHORT_LIMIT and Python len. A checked short answer can
+    // have several sentences and no detail. Deltas carry this same content.
+    private static let limit = 100
+    private static let noVision = "这次我看不到图片。\n\n"
+    private static let together = "这条判断有适用条件，请在「详细推演」里一起看。"
+
+    static func extract(_ content: String, detail: String? = nil) -> String {
+        let short = content.unicodeScalars.prefix(limit + 1).count <= limit
+        let placeholder = short && content.contains("适用条件请一起看") && content.contains("详细分析")
+        if short && !placeholder && !content.isEmpty { return content }
+
+        // Old full-text records and the two server fallback notices. Keep the
+        // decision with its qualifications, leaving subsequent analysis in place.
+        let source = placeholder || content.isEmpty ? detail ?? "" : content
+        // The old caption fallback put its notice in a separate paragraph.
+        // Reserve space for it before excerpting the answer to the written question.
+        let notice = source.hasPrefix(noVision) ? noVision : ""
+        let budget = limit - notice.unicodeScalars.count
+        var opening = ""
+        var paragraphBreak = false
+        for row in source.dropFirst(notice.count).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+            let line = row.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty { paragraphBreak = true; continue }
+            // A single line break can wrap the decision. Keep adjacent lines
+            // together while they fit. Cross paragraphs only for qualifications.
+            let fits = opening.unicodeScalars.count + line.unicodeScalars.count <= budget
+            if !opening.isEmpty && (paragraphBreak || !fits) && !continues(line) { break }
+            opening += line
+            paragraphBreak = false
+        }
+        if opening.isEmpty { return placeholder ? together : notice }
+        if opening.unicodeScalars.count <= budget { return notice + opening }
+        guard let summary = excerpt(opening, budget: budget) else {
+            return notice.isEmpty ? together : notice.trimmingCharacters(in: .newlines)
+        }
+        return notice + summary
+    }
+
+    private static func excerpt(_ opening: String, budget: Int) -> String? {
+        var remaining = budget
+        var start = opening.startIndex
+        var sentences: [Substring] = []
+        var lateCondition: Int?
+        var quoted = false
+        var end: String.Index?
+        var pause: String.Index?
+        for index in opening.indices {
+            let ch = opening[index]
+            remaining -= ch.unicodeScalars.count
+            if "“「".contains(ch) { quoted = true }
+            if "”」".contains(ch) { quoted = false }
+            if quoted { continue }
+            if remaining >= 0 && "，,；;".contains(ch) { pause = index }
+            let next = opening.index(after: index)
+            guard "。！？!?".contains(ch) || next == opening.endIndex else { continue }
+            let sentence = opening[start..<next]
+            if remaining < 0 && !sentences.isEmpty && continues(sentence) {
+                lateCondition = sentences.count
+            }
+            sentences.append(sentence)
+            if remaining >= 0 { end = next; pause = nil }
+            start = next
+        }
+        if let last = lateCondition {
+            // Keep the condition with its own lead-in, even when the text changes subject.
+            var first = last
+            var space = budget - sentences[last].unicodeScalars.count
+            while first > 0 && sentences[first - 1].unicodeScalars.count <= space {
+                first -= 1
+                space -= sentences[first].unicodeScalars.count
+            }
+            if first < last {
+                return String(opening[sentences[first].startIndex..<sentences[last].endIndex])
+            }
+
+            // Only elide one long explanation when it repeats the opening phrase
+            // of the decision and the exception does not refer back by pronoun.
+            guard last == 2, sentences[0].unicodeScalars.count <= space,
+                  let clause = sentences[0].split(whereSeparator: { "，,".contains($0) }).last,
+                  clause.count >= 2, sentences[1].hasPrefix(clause.prefix(2)),
+                  !sentences[last].contains(where: { "它他她其这那".contains($0) }) else { return nil }
+            return String(sentences[0]) + sentences[last]
+        }
+        if let end { return String(opening[..<end]) }
+        if let pause, pause != opening.startIndex, !continues(opening[opening.index(after: pause)...]) {
+            return String(opening[..<pause]) + "…"
+        }
+        return nil
+    }
+
+    private static func continues(_ text: some StringProtocol) -> Bool {
+        let first = text.prefix(28).prefix { !"。！？!?".contains($0) }
+        // A standalone prohibition matters. A word containing 别 need not be one.
+        if let i = first.firstIndex(of: "别"), i == first.startIndex || "，,先就时".contains(first[first.index(before: i)]) {
+            return true
+        }
+        return ["但", "不过", "否则", "前提", "例外", "如果", "若", "除非", "只有", "仅当",
+                "不建议", "不宜", "不能", "不要", "就不", "就留在"].contains { first.contains($0) }
+    }
+}
+
 struct GuiguiThinkingProgress: Decodable, Equatable {
     enum Phase: String, Decodable { case understanding, chart, reading, composing, reconnecting }
     let phase: Phase
@@ -132,6 +234,11 @@ struct GuiguiMessage: Decodable, Identifiable {
     var image_id: String? { imageIDs.first }
     var imageCount: Int { localImages.isEmpty ? imageIDs.count : localImages.count }
 
+    var renliSummary: String {
+        guard answerMode == .tianji else { return content }
+        return GuiguiRenliSummary.extract(content, detail: detail)
+    }
+
     private enum CodingKeys: String, CodingKey { case id, role, content, client_id, answer_mode, detail, citations, created_at, shape_context, image_id, image_ids }
 
     init(pending id: String, content: String, localImages: [Data] = []) {
@@ -174,6 +281,11 @@ struct GuiguiMemoryItem: Decodable, Identifiable {
     var answer_mode: String?
     private let detail: String?
     private let citations: [GuiguiCitation]?
+
+    var renliSummary: String {
+        guard answerMode == .tianji else { return content }
+        return GuiguiRenliSummary.extract(content, detail: detail)
+    }
 
     var answerMode: GuiguiAnswerMode? {
         guard role == "assistant" else { return nil }

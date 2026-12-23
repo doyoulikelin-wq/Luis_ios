@@ -227,6 +227,7 @@ extension GuiguiProfile {
 }
 
 struct GuiguiBirthplaceEditor: View {
+    @Environment(\.colorScheme) private var scheme
     @Binding var form: GuiguiProfile
     @Binding var queryInFlight: Bool
     @State private var issue: String?
@@ -262,7 +263,8 @@ struct GuiguiBirthplaceEditor: View {
             LabeledContent("出生地经度", value: form.birth_longitude.map { String(format: "%.5f°", $0) } ?? "待匹配")
                 .accessibilityIdentifier("profile.longitude")
             if let issue {
-                Text(issue).font(.footnote).foregroundStyle(.orange)
+                Text(issue).font(.footnote)
+                    .foregroundStyle(scheme == .dark ? Color.orange : Color(red: 0.59, green: 0.29, blue: 0.04))
             } else if form.birth_longitude == nil {
                 Text("选择出生地区可自动匹配。填写详细地址后，点「确认经度」查询。")
                     .font(.footnote).foregroundStyle(.secondary)

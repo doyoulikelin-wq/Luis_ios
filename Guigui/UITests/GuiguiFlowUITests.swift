@@ -96,6 +96,11 @@ final class GuiguiFlowUITests: XCTestCase {
         if app.buttons["settings.logout"].exists { app.buttons["settings.logout"].tap() }
     }
 
+    private var star: XCUIElement { app.buttons["chat.star.toggle"] }
+    private var completedEntries: XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'chat.tianji.' AND identifier != 'chat.tianji.pending'"))
+    }
+
     #if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
     private var fixturePort: String {
         ProcessInfo.processInfo.environment["GUIGUI_STREAM_TEST_PORT"] ?? "19737"
@@ -151,7 +156,6 @@ final class GuiguiFlowUITests: XCTestCase {
         waitForHome(ripple: ripple)
     }
 
-    private var star: XCUIElement { app.buttons["chat.star.toggle"] }
     private var editor: XCUIElement { app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch }
 
     private func verifyCopiedText(_ expected: String) {
@@ -165,21 +169,21 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [pasted], timeout: 5), .completed)
     }
 
-    private func openStarHistory(_ kind: String = "star") {
+    private func openHistory(_ kind: String) {
         launchStreamFixture(birthMode: "known")
         signalFixture("history/" + kind)
         tap(app.buttons["home.history"])
         tap(app.buttons["history.open.older"])
-        let last = kind == "star" ? app.buttons["chat.tianji.sa3"] : app.staticTexts["chat.answer.old-44"]
-        XCTAssertTrue(last.waitForExistence(timeout: 8))
+    }
+
+    private func openStarHistory(_ kind: String = "star") {
+        openHistory(kind)
+        let last = kind == "star" ? "chat.answer.sa3" : "chat.answer.old-44"
+        XCTAssertTrue(app.staticTexts[last].waitForExistence(timeout: 8))
+        XCTAssertEqual(star.label, "切到天机")
         snapshot("普通对话入口")
         tap(star)
         XCTAssertTrue(app.buttons["chat.zoom.expand"].waitForExistence(timeout: 5))
-    }
-
-    private var pendingEntry: XCUIElement { app.buttons["chat.tianji.pending"] }
-    private var completedEntries: XCUIElementQuery {
-        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'chat.tianji.' AND identifier != 'chat.tianji.pending'"))
     }
 
     private func assertHidden(_ excerpts: [String], file: StaticString = #filePath, line: UInt = #line) {
@@ -187,23 +191,21 @@ final class GuiguiFlowUITests: XCTestCase {
             NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", $0, $0)
         })
         let hits = app.descendants(matching: .any).matching(exposed).allElementsBoundByIndex
-        XCTAssertTrue(hits.isEmpty, "天机内容出现在当前界面 \(hits.map { $0.identifier + " " + $0.label })",
+        XCTAssertTrue(hits.isEmpty, "不应显示的内容 \(hits.map { $0.identifier + " " + $0.label })",
                       file: file, line: line)
     }
 
-    private func assertRenli(_ excerpts: [String], file: StaticString = #filePath, line: UInt = #line) {
+    private func assertRenli(_ hidden: [String], file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertEqual(star.label, "切到天机", file: file, line: line)
-        assertHidden(excerpts, file: file, line: line)
-        let ids = ["chat.partial", "chat.detail", "chat.detail.text", "chat.citations"]
-        XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ids)).count,
-                       0, file: file, line: line)
+        assertHidden(hidden, file: file, line: line)
+        XCTAssertFalse(app.staticTexts["chat.detail.text"].exists, file: file, line: line)
+        XCTAssertFalse(app.buttons["chat.zoom.shrink"].exists, file: file, line: line)
     }
 
-    private func openEntry(_ entry: XCUIElement, x: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
-        waitUI("天机入口可点", timeout: 6, file: file, line: line) { entry.isHittable }
-        XCTAssertTrue(entry.label.contains("查看"), file: file, line: line)
-        entry.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
-        waitUI("进入天机", timeout: 5, file: file, line: line) { self.star.label == "切到人理" }
+    private func sendInRenli(_ question: String) {
+        XCTAssertEqual(star.label, "切到天机")
+        paste(question, into: editor)
+        tap(app.buttons["chat.send"])
     }
 
     private func checkTurn(_ id: String, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -213,45 +215,66 @@ final class GuiguiFlowUITests: XCTestCase {
         }
     }
 
-    func testTianjiMixedHistoryOpensExactTurns() {
-        launchStreamFixture(birthMode: "known")
-        signalFixture("history/mixed")
-        tap(app.buttons["home.history"])
-        tap(app.buttons["history.open.older"])
-        XCTAssertTrue(app.staticTexts["chat.answer.ma3"].waitForExistence(timeout: 8))
-        snapshot("混合四轮-人理两条入口")
-        let privateText = ["床头避开", "日柱天干", "先画出床", "从日柱读起", "验收青梧录", "青梧临窗", "碧木初生"]
-        assertRenli(privateText)
-        XCTAssertEqual(completedEntries.count, 2)
-        XCTAssertEqual(app.staticTexts["chat.answer.ma1"].label, "一起去东窗边坐坐吧。")
-        XCTAssertEqual(app.staticTexts["chat.answer.ma3"].label, "辛苦啦，歇一会儿吧。")
-        let first = app.buttons["chat.tianji.ma0"]
-        openEntry(first, x: 0.35)
-        checkTurn("ma0", "床头避开东窗。")
-        tap(app.buttons["chat.detail"])
+    // Both surfaces have chat.answer.<id>. The full article must open on this very tap.
+    private func openDetail(_ entry: XCUIElement, containing text: String,
+                            file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(entry.waitForExistence(timeout: 6), file: file, line: line)
+        XCTAssertEqual(star.label, "切到天机", file: file, line: line)
+        XCTAssertTrue(entry.label.contains("详细推演"), file: file, line: line)
+        entry.tap()
         let detail = app.staticTexts["chat.detail.text"]
-        XCTAssertTrue(detail.waitForExistence(timeout: 5))
-        XCTAssertEqual(detail.label, "先画出床和窗的位置。")
-        tap(star)
-        assertRenli(privateText)
-        openEntry(app.buttons["chat.tianji.ma2"], x: 0.90)
-        checkTurn("ma2", "日柱天干是甲木。")
-        tap(app.buttons["chat.citations"])
-        waitUI("读取所点原轮的出处", timeout: 5) { self.app.staticTexts["「碧木初生，根向幽泉。」"].isHittable }
-        snapshot("右侧查看-第三轮及出处")
-        tap(star)
-        assertRenli(privateText)
-        openEntry(first, x: 0.90)
+        waitUI("一步进入原轮完整推演", timeout: 6, file: file, line: line) {
+            self.star.label == "切到人理" && self.app.buttons["chat.zoom.shrink"].exists
+                && detail.exists && detail.label.contains(text)
+        }
+    }
+
+    private func checkBrief(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let answers = app.staticTexts.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'chat.answer.' AND label == %@", text))
+        waitUI("人理显示一条完整简答", timeout: 8, file: file, line: line) {
+            self.star.label == "切到天机" && !self.app.buttons["chat.stop"].exists
+                && answers.count == 1 && answers.firstMatch.isHittable
+        }
+    }
+
+    func testTianjiMixedHistoryOpensExactTurns() {
+        openHistory("mixed")
+        checkBrief("辛苦啦，歇一会儿吧。")
+        XCTAssertEqual(app.staticTexts["chat.answer.ma1"].label, "一起去东窗边坐坐吧。")
+        XCTAssertEqual(app.staticTexts["chat.answer.ma2"].label, "日柱天干是甲木。")
+        let hidden = ["先画出床", "从日柱读起", "验收青梧录", "青梧临窗", "碧木初生"]
+        assertRenli(hidden)
+        XCTAssertEqual(completedEntries.count, 2)
+        XCTAssertFalse(app.buttons["chat.citations"].exists)
+        snapshot("人理-四轮简答与两处推演")
+        let first = app.buttons["chat.tianji.ma0"]
+        let scroll = app.scrollViews.firstMatch
+        for _ in 0..<4 where !first.isHittable { scroll.swipeDown() }
+        let brief = app.staticTexts["chat.answer.ma0"]
+        XCTAssertEqual(brief.label, "床头避开东窗。")
+        tap(brief)
+        assertRenli(hidden)
+        openDetail(first, containing: "先画出床和窗的位置。")
         checkTurn("ma0", "床头避开东窗。")
+        tap(star)
+        assertRenli(hidden)
+        XCTAssertTrue(brief.isHittable)
+        let third = app.buttons["chat.tianji.ma2"]
+        for _ in 0..<4 where !third.isHittable { scroll.swipeUp() }
+        openDetail(third, containing: "从日柱读起。")
+        checkTurn("ma2", "日柱天干是甲木。")
+        waitUI("原轮引文", timeout: 5) { self.app.staticTexts["「碧木初生，根向幽泉。」"].isHittable }
+        snapshot("点击详细推演-第三轮原文和出处")
+        tap(star)
+        assertRenli(hidden)
+        XCTAssertTrue(app.staticTexts["chat.answer.ma2"].isHittable)
     }
 
     func testTianjiEarlierThanTwentyTurns() {
-        launchStreamFixture(birthMode: "known")
-        signalFixture("history/paged")
-        tap(app.buttons["home.history"])
-        tap(app.buttons["history.open.older"])
+        openHistory("paged")
+        checkBrief("财星透干。")
         let first = app.buttons["chat.tianji.ma0"]
-        XCTAssertTrue(app.buttons["chat.tianji.ma21"].waitForExistence(timeout: 8))
         XCTAssertFalse(first.exists)
         let scroll = app.scrollViews.firstMatch
         let earlier = app.buttons["chat.earlier"]
@@ -260,13 +283,15 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(earlier)
         for _ in 0..<4 where !first.isHittable { scroll.swipeDown() }
         XCTAssertTrue(first.isHittable)
-        assertRenli(["床头避开", "先画出床", "青梧临窗", "财星透干", "验收青梧录"])
-        openEntry(first, x: 0.90)
+        XCTAssertEqual(app.staticTexts["chat.answer.ma0"].label, "床头避开东窗。")
+        assertRenli(["先画出床", "青梧临窗", "验收青梧录"])
+        openDetail(first, containing: "先画出床和窗的位置。")
         checkTurn("ma0", "床头避开东窗。")
-        snapshot("第22轮翻到第1轮-查看")
+        snapshot("第22轮翻到第1轮-完整推演")
         tap(star)
         XCTAssertTrue(first.isHittable)
         XCTAssertFalse(earlier.exists)
+        XCTAssertEqual(star.label, "切到天机")
     }
 
     func testTianjiMemoryHitOpensOldAnswer() {
@@ -278,132 +303,613 @@ final class GuiguiFlowUITests: XCTestCase {
         let hit = app.buttons["memory.hit.ma0"]
         XCTAssertTrue(hit.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["memory.hit.ma1"].label.contains("一起去东窗边坐坐吧。"))
-        snapshot("全部记忆-同词两种回答")
-        let privateText = ["床头避开", "先画出床", "验收青梧录", "青梧临窗"]
-        assertHidden(privateText)
-        XCTAssertTrue(hit.label.contains("查看"))
+        XCTAssertTrue(hit.label.contains("床头避开东窗。") && hit.label.contains("详细推演"))
+        let hidden = ["先画出床", "验收青梧录", "青梧临窗"]
+        assertHidden(hidden)
+        snapshot("记忆搜索-同词两种简答")
         tap(hit)
         checkTurn("ma0", "床头避开东窗。")
-        tap(app.buttons["chat.citations"])
+        XCTAssertEqual(app.staticTexts["chat.detail.text"].label, "先画出床和窗的位置。")
         waitUI("搜索命中轮的出处与原文可读", timeout: 5) {
             self.app.staticTexts["《验收青梧录》 · 示例"].isHittable &&
                 self.app.staticTexts["「青梧临窗，留隙三寸。」"].isHittable
         }
         snapshot("全部记忆-定位首轮")
         tap(star)
-        assertRenli(privateText + ["日柱天干", "财星透干"])
+        assertRenli(hidden)
     }
 
-    func testTianjiProgressThenManualReturnWhileStreaming() {
+    func testMemoryHitRestartsAnotherArticleAtTopInSameThread() {
+        openHistory("articles")
+        let article = app.scrollViews["chat.star.reading"]
+        let answerA = app.staticTexts["chat.answer.ma2"]
+        let answerB = app.staticTexts["chat.answer.ma0"]
+        let end = app.staticTexts["「碧木初生，根向幽泉。」"]
+        openDetail(app.buttons["chat.tianji.ma2"], containing: "从日柱读起。")
+        for _ in 0..<16 where !end.isHittable { article.swipeUp() }
+        XCTAssertTrue(end.isHittable)
+        XCTAssertLessThan(answerA.frame.maxY, article.frame.minY)
+        snapshot("同一会话-命盘长文读到出处")
+        tap(app.buttons["home.settings"])
+        tap(app.buttons["settings.memory"])
+        paste("东窗", into: app.searchFields.firstMatch)
+        tap(app.buttons["memory.hit.ma0"])
+        checkTurn("ma0", "床头避开东窗。")
+        XCTAssertTrue(app.staticTexts["chat.detail.text"].label.hasPrefix("先画出床和窗的位置。"))
+        XCTAssertGreaterThanOrEqual(answerB.frame.minY, article.frame.minY - 1)
+        XCTAssertLessThan(answerB.frame.maxY, article.frame.maxY)
+        XCTAssertFalse(answerA.exists || end.exists)
+        snapshot("同一会话-搜索后风水长文从开头读")
+    }
+
+    func testRenliProfessionalProgressDeltaDoneAndDetail() {
         launchStreamFixture(birthMode: "known")
-        XCTAssertEqual(star.label, "切到天机")
-        paste("我的日主怎么看？", into: editor)
-        tap(app.buttons["chat.send"])
-        waitUI("首字前已根据 progress 切换", timeout: 8) {
-            self.star.label == "切到人理" && self.app.buttons["chat.stop"].exists
-        }
-        XCTAssertFalse(app.staticTexts["chat.partial"].exists)
-        signalFixture("thinking/text")
+        sendInRenli("我的日主怎么看？")
         let partial = app.staticTexts["chat.partial"]
+        waitUI("已收到带天机模式的 progress，仍在人理", timeout: 8) {
+            self.app.staticTexts["chat.thinking.phase"].label == "查看命盘" && self.star.label == "切到天机"
+        }
+        XCTAssertFalse(partial.exists)
+        XCTAssertTrue(app.buttons["chat.stop"].exists)
+        snapshot("人理-已判断命理未出首字")
+        signalFixture("thinking/text")
         XCTAssertTrue(partial.waitForExistence(timeout: 6))
-        XCTAssertEqual(partial.label, "看日柱的")
-        tap(star)
-        XCTAssertTrue(pendingEntry.waitForExistence(timeout: 4))
-        assertRenli(["看日柱", "丁火"])
-        openEntry(pendingEntry, x: 0.35)
-        XCTAssertEqual(partial.label, "看日柱的")
-        tap(star)
+        XCTAssertEqual(partial.label, "看日柱的", "首片段尚无句号时人理就应可读")
+        let detail = "先找到日柱，再读上方的丁字。"
+        assertRenli([detail])
+        XCTAssertTrue(app.buttons["chat.stop"].exists)
+        snapshot("人理-命理简答生成中")
         signalFixture("thinking/done")
-        XCTAssertTrue(completedEntries.firstMatch.waitForExistence(timeout: 6))
-        XCTAssertFalse(pendingEntry.exists)
-        assertRenli(["看日柱", "丁火"])
-        openEntry(completedEntries.firstMatch, x: 0.90)
-        XCTAssertTrue(app.staticTexts["看日柱的天干，你的日主是丁火。"].waitForExistence(timeout: 5))
+        let answer = "看日柱的天干，你的日主是丁火。"
+        checkBrief(answer)
+        assertRenli([detail])
+        XCTAssertFalse(partial.exists)
+        snapshot("人理-命理简答与详细推演")
+        openDetail(completedEntries.firstMatch, containing: detail)
+        XCTAssertTrue(app.staticTexts[answer].isHittable)
+        tap(star)
+        checkBrief(answer)
+        assertRenli([detail])
     }
 
-    func testTianjiFirstDeltaDisconnectAndReplay() {
+    func testRenliFirstDeltaDisconnectAndReplay() {
         launchStreamFixture(birthMode: "known")
-        XCTAssertEqual(star.label, "切到天机")
-        paste("书桌摆在哪边合风水？", into: editor)
-        tap(app.buttons["chat.send"])
+        sendInRenli("书桌摆在哪边合风水？")
         let partial = app.staticTexts["chat.partial"]
         XCTAssertTrue(partial.waitForExistence(timeout: 8))
-        XCTAssertEqual(star.label, "切到人理")
-        XCTAssertEqual(partial.label, "书桌靠北墙")
-        tap(star)
-        XCTAssertTrue(pendingEntry.waitForExistence(timeout: 5))
-        assertRenli(["书桌靠北墙"])
+        XCTAssertEqual(star.label, "切到天机")
+        XCTAssertEqual(partial.label, "书桌靠北墙，给椅子后面留出通道。")
+        let new = app.buttons["chat.new"]
+        XCTAssertTrue(new.exists)
+        XCTAssertFalse(new.isEnabled, "生成中禁止新建对话")
+        XCTAssertTrue(app.buttons["chat.stop"].exists && partial.isHittable)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
         signalFixture("thinking/done")
         let retry = app.buttons["重试"]
         XCTAssertTrue(retry.waitForExistence(timeout: 8))
-        XCTAssertTrue(app.buttons["重新编辑"].isHittable && pendingEntry.isHittable)
-        assertRenli(["书桌靠北墙"])
-        snapshot("前台断流-人理保留入口及重试")
+        XCTAssertTrue(app.buttons["重新编辑"].isHittable)
+        let detail = "先量好椅背与过道的距离，再移动书桌。"
+        assertRenli([detail])
+        tap(new)
+        cancelNewChat()
+        XCTAssertTrue(retry.isHittable)
+        snapshot("人理-风水断流与新对话保护")
         tap(retry)
-        let reply = "书桌靠北墙，给椅子后面留出通道。"
-        XCTAssertTrue(app.staticTexts[reply].waitForExistence(timeout: 7))
-        XCTAssertEqual(star.label, "切到人理")
+        let answer = "书桌靠北墙，给椅子后面留出通道。"
+        checkBrief(answer)
         XCTAssertFalse(app.staticTexts["chat.issue"].exists)
-        tap(star)
         XCTAssertEqual(completedEntries.count, 1)
-        XCTAssertFalse(pendingEntry.exists)
-        assertRenli(["书桌靠北墙", "留出通道"])
+        assertRenli([detail])
+        openDetail(completedEntries.firstMatch, containing: detail)
+        tap(star)
+        checkBrief(answer)
     }
+
+    private func checkInterruptedDetail(stopping: Bool) {
+        launchStreamFixture(birthMode: "known")
+        sendInRenli("书桌摆在哪边合风水？")
+        let brief = "书桌靠北墙，给椅子后面留出通道。"
+        let partial = app.staticTexts["chat.partial"]
+        let reading = app.scrollViews["chat.star.reading"]
+        let shrink = app.buttons["chat.zoom.shrink"]
+        XCTAssertTrue(partial.waitForExistence(timeout: 7))
+        XCTAssertEqual(partial.label, brief)
+        XCTAssertEqual(star.label, "切到天机")
+        tap(app.buttons["chat.tianji.pending"])
+        XCTAssertTrue(shrink.waitForExistence(timeout: 5))
+        XCTAssertTrue(reading.isHittable && partial.isHittable)
+        XCTAssertEqual(star.label, "切到人理")
+        let issue = app.staticTexts["chat.issue"]
+        if stopping {
+            tap(app.buttons["chat.stop"])
+            waitUI("上游收到明确取消", timeout: 6) { issue.exists && issue.label == "已停止生成" }
+        }
+        signalFixture("thinking/done")
+        XCTAssertTrue(app.buttons["重试"].waitForExistence(timeout: 8))
+        snapshot(stopping ? "已展开天机-手动停止" : "已展开天机-前台断流")
+        XCTAssertEqual(star.label, "切到人理")
+        XCTAssertTrue(shrink.isHittable && reading.isHittable, "从人理点开的详情应保持展开")
+        XCTAssertTrue(partial.isHittable)
+        XCTAssertEqual(partial.label, brief)
+        XCTAssertTrue(app.buttons["重新编辑"].isHittable)
+        let detail = "先量好椅背与过道的距离，再移动书桌。"
+        if stopping {
+            tap(star)
+            assertRenli(["先量好椅背"])
+            XCTAssertEqual(partial.label, brief)
+            tap(app.buttons["重试"])
+            checkBrief(brief)
+            XCTAssertEqual(completedEntries.count, 1)
+            openDetail(completedEntries.firstMatch, containing: detail)
+        } else {
+            tap(app.buttons["重试"])
+            let body = app.staticTexts["chat.detail.text"]
+            waitUI("详情内重试后仍展开同一轮完整答复", timeout: 8) {
+                self.star.label == "切到人理" && reading.isHittable && shrink.isHittable
+                    && body.exists && body.label == detail && self.app.staticTexts[brief].isHittable
+            }
+            XCTAssertFalse(issue.exists)
+            snapshot("天机-详情内直接重试成功")
+            tap(star)
+            checkBrief(brief)
+            XCTAssertEqual(completedEntries.count, 1)
+        }
+    }
+
+    func testRenliOpenedDetailSurvivesDisconnect() { checkInterruptedDetail(stopping: false) }
+
+    func testRenliOpenedDetailSurvivesStop() { checkInterruptedDetail(stopping: true) }
 
     func testAnswerModeIsChosenForEachNewTurn() {
         launchStreamFixture(birthMode: "known")
-        func ask(_ text: String, expectSky: Bool, reply: String) {
-            paste(text, into: editor)
-            tap(app.buttons["chat.send"])
-            let stop = app.buttons["chat.stop"]
-            waitUI("回答与本轮视图一致", timeout: 8) {
-                !stop.exists && self.star.label == (expectSky ? "切到人理" : "切到天机")
-                    && self.app.staticTexts[reply].exists
-            }
-            if !expectSky {
-                XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", reply)).count, 1)
-            }
+        func ask(_ question: String, _ reply: String) {
+            sendInRenli(question)
+            checkBrief(reply)
         }
-
-        XCTAssertEqual(star.label, "切到天机")
-        XCTAssertGreaterThanOrEqual(star.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(star.frame.height, 44)
-        ask("最近财运怎么样？", expectSky: true, reply: "你问的是进账。分开看已经谈妥的回款和刚接触的机会，两件事的时间点不同。")
-        tap(star)
-        // JSON replay, without a preceding delta, still opens the professional answer.
-        ask("那下个月呢？", expectSky: true, reply: "下个月先看回款时间。已经定下来的合同，有没有写明验收日期？")
-        XCTAssertEqual(app.staticTexts["chat.star.topic"].label, "流月财势")
-        XCTAssertFalse(app.buttons["这个时辰宜做什么？"].exists)
-        ask("我只是担心钱不够，先陪我聊聊。", expectSky: false, reply: "等着钱到账的这几天，连花笔小钱都得想一遍。")
-        assertRenli(["你问的是进账", "下个月先看回款时间"])
+        ask("最近财运怎么样？", "你问的是进账。分开看已经谈妥的回款和刚接触的机会，两件事的时间点不同。")
+        // JSON with no delta, followed by an ordinary turn in the same conversation.
+        ask("那下个月呢？", "下个月先看回款时间。已经定下来的合同，有没有写明验收日期？")
         XCTAssertEqual(completedEntries.count, 2)
-        XCTAssertEqual(app.staticTexts.matching(identifier: "最近财运怎么样？").count, 1)
+        openDetail(completedEntries.element(boundBy: 1), containing: "把下月合同中的验收条款单独列出来。")
         tap(star)
-        ask("试试旧版", expectSky: true, reply: "这条仍然可以读。")
-        ask("我想歇一会儿。", expectSky: false, reply: "好，我在这儿。")
+        ask("我只是担心钱不够，先陪我聊聊。", "等着钱到账的这几天，连花笔小钱都得想一遍。")
+        assertRenli(["先把签约", "把下月合同"])
+        XCTAssertEqual(completedEntries.count, 2)
+        ask("试试旧版", "这条仍然可以读。")
+        ask("我想歇一会儿。", "好，我在这儿。")
+        ask("没有首段时也能看风水吗？", "先看入户门和窗的位置。")
+        assertRenli(["从平面图上标记"])
+        XCTAssertEqual(completedEntries.count, 3)
     }
 
     func testManualSwitchDuringThinkingWinsOverLateModeAndDone() {
         launchStreamFixture(birthMode: "known")
-        paste("这间房的风水怎么样？", into: editor)
-        tap(app.buttons["chat.send"])
+        sendInRenli("这间房的风水怎么样？")
         XCTAssertTrue(app.buttons["chat.stop"].waitForExistence(timeout: 6))
         tap(star)
         tap(star)
         signalFixture("thinking/text")
-        XCTAssertTrue(pendingEntry.waitForExistence(timeout: 6))
-        assertRenli(["从门口往"])
+        XCTAssertTrue(app.staticTexts["chat.partial"].waitForExistence(timeout: 6))
+        XCTAssertEqual(app.staticTexts["chat.partial"].label, "从门口往")
+        XCTAssertEqual(star.label, "切到天机")
         editor.tap()
         editor.typeText("next")
         signalFixture("thinking/done")
-        XCTAssertTrue(completedEntries.firstMatch.waitForExistence(timeout: 5))
-        assertRenli(["从门口往", "直接看到床"])
+        let answer = "从门口往里看，能直接看到床吗？"
+        checkBrief(answer)
+        assertRenli(["用半透的帘子"])
         XCTAssertEqual(editor.value as? String, "next")
         XCTAssertTrue(app.keyboards.firstMatch.exists)
-        snapshot("人理-键盘草稿与天机入口")
-        openEntry(completedEntries.firstMatch, x: 0.90)
-        XCTAssertTrue(app.staticTexts["从门口往里看，能直接看到床吗？"].waitForExistence(timeout: 5))
+        let detail = completedEntries.firstMatch
+        XCTAssertTrue(detail.isHittable)
+        XCTAssertLessThanOrEqual(detail.frame.maxY, editor.frame.minY)
+        snapshot("人理-键盘草稿与风水简答")
+        openDetail(detail, containing: "用半透的帘子保留采光。")
         XCTAssertEqual(editor.value as? String, "next")
+        tap(star)
+        checkBrief(answer)
+        XCTAssertEqual(editor.value as? String, "next")
+    }
+
+    func testRenliKeepsConditionsAtBriefLimit() {
+        launchStreamFixture(birthMode: "known")
+        sendInRenli("书桌可以靠窗摆吗？")
+        let answer = "书桌可以靠窗摆。前提是侧面采光，屏幕没有反光，椅背和墙之间能留出足够的距离。请先坐下来，把电脑转向侧墙，再看看窗户的倒影和进门的视线。早上和下午的光线不同，建议各看一次。如果椅子挡住门，就不要这样摆。"
+        XCTAssertEqual(answer.unicodeScalars.count, 100)
+        let partial = app.staticTexts["chat.partial"]
+        XCTAssertTrue(partial.waitForExistence(timeout: 8))
+        XCTAssertEqual(partial.label, answer)
+        XCTAssertTrue(app.buttons["chat.stop"].exists)
+        XCTAssertEqual(star.label, "切到天机")
+        signalFixture("thinking/done")
+        checkBrief(answer)
+    }
+
+    func testRenliLimitsLongStreamUntilDetailTap() {
+        launchStreamFixture(birthMode: "known")
+        sendInRenli("书房一开门就看见屏幕，怎么摆书桌？")
+        let brief = "先把屏幕转向侧墙，门口别放高柜。"
+        let tail = ["过道宽约一米", "下午光线最强时", "先别换家具"]
+        let partial = app.staticTexts["chat.partial"]
+        XCTAssertTrue(partial.waitForExistence(timeout: 8))
+        XCTAssertEqual(partial.label, brief)
+        XCTAssertTrue(app.buttons["chat.stop"].exists)
+        assertRenli(tail)
+        signalFixture("thinking/done")
+        checkBrief(brief)
+        assertRenli(tail)
+        tap(completedEntries.firstMatch)
+        XCTAssertTrue(app.buttons["chat.zoom.shrink"].waitForExistence(timeout: 5))
+        XCTAssertEqual(star.label, "切到人理")
+        let full = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'chat.answer.'")).firstMatch
+        XCTAssertTrue(full.label.hasPrefix(brief) && full.label.hasSuffix("先别换家具。"))
+        tap(star)
+        checkBrief(brief)
+        assertRenli(tail)
+    }
+
+    func testRenliInterviewAndTianjiMixedTypography() {
+        launchStreamFixture(birthMode: "known")
+        sendInRenli("我是甲木日主，周五有两场面试，怎么安排更稳？")
+        let brief = "先约最想去的那家，两场之间至少留 45 分钟。"
+        let samples = ["甲木、丙火、戊土、庚金、壬水", "木火土金水", "09:30", "“你解决了什么问题？”", "PPT", "🌿"]
+        checkBrief(brief)
+        assertRenli(samples)
+        snapshot("面试安排-人理短答")
+        openDetail(completedEntries.firstMatch, containing: samples[0])
+        let detail = app.staticTexts["chat.detail.text"].label
+        for sample in samples { XCTAssertTrue(detail.contains(sample), sample) }
+        snapshot("面试安排-天机长文与五行字")
+        let article = app.scrollViews["chat.star.reading"]
+        let first = app.buttons["chat.star.followup.0"]
+        for _ in 0..<6 where !first.isHittable { article.swipeUp() }
+        XCTAssertTrue(first.isHittable)
+        snapshot("面试安排-天机标点数字英文与表情")
+        tap(app.buttons["chat.zoom.shrink"])
+        waitUI("详情退场后问笺可点", timeout: 4) {
+            !self.app.staticTexts["chat.detail.text"].exists && self.app.buttons["chat.star.question"].isHittable
+        }
+        // A transparent night card can expose a departing page for several frames.
+        Thread.sleep(forTimeInterval: 0.5)
+        snapshot("面试安排-天机问笺")
+        tap(star)
+        checkBrief(brief)
+    }
+
+    func testTianjiFiveStemsInQuestionCardAndArticle() {
+        launchStreamFixture(birthMode: "known")
+        let stems = "甲木、丙火、戊土、庚金、壬水"
+        let brief = stems + "在十天干里依次排第一、三、五、七、九位。按传统分法，奇数位属阳。"
+        sendInRenli(stems + "为什么都属阳？")
+        checkBrief(brief)
+        openDetail(completedEntries.firstMatch, containing: stems + "依次对应木火土金水。")
+        snapshot("同文五行-展开详情与提问")
+        tap(app.buttons["chat.zoom.shrink"])
+        let question = app.buttons["chat.star.question"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        XCTAssertTrue(question.label.contains(stems))
+        XCTAssertTrue(app.staticTexts[brief].isHittable)
+        Thread.sleep(forTimeInterval: 0.5)
+        snapshot("同文五行-短卡与问笺")
+        tap(star)
+        checkBrief(brief)
+    }
+
+    func testStarCompanionAndQuestionFollowSelectedTurn() {
+        openStarHistory()
+        let role = app.buttons["guigui.character"]
+        let detail = app.buttons["chat.detail"]
+        let question = app.buttons["chat.star.question"]
+        let first = app.buttons["chat.star.followup.0"]
+        let second = app.buttons["chat.star.followup.1"]
+        let latest = app.buttons["chat.latest"]
+        func checkCard(_ id: String, _ prompt: String, returning: Bool = false) {
+            let answer = app.staticTexts["chat.answer." + id]
+            let current = id == "sa3"
+            waitUI("切轨后显示所选问题、答复、人物和本轮操作", timeout: 6) {
+                answer.isHittable && role.isHittable && detail.isHittable && question.isHittable
+                    && question.label.contains(prompt) && (current ? first.isHittable && second.isHittable : latest.isHittable)
+            }
+            let state = returning ? "返回最新" : id
+            snapshot("天机-问笺与本轮操作-" + state)
+            for element in [role, detail, answer, question, editor] + (current ? [first, second] : [latest]) {
+                print("GX33[\(state)] \(element.identifier) \(element.frame) hittable=\(element.isHittable)")
+            }
+            XCTAssertEqual(app.buttons.matching(identifier: "guigui.character").count, 1)
+            XCTAssertLessThanOrEqual(role.frame.maxX, detail.frame.minX + 1)
+            XCTAssertLessThanOrEqual(answer.frame.maxY, question.frame.minY + 1)
+            if current {
+                XCTAssertLessThanOrEqual(question.frame.maxY, min(first.frame.minY, second.frame.minY) + 1)
+                XCTAssertFalse(first.frame.intersects(second.frame))
+                XCTAssertLessThanOrEqual(max(first.frame.maxY, second.frame.maxY), editor.frame.minY + 1)
+                XCTAssertFalse(latest.exists)
+            } else {
+                XCTAssertFalse(first.exists || second.exists)
+                XCTAssertLessThanOrEqual(question.frame.maxY, latest.frame.minY + 1)
+                XCTAssertLessThanOrEqual(latest.frame.maxY, editor.frame.minY + 1)
+            }
+        }
+        checkCard("sa3", "心浮气躁")
+        let drag = app.staticTexts["chat.answer.sa3"].coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
+        drag.press(forDuration: 0.12, thenDragTo: drag.withOffset(CGVector(dx: 0, dy: 105)))
+        checkCard("sa2", "今天几点出门合适")
+        tap(latest)
+        checkCard("sa3", "心浮气躁", returning: true)
+    }
+
+    private var newChat: XCUIElement { app.buttons["chat.new"] }
+
+    private func cancelNewChat() {
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        tap(alert.buttons["chat.new.cancel"].firstMatch, 5)
+    }
+
+    private func checkNewChatButton() {
+        let add = app.buttons["chat.image.add"]
+        XCTAssertTrue(newChat.waitForExistence(timeout: 5))
+        XCTAssertTrue(newChat.isHittable && add.isHittable)
+        XCTAssertLessThan(newChat.frame.midX, app.frame.midX)
+        XCTAssertLessThan(newChat.frame.midY, app.frame.height * 0.25)
+        XCTAssertGreaterThan(add.frame.midY, app.frame.midY)
+        for control in [app.buttons["home.history"], star, add] {
+            XCTAssertFalse(newChat.frame.intersects(control.frame))
+        }
+    }
+
+    func testChatNewFromEmptyAndOlderThreadInBothModes() {
+        for sky in [false, true] {
+            launchStreamFixture(birthMode: "known")
+            if sky { tap(star) }
+            checkNewChatButton()
+            XCTAssertTrue(newChat.isEnabled)
+            tap(newChat)
+            XCTAssertEqual(star.label, sky ? "切到人理" : "切到天机")
+            XCTAssertFalse(app.alerts.firstMatch.exists)
+            XCTAssertFalse(app.buttons["chat.new.confirm"].exists)
+            XCTAssertTrue(editor.isHittable)
+            signalFixture("history/mixed")
+            tap(app.buttons["home.history"])
+            tap(app.buttons["history.open.older"])
+            XCTAssertTrue(app.staticTexts["chat.answer.ma3"].waitForExistence(timeout: 8))
+            if (star.label == "切到人理") != sky { tap(star) }
+            XCTAssertEqual(star.label, sky ? "切到人理" : "切到天机")
+            checkNewChatButton()
+            snapshot(sky ? "天机-新对话与附件" : "人理-新对话与附件")
+            tap(newChat)
+            XCTAssertTrue(app.staticTexts["chat.answer.ma3"].waitForNonExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["chat.latest.character"].exists)
+            XCTAssertEqual(star.label, sky ? "切到人理" : "切到天机")
+            checkNewChatButton()
+            editor.tap(); editor.typeText("fresh chat")
+            tap(app.buttons["chat.send"])
+            checkBrief("新话题从这里开始。")
+            tap(app.buttons["home.history"])
+            tap(app.buttons["history.open.older"])
+            checkBrief("辛苦啦，歇一会儿吧。")
+        }
+    }
+
+    func testHistorySwitchProtectsDraftAndReselectsCurrentSilently() {
+        launchStreamFixture(birthMode: "known")
+        signalFixture("history/mixed")
+        let current = "好，我在这儿。"
+        sendInRenli("我想歇一会儿。")
+        checkBrief(current)
+        let draft = "keep this draft"
+        editor.tap(); editor.typeText(draft)
+        let history = app.buttons["home.history"]
+        let old = app.buttons["history.open.older"]
+        tap(history)
+        tap(old)
+        tap(app.alerts.buttons["chat.switch.cancel"].firstMatch, 5)
+        if old.exists { tap(app.buttons["完成"]) }
+        checkBrief(current)
+        XCTAssertEqual(editor.value as? String, draft)
+        tap(history)
+        tap(old)
+        tap(app.alerts.buttons["chat.switch.confirm"].firstMatch, 5)
+        let answer = "辛苦啦，歇一会儿吧。"
+        checkBrief(answer)
+        XCTAssertNotEqual(editor.value as? String, draft)
+        editor.tap(); editor.typeText(draft)
+        tap(history)
+        tap(old)
+        XCTAssertTrue(old.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        checkBrief(answer)
+        XCTAssertEqual(editor.value as? String, draft)
+    }
+
+    func testMemorySwitchProtectsDraftAndTargetsExactOlderAnswer() {
+        launchStreamFixture(birthMode: "known")
+        signalFixture("history/paged")
+        sendInRenli("我想歇一会儿。")
+        checkBrief("好，我在这儿。")
+        let draft = "unfinished reply"
+        editor.tap(); editor.typeText(draft)
+        tap(app.buttons["home.settings"])
+        tap(app.buttons["settings.memory"])
+        paste("东窗", into: app.searchFields.firstMatch)
+        let hit = app.buttons["memory.hit.ma0"]
+        tap(hit)
+        tap(app.alerts.buttons["chat.switch.cancel"].firstMatch, 5)
+        XCTAssertTrue(hit.isHittable)
+        tap(hit)
+        tap(app.alerts.buttons["chat.switch.confirm"].firstMatch, 5)
+        checkTurn("ma0", "床头避开东窗。")
+        XCTAssertEqual(app.staticTexts["chat.detail.text"].label, "先画出床和窗的位置。")
+        XCTAssertNotEqual(editor.value as? String, draft)
+        tap(star)
+        assertRenli(["先画出床", "青梧临窗"])
+    }
+
+    func testHistoryNewProtectsDraftOnCancelAndConfirm() {
+        openHistory("mixed")
+        let answer = "辛苦啦，歇一会儿吧。"
+        let history = app.buttons["home.history"]
+        let start = app.buttons["history.new"]
+        let draft = "keep my draft"
+        checkBrief(answer)
+        editor.tap(); editor.typeText(draft)
+        tap(history)
+        tap(start)
+        cancelNewChat()
+        if start.exists { tap(app.buttons["完成"]) }
+        checkBrief(answer)
+        XCTAssertEqual(editor.value as? String, draft)
+        tap(history)
+        tap(start)
+        tap(app.alerts.buttons["chat.new.confirm"].firstMatch, 5)
+        XCTAssertTrue(start.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["chat.answer.ma3"].waitForNonExistence(timeout: 5))
+        XCTAssertNotEqual(editor.value as? String, draft)
+        XCTAssertFalse(app.buttons["chat.send"].isEnabled)
+        tap(history)
+        tap(app.buttons["history.open.older"])
+        checkBrief(answer)
+        XCTAssertNotEqual(editor.value as? String, draft)
+    }
+
+    func testChatNewProtectsTextPhotosAndHourDraft() throws {
+        launchStreamFixture(birthMode: "known", ripple: true)
+        tap(app.buttons["ripple.ask"])
+        let attachment = app.staticTexts["chat.shape.attachment"]
+        XCTAssertTrue(attachment.waitForExistence(timeout: 6))
+        let original = attachment.label
+        let draft = try XCTUnwrap(editor.value as? String)
+        XCTAssertFalse(original.isEmpty || draft.isEmpty)
+        try attachPhotos([.systemTeal, .systemOrange], expecting: 2)
+        tap(newChat)
+        cancelNewChat()
+        XCTAssertEqual(editor.value as? String, draft)
+        XCTAssertEqual(attachment.label, original)
+        XCTAssertTrue(app.buttons["chat.image.remove.2"].exists)
+        tap(star)
+        checkNewChatButton()
+        tap(newChat)
+        cancelNewChat()
+        XCTAssertEqual(star.label, "切到人理")
+        XCTAssertEqual(editor.value as? String, draft)
+        XCTAssertEqual(attachment.label, original)
+        XCTAssertTrue(app.buttons["chat.image.remove.2"].exists)
+        editor.tap()
+        // XCTest may expose a hardware keyboard proxy below the display until an actual key is typed.
+        editor.typeText("3")
+        editor.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertEqual(editor.value as? String, draft)
+        let keyboard = app.keyboards.firstMatch
+        let screen = app.frame
+        waitUI("软键盘实际显示在屏内", timeout: 6) {
+            keyboard.exists && !keyboard.frame.isEmpty && screen.contains(
+                CGPoint(x: keyboard.frame.midX, y: keyboard.frame.midY))
+        }
+        let candidates = app.otherElements["SystemInputAssistantView"].firstMatch
+        let top = candidates.exists && candidates.frame.intersects(screen)
+            ? min(candidates.frame.minY, keyboard.frame.minY) : keyboard.frame.minY
+        let hide = app.buttons["chat.keyboard.dismiss"]
+        let send = app.buttons["chat.send"]
+        let controls = [newChat, star, app.buttons["chat.image.add"], editor, hide, send,
+                        app.buttons["chat.image.preview"], app.buttons["chat.image.preview.2"],
+                        app.buttons["chat.image.remove"], app.buttons["chat.image.remove.2"],
+                        app.buttons["chat.shape.remove"]]
+        let role = app.buttons["guigui.character"]
+        let firstPhoto = app.buttons["chat.image.preview"]
+        print("GX33 键盘 \(keyboard.frame) 候选上沿 \(top) 角色 \(role.frame) 新建 \(newChat.frame) 图片 \(firstPhoto.frame) 输入 \(editor.frame)")
+        XCTAssertGreaterThanOrEqual(role.frame.minY, newChat.frame.maxY)
+        XCTAssertLessThanOrEqual(role.frame.maxY, firstPhoto.frame.minY)
+        XCTAssertGreaterThanOrEqual(min(role.frame.width, role.frame.height), 44)
+        snapshot("天机-取消新对话后保留两图和时辰草稿")
+        for control in controls {
+            XCTAssertTrue(control.isHittable, control.identifier)
+            XCTAssertGreaterThanOrEqual(control.frame.minY, 0, control.identifier)
+            XCTAssertLessThanOrEqual(control.frame.maxY, top + 1, control.identifier)
+        }
+        XCTAssertLessThanOrEqual(attachment.frame.maxX, app.buttons["chat.shape.remove"].frame.minX)
+        XCTAssertFalse(hide.frame.intersects(send.frame))
+        tap(hide)
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(editor.value as? String, draft)
+        tap(newChat)
+        tap(app.alerts.buttons["chat.new.confirm"].firstMatch, 5)
+        XCTAssertTrue(attachment.waitForNonExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["chat.image.remove"].exists || app.buttons["chat.image.remove.2"].exists)
+        XCTAssertNotEqual(editor.value as? String, draft)
+        XCTAssertFalse(app.buttons["chat.send"].isEnabled)
+        editor.tap(); editor.typeText("fresh chat")
+        tap(app.buttons["chat.send"])
+        checkBrief("新话题从这里开始。")
+    }
+
+    func testDailyLeafPinAndBookmarkSurviveRelaunch() {
+        launchStreamFixture(birthMode: "known")
+        let leaf = app.buttons["daily.leaf"]
+        let book = app.buttons["daily.book"]
+        let close = app.buttons["daily.close"]
+        let pin = app.buttons["daily.pin"]
+        let marker = app.buttons["daily.marker"]
+        let mark = app.buttons["daily.bookmark"]
+        XCTAssertTrue(book.waitForExistence(timeout: 6))
+        // Restore a loose leaf through the visible controls when rerunning on the dedicated account.
+        if (book.value as? String)?.contains("黄叶书签") == true {
+            tap(book)
+            XCTAssertEqual(mark.value as? String, "黄叶已夹入")
+            tap(mark)
+            tap(close)
+        }
+        XCTAssertTrue(leaf.waitForExistence(timeout: 6))
+        XCTAssertTrue(leaf.isHittable && book.isHittable)
+        XCTAssertFalse(leaf.frame.intersects(book.frame))
+        snapshot("日常-落叶和册子可操作")
+        tap(leaf)
+        waitUI("册子已夹入黄叶", timeout: 4) {
+            (book.value as? String)?.contains("黄叶书签") == true && !leaf.isHittable
+        }
+        tap(book)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "daily.note").firstMatch.exists)
+        XCTAssertEqual(mark.value as? String, "黄叶已夹入")
+        if pin.label == "松开这页" { tap(pin) }
+        XCTAssertEqual(marker.label, "黄叶书签")
+        XCTAssertEqual(marker.value as? String, "跟着癸癸读")
+        XCTAssertFalse(marker.frame.intersects(close.frame))
+        tap(marker)
+        XCTAssertEqual(marker.value as? String, "已留在这页")
+        XCTAssertEqual(pin.label, "松开这页")
+        snapshot("日常-夹入黄叶并留页")
+        tap(close)
+        app.terminate()
+        launchStreamFixture(birthMode: "known")
+        XCTAssertTrue(book.waitForExistence(timeout: 5))
+        XCTAssertEqual(book.value as? String, "黄叶书签已留在这页")
+        XCTAssertFalse(leaf.exists)
+        tap(book)
+        XCTAssertEqual(pin.label, "松开这页")
+        XCTAssertEqual(mark.value as? String, "黄叶已夹入")
+        tap(mark)
+        XCTAssertEqual(mark.value as? String, "纸签")
+        XCTAssertEqual(marker.label, "纸签")
+        XCTAssertEqual(pin.label, "松开这页")
+        tap(pin)
+        XCTAssertEqual(marker.value as? String, "跟着癸癸读")
+        XCTAssertEqual(pin.label, "留在这页")
+        tap(marker)
+        XCTAssertEqual(pin.label, "松开这页")
+        tap(pin)
+        XCTAssertEqual(pin.label, "留在这页")
+        tap(mark)
+        XCTAssertEqual(mark.value as? String, "黄叶已夹入")
+        XCTAssertEqual(pin.label, "留在这页")
+        tap(mark)
+        tap(close)
+        XCTAssertTrue(leaf.waitForExistence(timeout: 4))
+        let source = leaf.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        source.press(forDuration: 0.15, thenDragTo: book.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        XCTAssertTrue(leaf.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(book.value as? String, "黄叶书签跟着癸癸读")
+        tap(star)
+        XCTAssertFalse(book.exists || leaf.exists)
+        tap(star)
+        XCTAssertTrue(book.isHittable)
     }
 
     func testStarDragsDoNotTapOrDiscardTheOpenConversation() {
@@ -431,12 +937,18 @@ final class GuiguiFlowUITests: XCTestCase {
     }
 
     func testStarFollowupUsesTheHourBeingRead() {
-        launchStreamFixture(birthMode: "known")
-        signalFixture("history/hours")
-        tap(app.buttons["home.history"])
-        tap(app.buttons["history.open.older"])
-        openEntry(app.buttons["chat.tianji.ha1"], x: 0.90)
-        XCTAssertTrue(app.staticTexts["chat.answer.ha1"].waitForExistence(timeout: 5))
+        openHistory("hours")
+        checkBrief("庚申时的解读。")
+        let old = app.buttons["chat.tianji.ha0"]
+        openDetail(old, containing: "己未时的完整推演。")
+        checkTurn("ha0", "己未时的解读。")
+        XCTAssertTrue(app.staticTexts["chat.ripple.reading"].label.contains("己未时"))
+        snapshot("从人理查看较早一轮-己未时原引用")
+        tap(star)
+        checkBrief("己未时的解读。")
+        openDetail(app.buttons["chat.tianji.ha1"], containing: "庚申时的完整推演。")
+        XCTAssertTrue(app.staticTexts["chat.ripple.reading"].label.contains("庚申时"))
+        tap(app.buttons["chat.zoom.shrink"])
         let start = app.staticTexts["chat.answer.ha1"].coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 100)))
         XCTAssertTrue(app.staticTexts["chat.answer.ha0"].waitForExistence(timeout: 5))
@@ -529,10 +1041,14 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(star)
         assertHidden(["穷通宝鉴", "滴天髓"])
         signalFixture("thinking/text")
-        XCTAssertTrue(pendingEntry.waitForExistence(timeout: 5))
-        assertRenli(["先辨寒暖", "穷通宝鉴", "滴天髓"])
-        openEntry(pendingEntry, x: 0.90)
-        tap(app.buttons["chat.zoom.expand"])
+        let pending = app.buttons["chat.tianji.pending"]
+        XCTAssertTrue(pending.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["chat.partial"].label, "子月看戊土，先辨寒暖。")
+        assertRenli(["穷通宝鉴", "滴天髓"])
+        XCTAssertTrue(pending.label.contains("详细推演"))
+        tap(pending)
+        XCTAssertTrue(app.buttons["chat.zoom.shrink"].waitForExistence(timeout: 5))
+        XCTAssertEqual(star.label, "切到人理")
         XCTAssertTrue(app.staticTexts["chat.partial"].label.contains("先辨寒暖"))
         signalFixture("thinking/done")
         let answer = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.answer."))
@@ -695,10 +1211,16 @@ final class GuiguiFlowUITests: XCTestCase {
             companion.isHittable && (companion.value as? String ?? "").isEmpty
         }
         tap(app.buttons["home.settings"])
+        XCTAssertTrue(app.buttons["settings.profile"].waitForExistence(timeout: 5))
+        snapshot("天机进设置-非聊天页")
         closeSettings()
         tap(app.buttons["home.shape"])
+        XCTAssertTrue(app.buttons["shape.back"].waitForExistence(timeout: 8))
+        snapshot("天机进命的形状-非聊天页")
         tap(app.buttons["shape.back"])
         tap(app.buttons["home.birth"])
+        XCTAssertTrue(app.buttons["birth.info"].waitForExistence(timeout: 8))
+        snapshot("天机进命盘-非聊天页")
         let backToChat = app.buttons["birth.chat"].firstMatch
         showBirthItem(backToChat)
         tap(backToChat)
@@ -1142,6 +1664,11 @@ final class GuiguiFlowUITests: XCTestCase {
         snapshot("星空键盘与发送按钮")
         tap(send)
         let partial = app.staticTexts["chat.partial"]
+        // This stream is classified as renli. Reopen the same turn in tianji to read it in full.
+        waitUI("普通长答首段回到人理", timeout: 8) {
+            self.star.label == "切到天机" && partial.exists && partial.label.hasPrefix("第1轮正文。")
+        }
+        tap(star)
         tap(app.buttons["chat.detail"], 16)
         XCTAssertTrue(partial.waitForExistence(timeout: 6))
         let large = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -1692,6 +2219,7 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertTrue(input.isHittable)
         tap(app.buttons["home.history"])
         tap(app.buttons["history.new"])
+        tap(app.alerts.buttons["chat.new.confirm"].firstMatch, 5)
         XCTAssertFalse(remove.exists || send.isEnabled)
     }
 
@@ -2417,7 +2945,7 @@ final class GuiguiFlowUITests: XCTestCase {
         let stop = app.buttons["chat.stop"]
         let citations = app.buttons["chat.citations"]
 
-        input.tap(); input.typeText("winter earth")
+        input.tap(); input.typeText("winter walk")
         tap(app.buttons["chat.send"])
         XCTAssertTrue(status.waitForExistence(timeout: 8))
         XCTAssertFalse(status.label.contains("《"))
@@ -2437,7 +2965,8 @@ final class GuiguiFlowUITests: XCTestCase {
         }
         waitForThinkingClip(true)
         let expanded = character.frame
-        XCTAssertGreaterThan(status.frame.midY, expanded.midY)
+        XCTAssertLessThanOrEqual(expanded.maxX, status.frame.minX)
+        XCTAssertFalse(app.buttons["chat.latest.character"].exists)
         snapshot("人理思考中-核对资料")
         let firstCaption = status.label
         waitUI("人理思考文案轮换", timeout: 18) { status.label != firstCaption }
@@ -2450,23 +2979,21 @@ final class GuiguiFlowUITests: XCTestCase {
 
         signalFixture("thinking/text")
         XCTAssertTrue(partial.waitForExistence(timeout: 8))
-        XCTAssertTrue(partial.label.contains("先辨寒暖"))
+        XCTAssertTrue(partial.label.contains("冬夜散步"))
         XCTAssertFalse(status.exists)
-        waitForThinkingClip(false)
-        let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            let compact = character.frame
-            return compact.height < expanded.height * 0.8 && compact.midY < expanded.midY
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 4), .completed)
         XCTAssertTrue(stop.exists, "首段出现时服务端仍未发完")
         XCTAssertFalse(citations.exists)
-        snapshot("首段正文-回到顶部")
+        XCTAssertFalse(character.exists)
+        XCTAssertTrue(app.buttons["chat.latest.character"].isHittable)
+        snapshot("人理首段-散步建议")
 
         signalFixture("thinking/done")
         let full = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "chat.answer.")).firstMatch
         XCTAssertTrue(full.waitForExistence(timeout: 8))
-        XCTAssertTrue(full.label.contains("有无根气"))
+        XCTAssertTrue(full.label.contains("走到街角"))
         XCTAssertTrue(citations.exists)
+        XCTAssertTrue(app.buttons["chat.latest.character"].isHittable)
+        XCTAssertFalse(character.exists, "已结束思考，不能同时保留顶部和气泡头像")
         XCTAssertFalse(stop.exists)
         input.tap(); input.typeText("stopthinking")
         tap(app.buttons["chat.send"])
@@ -2486,9 +3013,10 @@ final class GuiguiFlowUITests: XCTestCase {
         let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
         paste("接下来一个月我的财运怎么样", into: input)
         tap(app.buttons["chat.send"])
-        let expand = app.buttons["chat.detail"]
-        XCTAssertTrue(expand.waitForExistence(timeout: 12))
-        XCTAssertEqual(star.label, "切到人理")
+        let summary = "这一个月先看回款。谈好多少钱只是第一步，付款日期和验收条件也要一起定下来。"
+        checkBrief(summary)
+        let expand = completedEntries.firstMatch
+        assertRenli(["盘里财星透出"])
         XCTAssertFalse(app.buttons["chat.citations"].exists)
         XCTAssertFalse(app.staticTexts["chat.detail.text"].exists)
         let shape = app.buttons["home.shape"]
@@ -2498,12 +3026,11 @@ final class GuiguiFlowUITests: XCTestCase {
             XCTAssertLessThanOrEqual(app.buttons[id].frame.height, 45, id)
         }
         snapshot("专业短答")
-        tap(expand)
-        XCTAssertTrue(app.staticTexts["chat.detail.text"].waitForExistence(timeout: 3))
+        openDetail(expand, containing: "盘里财星透出")
         snapshot("专业详解")
-        tap(app.buttons["chat.zoom.shrink"])
         tap(star)
-        assertRenli(["这一个月先看回款", "盘里财星透出"])
+        checkBrief(summary)
+        assertRenli(["盘里财星透出"])
         XCTAssertEqual(completedEntries.count, 1)
         tap(app.buttons["ripple.back"])
         let ask = app.buttons["ripple.ask"]
@@ -2528,9 +3055,14 @@ final class GuiguiFlowUITests: XCTestCase {
         let detail = app.buttons["chat.detail"]
         let text = app.staticTexts["chat.detail.text"]
         let citation = app.staticTexts["《阳宅指南》 · 第五开门引路诀"]
-        XCTAssertTrue(detail.waitForExistence(timeout: 8))
-        XCTAssertEqual(star.label, "切到人理")
-        XCTAssertTrue(app.staticTexts["你家过道窄，屏风先别买。站在门外看看，开门时要是能一眼看到屋里，可以先试试半透帘，既挡视线也不挤占通道。"].exists)
+        let summary = "你家过道窄，屏风先别买。站在门外看看，开门时要是能一眼看到屋里，可以先试试半透帘，既挡视线也不挤占通道。"
+        checkBrief(summary)
+        XCTAssertFalse(app.buttons["chat.citations"].exists)
+        assertRenli(["门边留出通道", "阳宅指南", "癸癸风水规则", "既辨门时"])
+        openDetail(completedEntries.firstMatch, containing: "先看门内外的通路。")
+        XCTAssertTrue(text.label.hasSuffix("最后再看采光。"))
+        tap(app.buttons["chat.zoom.shrink"])
+        XCTAssertTrue(detail.isHittable)
         XCTAssertFalse(text.exists)
         tap(app.buttons["chat.citations"])
         let quote = app.staticTexts["「既辨门时更辨路，内路外路须兼顾」"]
@@ -2549,7 +3081,8 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertFalse(text.exists)
         XCTAssertFalse(quote.exists)
         tap(star)
-        assertRenli(["你家过道窄", "门边留出通道", "阳宅指南", "癸癸风水规则", "既辨门时"])
+        checkBrief(summary)
+        assertRenli(["门边留出通道", "阳宅指南", "癸癸风水规则", "既辨门时"])
         XCTAssertEqual(completedEntries.count, 1)
     }
 
@@ -2792,7 +3325,18 @@ final class GuiguiFlowUITests: XCTestCase {
         paste(account.password, into: app.secureTextFields["login.password"])
         tap(app.buttons["login.submit"])
         board.items = []
-        waitForHome()
+        waitForHome(ripple: true)
+        // The system may offer to save the password after the first-use guide closes.
+        let later = NSPredicate(format: "label IN %@", ["以后", "Not Now"])
+        for host in [app, springboard] {
+            let button = host.buttons.matching(later).firstMatch
+            if button.waitForExistence(timeout: host == app ? 2.5 : 0.5) {
+                button.tap()
+                XCTAssertTrue(button.waitForNonExistence(timeout: 3))
+                break
+            }
+        }
+        tap(app.buttons["ripple.chat"])
         let character = app.buttons["guigui.character"].firstMatch
         XCTAssertTrue(character.waitForExistence(timeout: 10))
         let first = character.screenshot().pngRepresentation
@@ -2833,27 +3377,42 @@ final class GuiguiFlowUITests: XCTestCase {
         let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
         paste(q, into: input)
         tap(app.buttons["chat.send"])
-        let evidence = app.buttons["chat.citations"].firstMatch
-        tap(evidence, 215)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "滴天髓")).firstMatch.waitForExistence(timeout: 10))
+        let entry = completedEntries.firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 215))
+        XCTAssertEqual(star.label, "切到天机")
+        tap(app.buttons["chat.latest.character"])
+        tap(entry)
+        let reading = app.scrollViews["chat.star.reading"]
+        XCTAssertTrue(reading.waitForExistence(timeout: 10))
+        let source = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "滴天髓")).firstMatch
+        for _ in 0..<10 where !source.isHittable { reading.swipeUp() }
+        XCTAssertTrue(source.isHittable)
         snapshot("04-专业回答与展开依据")
-        tap(character)
+        tap(star)
         tap(app.buttons["home.history"])
         tap(app.buttons["history.new"])
         tap(app.buttons["home.history"])
         let archived = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "history.open.", "辛金")).firstMatch
         tap(archived)
-        XCTAssertTrue(evidence.waitForExistence(timeout: 15))
+        XCTAssertTrue(entry.waitForExistence(timeout: 15))
         tap(app.buttons["home.settings"])
         tap(app.buttons["settings.memory"])
         let search = app.searchFields.firstMatch
         paste("辛金", into: search)
         let results = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "memory.hit."))
         XCTAssertTrue(results.firstMatch.waitForExistence(timeout: 15))
-        tap(results.firstMatch)
-        XCTAssertTrue(evidence.waitForExistence(timeout: 15))
+        let professional = results.matching(NSPredicate(format: "label CONTAINS %@", "详细推演")).firstMatch
+        tap(professional)
+        XCTAssertTrue(reading.waitForExistence(timeout: 15))
+        XCTAssertEqual(star.label, "切到人理")
         tap(app.buttons["home.settings"])
-        tap(app.buttons["settings.logout"])
+        let logout = app.buttons["settings.logout"]
+        for _ in 0..<3 {
+            if logout.waitForExistence(timeout: 1) && logout.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(logout.exists && logout.isHittable)
+        tap(logout)
         XCTAssertTrue(app.textFields["login.username"].waitForExistence(timeout: 20))
     }
 }
@@ -3434,7 +3993,12 @@ extension GuiguiFlowUITests {
 
     private func openImpressionsFromSettings() {
         tap(app.buttons["home.settings"])
-        tap(app.buttons["settings.impressions"])
+        let entry = app.buttons["settings.impressions"]
+        if !entry.waitForExistence(timeout: 2) || !entry.isHittable {
+            showBirthItem(entry)
+        }
+        XCTAssertTrue(entry.exists && entry.isHittable)
+        entry.tap()
         XCTAssertTrue(app.buttons["impression.close"].waitForExistence(timeout: 5))
     }
 
@@ -3724,13 +4288,30 @@ extension GuiguiFlowUITests {
         let reply = app.staticTexts["收到完整回答：history followup"].firstMatch
         XCTAssertTrue(reply.waitForExistence(timeout: 15))
 
+        let avatars = app.buttons.matching(identifier: "chat.latest.character")
+        let avatar = avatars.firstMatch
         let role = app.buttons["guigui.character"].firstMatch
-        let compact = role.frame
+        XCTAssertEqual(avatars.count, 1)
+        if !role.waitForNonExistence(timeout: 2) {
+            print("GX33[collapsed] role=\(role.frame) hittable=\(role.isHittable) avatar=\(avatar.frame)")
+            let previous = continueAfterFailure
+            continueAfterFailure = true
+            XCTFail("人理回复完成后无障碍树仍有另一个角色")
+            continueAfterFailure = previous
+        }
+        XCTAssertTrue(avatar.isHittable)
+        let compact = avatar.frame
+        XCTAssertLessThanOrEqual(compact.maxX, reply.frame.minX)
+        XCTAssertTrue(compact.minY < reply.frame.maxY && compact.maxY > reply.frame.minY)
+        snapshot("人理-只有最新回复左侧有头像")
+        tap(avatar)
         let open = app.buttons["home.companion.expand"], close = app.buttons["home.companion.close"]
         XCTAssertTrue(open.isHittable)
         input.tap(); input.typeText("keep my draft")
-        let grip = role.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-        grip.press(forDuration: 0.10, thenDragTo: grip.withOffset(CGVector(dx: 4, dy: 230)))
+        let grip = avatar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let distance = min(180, app.frame.maxY - avatar.frame.midY - 10)
+        XCTAssertGreaterThan(distance, 45)
+        grip.press(forDuration: 0.10, thenDragTo: grip.withOffset(CGVector(dx: 4, dy: distance)))
         XCTAssertTrue(close.waitForExistence(timeout: 5))
         let expanded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in role.frame.height > compact.height * 1.8 }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [expanded], timeout: 5), .completed)
@@ -3738,8 +4319,6 @@ extension GuiguiFlowUITests {
         // The keyboard must remain dismissed and the interaction stage stay open.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.26, dy: 0.94)).tap()
         XCTAssertFalse(app.keyboards.firstMatch.exists)
-        XCTAssertTrue(close.isHittable)
-        tap(role)
         XCTAssertTrue(close.isHittable)
         snapshot("问答后下拉-人物互动大屏")
         tap(close)
@@ -3756,8 +4335,8 @@ extension GuiguiFlowUITests {
         XCTAssertNotNil(anchor)
         guard let anchor else { return }
         let oldY = anchor.frame.midY
-        let pull = role.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.58))
-        pull.press(forDuration: 0.12, thenDragTo: pull.withOffset(CGVector(dx: 0, dy: 210)))
+        XCTAssertTrue(open.isHittable)
+        tap(open)
         XCTAssertTrue(close.waitForExistence(timeout: 5))
         let push = role.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
         push.press(forDuration: 0.12, thenDragTo: push.withOffset(CGVector(dx: 0, dy: -216)))
@@ -3768,11 +4347,18 @@ extension GuiguiFlowUITests {
         snapshot("收回人物大屏-保留原对话和草稿")
         let latest = app.buttons["chat.latest"]
         XCTAssertTrue(latest.isHittable)
-        XCTAssertFalse(latest.frame.intersects(transcript.frame), "回到最新不能遮住正在阅读的消息")
+        let viewport = transcript.frame
+        let button = latest.frame
+        let overlap = button.intersection(viewport)
+        let area = overlap.isNull ? 0 : overlap.width * overlap.height
+        print("GX33[latest] button=\(button) viewport=\(viewport) gap=\(button.minY - viewport.maxY) area=\(area)")
+        // Equal edges can differ by a few floating-point units on a 3x display.
+        XCTAssertEqual(area, 0, accuracy: 1e-7, "回到最新不能遮住正在阅读的消息")
         XCTAssertFalse(latest.frame.intersects(app.buttons["home.history"].frame))
         tap(latest)
         XCTAssertTrue(reply.isHittable)
         XCTAssertEqual(input.value as? String, "keep my draft")
+        snapshot("人理-点回到最新后定位原答")
         tap(app.buttons["home.settings"])
         XCTAssertTrue(app.buttons["完成"].firstMatch.waitForExistence(timeout: 5))
     }

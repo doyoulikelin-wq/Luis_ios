@@ -78,17 +78,45 @@ final class CharacterPlaybackTests: XCTestCase {
         XCTAssertEqual(wave.samples(right: false, reduced: true).indices, [65])
     }
 
-    func testStarFlightDefersReplyButLetsTapOverrideLanding() {
-        func cue(thinking: Bool = false, landing: Int = 0, taps: Int = 0) -> StarCue {
-            StarCue(step: 0, landing: landing, taps: taps, thinking: thinking,
-                    moving: false, keyboard: false, reduced: false, active: true)
-        }
+    private func starCue(_ step: Int, userSelected: Bool = false, moving: Bool = false,
+                         thinking: Bool = false, landing: Int = 0, taps: Int = 0,
+                         keyboard: Bool = false, reduced: Bool = false) -> StarCue {
+        StarCue(step: step, landing: landing, taps: taps, thinking: thinking,
+                moving: moving, keyboard: keyboard, reduced: reduced, active: true, userSelected: userSelected)
+    }
+
+    func testStarFirstAndSubsequentQuestionsStartThinkingWithoutJumping() {
         var player = StarPlayback()
-        let start = cue(thinking: true), done = cue(landing: 1)
+        let topic = "时辰解读"
+        XCTAssertEqual(player.sequence(for: starCue(0, thinking: true), topic: topic), [.thinking])
+        XCTAssertEqual(player.sequence(for: starCue(0, landing: 1), topic: topic), [.land, .recording, .idle])
+        XCTAssertEqual(player.sequence(for: starCue(1, thinking: true, landing: 1), topic: topic), [.thinking])
+    }
+
+    func testStarPagingAndReturningToLatestDoNotReplayTrackSelection() {
+        var player = StarPlayback()
+        let topic = "堪舆风水"
+        XCTAssertEqual(player.sequence(for: starCue(25), topic: topic), [.idle])
+        // Drag to the first of 20 visible turns, then use the history buttons.
+        let oldestVisible = starCue(6, userSelected: true)
+        XCTAssertEqual(player.sequence(for: oldestVisible, topic: topic), [.air, .idle])
+        XCTAssertEqual(player.sequence(for: starCue(5), topic: topic), [.idle], "更早的问答")
+        XCTAssertEqual(player.sequence(for: starCue(25), topic: topic), [.idle], "回到此刻")
+        // The same pair of endpoints should jump on an explicit timeline selection.
+        XCTAssertEqual(player.sequence(for: starCue(5, userSelected: true), topic: topic), [.air, .idle])
+        XCTAssertEqual(player.sequence(for: starCue(25, userSelected: true), topic: topic), [.air, .idle])
+    }
+
+    func testStarFlightDefersReplyButLetsTapOverrideLanding() {
+        var player = StarPlayback()
+        // The user returns from an older answer to a still-pending question.
+        _ = player.sequence(for: starCue(0), topic: "时辰解读")
+        let start = starCue(1, userSelected: true, thinking: true)
+        let done = starCue(1, landing: 1)
         player.receive(start)
         XCTAssertEqual(player.sequence(for: start, topic: "时辰解读"), [.air, .thinking])
         player.flight = start
-        player.receive(cue())
+        player.receive(starCue(1, userSelected: true))
         XCTAssertEqual(player.taskCue, start)
         player.receive(done)
         XCTAssertEqual(player.taskCue, start)
@@ -98,10 +126,94 @@ final class CharacterPlaybackTests: XCTestCase {
         XCTAssertEqual(uninterrupted.taskCue, done)
         XCTAssertEqual(uninterrupted.sequence(for: done, topic: "时辰解读"), [.land, .recording, .idle])
 
-        let tap = cue(landing: 1, taps: 1)
+        let tap = starCue(1, landing: 1, taps: 1)
         player.receive(tap)
         XCTAssertEqual(player.taskCue, tap)
         XCTAssertEqual(player.sequence(for: tap, topic: "时辰解读"), [.wave, .idle])
+    }
+
+    func testStarScrubAcrossManyTurnsJumpsOnlyOnRelease() {
+        var player = StarPlayback()
+        let topic = "堪舆风水"
+        _ = player.sequence(for: starCue(12), topic: topic)
+        for step in stride(from: 11, through: 2, by: -1) {
+            let preview = player.sequence(for: starCue(step, moving: true), topic: topic)
+            XCTAssertFalse(preview.contains(.air), "Jumped during preview at step \(step)")
+        }
+        let destination = starCue(2, userSelected: true)
+        XCTAssertEqual(player.sequence(for: destination, topic: topic), [.air, .idle])
+        XCTAssertFalse(player.sequence(for: destination, topic: topic).contains(.air))
+    }
+
+    func testStarHopClearsTheCardAfterItSettlesAndKeepsTheGlintWithTheShoes() throws {
+        let folder = try XCTUnwrap(Bundle.main.resourceURL).appendingPathComponent("GuiguiCharacterAssets/clips")
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        func visibleRows(_ clip: IndependentWebPFrames, _ index: Int) throws -> ClosedRange<CGFloat> {
+            let image = try XCTUnwrap(clip.image(at: index, colorSpace: space))
+            let rgba = try XCTUnwrap(image.dataProvider?.data) as Data
+            func visible(_ row: Int) -> Bool {
+                let start = row * image.bytesPerRow
+                return stride(from: start + 3, to: start + image.width * 4, by: 4).contains { rgba[$0] > 16 }
+            }
+            let rows = 0..<image.height
+            let head = try XCTUnwrap(rows.first(where: visible))
+            let shoe = try XCTUnwrap(rows.last(where: visible))
+            return CGFloat(head)...CGFloat(shoe)
+        }
+
+        let idle = try XCTUnwrap(IndependentWebPFrames(url: folder.appendingPathComponent("01.webp")))
+        let air = try XCTUnwrap(IndependentWebPFrames(url: folder.appendingPathComponent("110.webp")))
+        let ground = try visibleRows(idle, 0).upperBound + StarHop(progress: 0).imageY
+        let (indices, period) = GuiguiAction.air.samples(right: false, reduced: false)
+        let scale: CGFloat = 64 / 384
+        var lifts: [CGFloat] = []
+        for (tick, index) in indices.enumerated() {
+            let hop = StarHop(progress: CGFloat(tick) / CGFloat(indices.count - 1))
+            let rows = try visibleRows(air, index)
+            let lift = (ground - rows.upperBound - hop.imageY) * scale
+            XCTAssertGreaterThan((rows.lowerBound + hop.imageY) * scale, 2, "Hair at frame \(index)")
+            XCTAssertEqual(lift, hop.arcLift * scale, accuracy: 1, "Glint at frame \(index)")
+            lifts.append(lift)
+        }
+        let peak = try XCTUnwrap(lifts.indices.max { lifts[$0] < lifts[$1] })
+        XCTAssertGreaterThanOrEqual(StarHop.preparation + period * peak, .milliseconds(320))
+        XCTAssertGreaterThan(lifts[peak], 9)
+        XCTAssertEqual(try XCTUnwrap(lifts.first), 0, accuracy: 1)
+        XCTAssertEqual(try XCTUnwrap(lifts.last), 0, accuracy: 1)
+    }
+
+    func testStarScrubBackToOriginalTurnDoesNotJump() {
+        var player = StarPlayback()
+        _ = player.sequence(for: starCue(3), topic: "时辰解读")
+        for step in [4, 8, 6, 4] {
+            _ = player.sequence(for: starCue(step, moving: true), topic: "堪舆风水")
+        }
+        XCTAssertEqual(player.sequence(for: starCue(3), topic: "时辰解读"), [.idle])
+    }
+
+    func testStarKeyboardOrReducedMotionInterruptsFlightWithoutReplayingIt() {
+        let topic = "时辰解读"
+        for interruption in [starCue(4, userSelected: true, keyboard: true),
+                             starCue(4, userSelected: true, reduced: true)] {
+            var player = StarPlayback()
+            _ = player.sequence(for: starCue(3), topic: topic)
+            let destination = starCue(4, userSelected: true)
+            player.receive(destination)
+            XCTAssertTrue(player.sequence(for: destination, topic: topic).contains(.air))
+            player.flight = destination
+
+            player.receive(interruption)
+            XCTAssertEqual(player.taskCue, interruption)
+            XCTAssertFalse(player.sequence(for: interruption, topic: topic).contains(.air))
+            // Selecting a turn while motion is suppressed must not queue a later jump.
+            let next = starCue(5, userSelected: true, keyboard: interruption.keyboard, reduced: interruption.reduced)
+            player.receive(next)
+            XCTAssertFalse(player.sequence(for: next, topic: topic).contains(.air))
+            let resumed = starCue(5, userSelected: true)
+            player.receive(resumed)
+            XCTAssertEqual(player.sequence(for: resumed, topic: topic), [.idle])
+            XCTAssertTrue(player.sequence(for: starCue(6, userSelected: true), topic: topic).contains(.air))
+        }
     }
 
     func testClipWidthReservesWideActionsWithoutShrinkingIdlePose() throws {
@@ -135,7 +247,133 @@ final class CharacterPlaybackTests: XCTestCase {
         }
     }
 
+    func testFanOpensWithoutBlackFramesOrChangesToNeighboringClips() async throws {
+        let folder = try XCTUnwrap(Bundle.main.resourceURL).appendingPathComponent("GuiguiCharacterAssets/clips")
+        let decoder = FrameDecoder()
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        var reds: [Double] = []
+        for id in ["15", "74"] {
+            let url = folder.appendingPathComponent("\(id).webp")
+            let original = try XCTUnwrap(IndependentWebPFrames(url: url))
+            for index in 14...17 {
+                let decoded = await decoder.image(url, at: index)
+                let frame = try XCTUnwrap(decoded)
+                let pixels = try XCTUnwrap(frame.dataProvider?.data) as Data
+                if id != "15" || index == 14 || index == 17 {
+                    let raw = try XCTUnwrap(original.image(at: index, colorSpace: space))
+                    XCTAssertEqual(pixels, try XCTUnwrap(raw.dataProvider?.data) as Data)
+                }
+                if id == "15" {
+                    // Opaque hair turning into pale paper inside the original black patch.
+                    let offset = 244 * frame.bytesPerRow + 244 * 4
+                    reds.append(Double(pixels[offset]))
+                    XCTAssertGreaterThanOrEqual(pixels[offset + 3], 254)
+                }
+            }
+        }
+        let step = (reds[3] - reds[0]) / 3
+        XCTAssertGreaterThan(step, 30)
+        XCTAssertEqual(reds[1], reds[0] + step, accuracy: 3)
+        XCTAssertEqual(reds[2], reds[3] - step, accuracy: 3)
+    }
+
+    @MainActor
+    func testSmallReplyCharacterUsesTheWholeButtonWithoutInterceptingOutsideTaps() {
+        let surface = CharacterSurface(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
+        XCTAssertTrue(surface.point(inside: CGPoint(x: 3, y: 3), with: nil))
+        XCTAssertFalse(surface.point(inside: CGPoint(x: 45, y: 22), with: nil))
+        surface.bounds.size = CGSize(width: 352, height: 384)
+        XCTAssertFalse(surface.point(inside: CGPoint(x: 3, y: 3), with: nil))
+    }
+
     #if DEBUG
+    @MainActor
+    func testDailyFanFinishesAndOnlyOwnsAutomaticPlayback() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let controller = GuiguiCharacterController()
+        controller.hapticsEnabled = false
+        XCTAssertFalse(controller.startDailyFan(), "Offscreen characters cannot start an automatic clip")
+        let window = UIWindow(windowScene: scene)
+        defer { controller.frameObserver = nil; window.isHidden = true; window.rootViewController = nil }
+        let ready = expectation(description: "visible idle character")
+        controller.frameObserver = { [weak controller] id, _, _ in
+            guard id == "01" else { return }
+            controller?.frameObserver = nil
+            ready.fulfill()
+        }
+        window.rootViewController = UIHostingController(rootView: GuiguiCharacterView(controller: controller))
+        window.isHidden = false
+        await fulfillment(of: [ready], timeout: 5)
+        if UIAccessibility.isReduceMotionEnabled {
+            XCTAssertFalse(controller.startDailyFan())
+            return
+        }
+
+        let url = try XCTUnwrap(GuiguiActionPack.shared.clipURL("113"))
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
+        let lastRecordingFrame = CGImageSourceGetCount(source) - 1
+        let finished = expectation(description: "recording finishes, then one automatic fan returns to idle")
+        var completedRecording = false
+        var sawFan = false
+        controller.frameObserver = { [weak controller] id, index, _ in
+            guard let controller else { return }
+            if id == "113", index == lastRecordingFrame {
+                XCTAssertFalse(controller.isDailyFanning)
+                completedRecording = true
+            } else if id == "15", index == 0 {
+                XCTAssertTrue(completedRecording, "Entering a new chat must not cut off the previous action")
+                XCTAssertFalse(sawFan, "The automatic fan must not loop")
+                XCTAssertTrue(controller.isDailyFanning)
+                sawFan = true
+            } else if sawFan, id == "01" {
+                XCTAssertFalse(controller.isDailyFanning)
+                controller.frameObserver = nil
+                finished.fulfill()
+            }
+        }
+        controller.perform(.recording)
+        XCTAssertTrue(controller.startDailyFan(), "A new visit can wait for the previous answer's reaction")
+        XCTAssertFalse(controller.isDailyFanning, "Leaves must not start while the fan is pending")
+        XCTAssertFalse(controller.startDailyFan())
+        await fulfillment(of: [finished], timeout: 35)
+
+        XCTAssertTrue(controller.startDailyFan())
+        XCTAssertFalse(controller.startDailyFan())
+        controller.stopDailyFan()
+        XCTAssertFalse(controller.isDailyFanning)
+        XCTAssertTrue(controller.startDailyFan())
+        controller.setThinking(true)
+        XCTAssertFalse(controller.isDailyFanning)
+        controller.stopDailyFan()
+        XCTAssertFalse(controller.startDailyFan())
+        controller.setThinking(false)
+
+        XCTAssertTrue(controller.startDailyFan())
+        controller.perform(.fan)
+        XCTAssertFalse(controller.isDailyFanning)
+        controller.stopDailyFan()
+        XCTAssertTrue(controller.startDailyFan())
+        XCTAssertFalse(controller.isDailyFanning, "An explicit reaction can use the very same clip")
+        controller.stopDailyFan()
+        XCTAssertTrue(controller.startDailyFan(), "Opening the book cancels the pending request")
+        XCTAssertFalse(controller.isDailyFanning, "Cancelling the request must preserve the reaction")
+
+        // Cancel thinking before its first frame to return to idle without a closing animation.
+        controller.setThinking(true)
+        controller.setThinking(false)
+        XCTAssertTrue(controller.startDailyFan(), "Thinking must have cleared the previous pending request")
+        XCTAssertTrue(controller.isDailyFanning)
+        controller.tapCharacter()
+        XCTAssertFalse(controller.isDailyFanning)
+        controller.stopDailyFan()
+        XCTAssertTrue(controller.startDailyFan())
+        XCTAssertFalse(controller.isDailyFanning, "A late overlay stop must not cancel the user's tap")
+        controller.tapCharacter()
+        XCTAssertTrue(controller.startDailyFan(), "A new tap cancels pending playback even before its first frame")
+        XCTAssertFalse(controller.isDailyFanning)
+        controller.stopDailyFan()
+    }
+
     @MainActor
     func testRealPlaybackThinkingEndingAndAvailableTapClips() async throws {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {

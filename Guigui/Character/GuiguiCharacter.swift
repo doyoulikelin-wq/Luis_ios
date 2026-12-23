@@ -182,6 +182,12 @@ actor FrameDecoder {
         read(url, from: index, limit: 1)?.frames.first?.image
     }
 
+    private func sourceImage(at index: Int) -> CGImage? {
+        if let independent { return independent.image(at: index, colorSpace: colorSpace) }
+        guard let source else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, index, options)
+    }
+
     fileprivate func read(_ url: URL, from index: Int, limit: Int) -> FrameBatch? {
         if currentURL != url {
             releaseSource()
@@ -197,12 +203,26 @@ actor FrameDecoder {
         var frames: [DecodedFrame] = []
         for i in first..<min(first + limit, total) {
             let frame: CGImage? = autoreleasepool {
-                if let independent { return independent.image(at: i, colorSpace: colorSpace) }
-                guard let source, let raw = CGImageSourceCreateImageAtIndex(source, i, options),
-                      let bitmap = CGContext(data: nil, width: raw.width, height: raw.height,
-                                             bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace,
-                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-                bitmap.draw(raw, in: CGRect(x: 0, y: 0, width: raw.width, height: raw.height))
+                // Clip 15 has a black fan at zero-based frames 15 and 16. Keep both
+                // time slots, dissolving between the original frames 14 and 17.
+                let repairFan = (15...16).contains(i) && url.lastPathComponent == "15.webp"
+                guard let raw = sourceImage(at: repairFan ? 14 : i) else { return nil }
+                if independent != nil && !repairFan { return raw }
+                guard let bitmap = CGContext(data: nil, width: raw.width, height: raw.height,
+                                            bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace,
+                                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+                let rect = CGRect(x: 0, y: 0, width: raw.width, height: raw.height)
+                if repairFan, let next = sourceImage(at: 17) {
+                    let fraction = CGFloat(i - 14) / 3
+                    bitmap.setAlpha(1 - fraction)
+                    bitmap.draw(raw, in: rect)
+                    // Add weighted premultiplied colors so opaque areas stay opaque.
+                    bitmap.setBlendMode(.plusLighter)
+                    bitmap.setAlpha(fraction)
+                    bitmap.draw(next, in: rect)
+                } else {
+                    bitmap.draw(raw, in: rect)
+                }
                 return bitmap.makeImage()
             }
             guard let frame else { return nil }
@@ -225,7 +245,9 @@ final class GuiguiCharacterController: ObservableObject {
     var frameObserver: ((String, Int, CFTimeInterval) -> Void)?
     #endif
     @Published private(set) var centeredWidth: CGFloat = 352
+    @Published private(set) var isDailyFanning = false
     var hapticsEnabled = true
+    private let haptic = UIImpactFeedbackGenerator(style: .light)
     private let library = AnimationLibrary.bundled()
     private let decoder = FrameDecoder()
     private let displayTarget = DisplayTarget()
@@ -239,11 +261,12 @@ final class GuiguiCharacterController: ObservableObject {
     private var foreground = UIApplication.shared.applicationState != .background
 
     private enum Playback: Equatable {
-        case idle, thinking, finishingThought, touch(String), reaction(GuiguiAction)
+        case idle, dailyFan, thinking, finishingThought, touch(String), reaction(GuiguiAction)
 
         var id: String {
             switch self {
             case .idle: return "01"
+            case .dailyFan: return GuiguiAction.fan.rawValue
             case .thinking, .finishingThought: return GuiguiAction.thinking.rawValue
             case .touch(let id): return id
             case .reaction(let action): return action.rawValue
@@ -254,6 +277,7 @@ final class GuiguiCharacterController: ObservableObject {
     }
 
     private var playback = Playback.idle
+    private var dailyFanPending = false
     private var thinking = false
     private var afterThought: GuiguiAction?
     private var generation: UInt = 0
@@ -280,6 +304,12 @@ final class GuiguiCharacterController: ObservableObject {
                 Task { @MainActor in self?.setForeground(visible) }
             })
         }
+        observers.append(center.addObserver(forName: UIAccessibility.reduceMotionStatusDidChangeNotification,
+                                            object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                if UIAccessibility.isReduceMotionEnabled { self?.stopDailyFan() }
+            }
+        })
         observers.append(center.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
                                             object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
@@ -292,6 +322,30 @@ final class GuiguiCharacterController: ObservableObject {
     deinit {
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
         displayLink?.invalidate()
+    }
+
+    private var canPlayDailyFan: Bool {
+        !thinking && foreground && UIApplication.shared.applicationState == .active &&
+            surfaces.anyObject != nil && !UIAccessibility.isReduceMotionEnabled && library != nil &&
+            !unavailable.contains(GuiguiAction.fan.rawValue) && pack.clipURL(GuiguiAction.fan.rawValue) != nil
+    }
+
+    // True accepts this visit's one request. Only isDailyFanning starts the wind.
+    @discardableResult
+    func startDailyFan() -> Bool {
+        guard !dailyFanPending, canPlayDailyFan else { return false }
+        switch playback {
+        case .idle: begin(.dailyFan, soften: true)
+        case .touch, .reaction, .finishingThought: dailyFanPending = true
+        case .thinking, .dailyFan: return false
+        }
+        return true
+    }
+
+    func stopDailyFan() {
+        dailyFanPending = false
+        guard playback == .dailyFan else { return }
+        begin(.idle, soften: true)
     }
 
     func setThinking(_ enabled: Bool) {
@@ -330,7 +384,19 @@ final class GuiguiCharacterController: ObservableObject {
         begin(.reaction(action), soften: true)
     }
 
+    // The compact reply can provide a full-size button around its scaled sprite.
+    func tapCharacter() {
+        GuiguiUsage.shared.record("character.tap")
+        if hapticsEnabled { haptic.impactOccurred() }
+        if !UIAccessibility.isReduceMotionEnabled {
+            for surface in surfaces.allObjects { surface.showTapFeedback() }
+        }
+        performTouch()
+    }
+
     func performTouch() {
+        // Even a tap coalesced before the first frame cancels an earlier request.
+        dailyFanPending = false
         refreshPack()
         guard let id = deck.reserve(excluding: unavailable) else { return }
         // Coalesce taps while the first frame is loading; after it actually plays,
@@ -341,6 +407,8 @@ final class GuiguiCharacterController: ObservableObject {
     }
 
     private func begin(_ show: Playback, soften: Bool) {
+        if playback == .dailyFan { lastFrame = nil }
+        if show == .idle || show == .thinking || show == .dailyFan { dailyFanPending = false }
         playback = show
         generation &+= 1
         buffer.removeAll(keepingCapacity: true)
@@ -349,6 +417,8 @@ final class GuiguiCharacterController: ObservableObject {
         firstFrame = true
         softenEntry = soften
         deadline = nil
+        let fanning = show == .dailyFan
+        if isDailyFanning != fanning { isDailyFanning = fanning }
         refill()
     }
 
@@ -415,7 +485,20 @@ final class GuiguiCharacterController: ObservableObject {
 
     fileprivate func detach(_ view: CharacterSurface) {
         surfaces.remove(view)
-        if surfaces.anyObject == nil { displayLink?.isPaused = true; deadline = nil }
+        if surfaces.anyObject == nil {
+            dailyFanPending = false
+            displayLink?.isPaused = true
+            deadline = nil
+            // Dismantling a UIViewRepresentable happens during a SwiftUI update.
+            // Publish the stop afterwards, only for the clip that lost its surface.
+            if playback == .dailyFan {
+                let ticket = generation
+                Task { @MainActor [weak self] in
+                    guard let self, generation == ticket else { return }
+                    stopDailyFan()
+                }
+            }
+        }
     }
 
     private func setForeground(_ visible: Bool) {
@@ -438,9 +521,10 @@ final class GuiguiCharacterController: ObservableObject {
             if let frameCount, nextIndex >= frameCount, !playback.loops, !reading {
                 let next: Playback
                 if let afterThought, playback == .finishingThought { next = .reaction(afterThought) }
+                else if dailyFanPending && canPlayDailyFan { next = .dailyFan }
                 else { next = thinking ? .thinking : .idle }
                 afterThought = nil
-                begin(next, soften: false)
+                begin(next, soften: next == .dailyFan)
             } else { refill() }
             return
         }
@@ -471,7 +555,6 @@ final class GuiguiCharacterController: ObservableObject {
 final class CharacterSurface: UIView {
     private let sprite = CALayer()
     weak var controller: GuiguiCharacterController?
-    private let haptic = UIImpactFeedbackGenerator(style: .light)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -481,8 +564,6 @@ final class CharacterSurface: UIView {
         sprite.minificationFilter = .linear
         sprite.magnificationFilter = .linear
         layer.addSublayer(sprite)
-        isAccessibilityElement = true
-        accessibilityIdentifier = "guigui.character"
         accessibilityLabel = "癸癸"
         accessibilityHint = "轻点和癸癸互动"
         accessibilityTraits = .button
@@ -517,33 +598,46 @@ final class CharacterSurface: UIView {
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if bounds.width <= 44 && bounds.height <= 44 { return bounds.contains(point) }
         let radius = min(bounds.width, bounds.height) / 2
         return radius > 0 && hypot(point.x - bounds.midX, point.y - bounds.midY) <= radius
     }
 
-    @objc private func touch() {
-        GuiguiUsage.shared.record("character.tap")
-        if controller?.hapticsEnabled == true { haptic.impactOccurred() }
+    @objc private func touch() { controller?.tapCharacter() }
+
+    fileprivate func showTapFeedback() {
         let feedback = CAKeyframeAnimation(keyPath: "transform.scale")
         feedback.values = [1, 0.965, 1]
         feedback.keyTimes = [0, 0.36, 1]
-        feedback.duration = UIAccessibility.isReduceMotionEnabled ? 0 : 0.18
+        feedback.duration = 0.18
         sprite.add(feedback, forKey: "touch")
-        controller?.performTouch()
     }
 
-    override func accessibilityActivate() -> Bool { touch(); return true }
+    override func accessibilityActivate() -> Bool {
+        guard isAccessibilityElement else { return false }
+        touch()
+        return true
+    }
 }
 
 struct GuiguiCharacterView: UIViewRepresentable {
     let controller: GuiguiCharacterController
+    var decorative: Bool = false
+
     func makeUIView(context: Context) -> CharacterSurface {
         let view = CharacterSurface()
-        view.controller = controller
-        controller.attach(view)
+        configure(view)
         return view
     }
     func updateUIView(_ view: CharacterSurface, context: Context) {
+        configure(view)
+    }
+    private func configure(_ view: CharacterSurface) {
+        // An enclosing reply button owns both the tap and the VoiceOver action.
+        view.isUserInteractionEnabled = !decorative
+        view.isAccessibilityElement = !decorative
+        view.accessibilityElementsHidden = decorative
+        view.accessibilityIdentifier = decorative ? nil : "guigui.character"
         if view.controller !== controller {
             view.controller?.detach(view)
             view.controller = controller

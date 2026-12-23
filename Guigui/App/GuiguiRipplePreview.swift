@@ -3,6 +3,7 @@ import WebKit
 
 struct GuiguiRipplePreview: View {
     @EnvironmentObject private var store: GuiguiStore
+    @Environment(\.colorScheme) private var scheme
     let profile: GuiguiProfile?
     @Binding var selection: Int
     let onChat: () -> Void
@@ -31,10 +32,13 @@ struct GuiguiRipplePreview: View {
                 .padding(.leading, margin).padding(.trailing, margin - 10)
                 .frame(height: compact ? 59 : 74)
                 ZStack {
+                    // Fade only the landscape into the page. The white particles need the dark centre.
                     Image("RippleNight").resizable().accessibilityHidden(true)
                         .mask(LinearGradient(stops: [
-                            .init(color: .clear, location: 0), .init(color: .black, location: 0.07),
-                            .init(color: .black, location: 0.90), .init(color: .clear, location: 1)
+                            .init(color: .clear, location: scheme == .dark ? 0 : 0.03),
+                            .init(color: .black, location: scheme == .dark ? 0.07 : 0.17),
+                            .init(color: .black, location: scheme == .dark ? 0.90 : 0.83),
+                            .init(color: .clear, location: 1)
                         ], startPoint: .top, endPoint: .bottom))
                     if let input {
                         RippleWeb(input: input, selection: selection, reading: $reading, failed: $failed)
@@ -107,7 +111,7 @@ struct GuiguiRipplePreview: View {
                     link("命的形状", "home.shape", onShape).guideTarget(.shape)
                 }
                 .frame(height: compact ? 60 : 72)
-                .overlay(alignment: .top) { Color.white.opacity(0.24).frame(height: 0.5) }
+                .overlay(alignment: .top) { Color.primary.opacity(0.24).frame(height: 0.5) }
                 .padding(.horizontal, margin - 4)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
@@ -119,7 +123,7 @@ struct GuiguiRipplePreview: View {
             }
         }
         .buttonStyle(.plain)
-        .background(Color.black.ignoresSafeArea())
+        .background(GuiguiStyle.stage.ignoresSafeArea())
         .foregroundStyle(GuiguiStyle.ivory)
         .task(id: profile) {
             input = nil
@@ -137,7 +141,7 @@ struct GuiguiRipplePreview: View {
         }
     }
 
-    private var rule: some View { Color.white.opacity(0.23).frame(width: 0.5, height: 17) }
+    private var rule: some View { Color.primary.opacity(0.23).frame(width: 0.5, height: 17) }
 
     private func link(_ label: String, _ id: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -161,7 +165,7 @@ struct GuiguiRipplePreview: View {
         formatter.dateFormat = "U年  MMMM"
         return HStack(spacing: 14) {
             Text(String(civil.day!)).font(.custom("Baskerville", fixedSize: compact ? 44 : 50))
-            Color.white.opacity(0.58).frame(width: 0.5, height: 34)
+            Color.primary.opacity(0.58).frame(width: 0.5, height: 34)
             VStack(alignment: .leading, spacing: 4) {
                 Text(month + "月   周" + week).tracking(1.3)
                 Text(formatter.string(from: date) + lunarDay).tracking(0.8)
@@ -214,7 +218,7 @@ struct GuiguiRipplePreview: View {
         } label: {
             HStack(spacing: compact ? 14 : 18) {
                 Text(stamp)
-                Text(dayHour).foregroundStyle(.white.opacity(0.76))
+                Text(dayHour).foregroundStyle(Color.primary.opacity(0.76))
                 Image(systemName: "chevron.down").font(.system(size: 12, weight: .medium))
             }
             .font(song(compact ? 15 : 17)).tracking(1.2)
@@ -233,7 +237,7 @@ private struct DaoVerses: View {
         GeometryReader { proxy in
             let size = min(34, (proxy.size.width - 50) / 11)
             ZStack {
-                Color.black.ignoresSafeArea()
+                GuiguiStyle.stage.ignoresSafeArea()
                 VStack(spacing: min(80, proxy.size.height * 0.095)) {
                     stanza("孰能浊以静之徐清？\n孰能安以久动之徐生？", chapter: "第十五章", size: size)
                     stanza("重为轻根，静为躁君。", chapter: "第二十六章", size: size)
@@ -247,7 +251,7 @@ private struct DaoVerses: View {
             .overlay(alignment: .topTrailing) {
                 Button(action: close) {
                     Image(systemName: "xmark").font(.system(size: 17, weight: .light))
-                        .foregroundStyle(.white.opacity(0.72)).frame(width: 48, height: 48)
+                            .foregroundStyle(Color.primary.opacity(0.72)).frame(width: 48, height: 48)
                         .contentShape(Rectangle())
                 }
                 .padding(.trailing, 14)
@@ -265,7 +269,7 @@ private struct DaoVerses: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text("《道德经》" + chapter)
                 .font(.custom("GuiguiBrush-Regular", fixedSize: size * 0.60))
-                .tracking(1).foregroundStyle(.white.opacity(0.66))
+                .tracking(1).foregroundStyle(Color.primary.opacity(0.66))
                 .padding(.trailing, size * 0.5)
         }
     }
@@ -296,6 +300,7 @@ struct RipplePlayback: View {
             }
         }
         .foregroundStyle(.white)
+        .tint(GuiguiStyle.nightIvory)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black)
         .presentationDragIndicator(.visible)

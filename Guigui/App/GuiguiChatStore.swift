@@ -5,12 +5,18 @@ import Combine
 @MainActor
 final class GuiguiStreamingText: ObservableObject {
     @Published private(set) var text = ""
+    var renliSummary: String { GuiguiRenliSummary.extract(text) }
     private var pending = ""
     private var flushTask: Task<Void, Never>?
 
     func append(_ fragment: String) {
         guard !fragment.isEmpty else { return }
-        if text.isEmpty { text = fragment; return }
+        if text.isEmpty {
+            // A thinking placeholder can precede the answer. Keep real deltas verbatim.
+            guard !fragment.allSatisfy(\.isWhitespace) else { return }
+            text = fragment
+            return
+        }
         pending += fragment
         guard flushTask == nil else { return }
         flushTask = Task { [weak self] in
@@ -104,7 +110,8 @@ final class GuiguiChatStore: ObservableObject {
     @Published private(set) var chatStarted = false
     @Published private(set) var sending = false
     @Published private(set) var thinkingProgress: GuiguiThinkingProgress?
-    @Published private(set) var loadingMessages = false
+    @Published private var historyRequest: UUID?
+    var loadingMessages: Bool { historyRequest != nil }
     @Published private(set) var failedDraft: String?
     @Published private(set) var turnIssue: String?
     let streaming = GuiguiStreamingText()
@@ -113,7 +120,7 @@ final class GuiguiChatStore: ObservableObject {
     private var crossedBackground = false
     @Published private(set) var displayMode = GuiguiAnswerMode.renli
     @Published private(set) var pendingMode: GuiguiAnswerMode?
-    private var followsAnswerMode = false
+    private var canReturnToRenli = false
     private(set) var starPosition = GuiguiStarPosition()
 
     // An older replay or search hit can omit the mode already confirmed on
@@ -121,28 +128,27 @@ final class GuiguiChatStore: ObservableObject {
     private var tianjiIDs: [String: Set<String>] = [:]
 
     func show(_ mode: GuiguiAnswerMode) {
-        followsAnswerMode = false
+        canReturnToRenli = false
         if displayMode != mode { displayMode = mode }
     }
 
     var renliProgress: GuiguiThinkingProgress? {
-        if let pendingMode { return pendingMode == .renli ? thinkingProgress : nil }
+        if pendingMode == .renli { return thinkingProgress }
         if let progress = thinkingProgress {
-            // Reading captions can contain book and chapter names before the
-            // server sends the first classified delta.
+            // Keep the stage, but reserve professional sources for the star reader.
             return GuiguiThinkingProgress(phase: progress.phase)
         }
-        return sending ? GuiguiThinkingProgress(phase: .composing) : nil
+        return sending && pendingMode == nil ? GuiguiThinkingProgress(phase: .composing) : nil
     }
 
     func keepReading() {
-        // Typing and scrolling in renli are not an explicit return from tianji.
-        if displayMode == .tianji { followsAnswerMode = false }
+        if displayMode == .tianji { canReturnToRenli = false }
     }
 
     @discardableResult
     func openTianji(_ messageID: String) -> Bool {
         guard starPosition.locate(messageID, in: messages) else { return false }
+        starPosition.expanded = .answer
         show(.tianji)
         return true
     }
@@ -154,7 +160,9 @@ final class GuiguiChatStore: ObservableObject {
         if mode == .tianji, let conversation = thread?.id, let attempt {
             tianjiIDs[conversation, default: []].insert(attempt.id)
         }
-        if followsAnswerMode && displayMode != mode { displayMode = mode }
+        // Professional classification controls the preview, never navigation.
+        // Preserve the existing return for an ordinary reply requested in tianji.
+        if canReturnToRenli && mode == .renli { show(.renli) }
     }
 
     private func rememberedMode(_ mode: GuiguiAnswerMode?, conversation: String,
@@ -258,7 +266,7 @@ final class GuiguiChatStore: ObservableObject {
         turnIssue = nil; thinkingProgress = nil; streaming.reset()
         selection = UUID()
         resetShapes()
-        history = []; thread = nil; messages = []; chatStarted = false; sending = false; loadingMessages = false
+        history = []; thread = nil; messages = []; chatStarted = false; sending = false; historyRequest = nil
         draft = ""; draftImages = []; attempt = nil; failedDraft = nil
     }
 
@@ -281,7 +289,15 @@ final class GuiguiChatStore: ObservableObject {
     }
 
     private func leaveShapeThread() {
-        if let thread { rememberedShapes[thread.id] = (shapeCandidate?.isRipple == true ? nil : shapeCandidate, shapeRemoved, messages.last?.id) }
+        if let thread {
+            if shapeCandidate?.mode == "explicit" {
+                // Discard the unsent attachment. Let history supply any saved context on return.
+                rememberedShapes[thread.id] = nil
+            } else {
+                let context = shapeCandidate?.isRipple == true ? nil : shapeCandidate
+                rememberedShapes[thread.id] = (context, shapeRemoved, messages.last?.id)
+            }
+        }
         shapeCandidate = nil; shapeRemoved = false
     }
 
@@ -360,7 +376,7 @@ final class GuiguiChatStore: ObservableObject {
         guard !sending else { return }
         leaveShapeThread()
         selection = UUID(); thread = nil; messages = []; chatStarted = false; draft = ""; draftImages = []
-        failedDraft = nil; attempt = nil; loadingMessages = false; turnIssue = nil; streaming.reset()
+        failedDraft = nil; attempt = nil; historyRequest = nil; turnIssue = nil; streaming.reset()
     }
 
     private func historyReference(store: GuiguiStore) -> GuiguiShapeContext? {
@@ -387,14 +403,13 @@ final class GuiguiChatStore: ObservableObject {
         let current = thread?.id == conversation.id
         if current && attempt == nil && thread?.updated_at == conversation.updated_at,
            targetAnswer == nil || messages.contains(where: { $0.id == targetAnswer }) { return }
-        // Selecting the same conversation refreshes history in place, preserving both reading positions.
-        let target = current ? selection : UUID()
-        if !current { selection = target }
-        loadingMessages = true
-        defer { if selection == target { loadingMessages = false } }
+        // Keep the current reading mounted until the requested history can replace it.
+        let request = UUID()
+        historyRequest = request
+        defer { if historyRequest == request { historyRequest = nil } }
         do {
             let result = try await GuiguiAPI.request(GuiguiAPI.Messages.self, "GET", ["conversations", conversation.id, "messages"], token: token)
-            guard selection == target, store.session?.token == token else { return }
+            guard historyRequest == request, store.session?.token == token else { return }
             // A user can start typing or switch modes during a slow read from the home screen.
             if resuming && !canResume { return }
             let loaded = result.messages.map { restored($0, conversation: conversation.id) }
@@ -417,6 +432,7 @@ final class GuiguiChatStore: ObservableObject {
                 return
             }
             leaveShapeThread()
+            selection = request
             thread = conversation; messages = loaded; chatStarted = true
             if let prior = rememberedShapes[conversation.id], prior.lastMessage == result.messages.last?.id {
                 shapeCandidate = prior.value; shapeRemoved = prior.removed
@@ -425,7 +441,7 @@ final class GuiguiChatStore: ObservableObject {
             }
             draft = ""; draftImages = []; failedDraft = nil; attempt = nil; turnIssue = nil; streaming.reset()
         } catch {
-            if selection == target, let text = store.scoped(error, token: token) {
+            if historyRequest == request, let text = store.scoped(error, token: token) {
                 if resuming, case GuiguiFailure.http(404, _, _) = error { store.impressions.clear() }
                 store.error = text
             }
@@ -488,14 +504,12 @@ final class GuiguiChatStore: ObservableObject {
         startedAt = Date()
         crossedBackground = inBackground
         thinkingProgress = GuiguiThinkingProgress(phase: .understanding)
-        followsAnswerMode = true
-        starPosition.followLatest()
-        if retrying {
-            // A confirmed private turn stays private. An ordinary retry waits for
-            // its own classification before exposing new fragments in renli.
-            if pendingMode == .tianji { displayMode = .tianji }
-            else { pendingMode = nil }
-        }
+        canReturnToRenli = displayMode == .tianji
+        let retryingOpenAnswer = retrying && displayMode == .tianji && starPosition.past == nil &&
+            starPosition.expanded == .answer && starPosition.openedTurnID == attempt.id
+        if !retryingOpenAnswer { starPosition.followLatest() }
+        // Keep classification for a professional replay without moving the reader.
+        if retrying && pendingMode != .tianji { pendingMode = nil }
         activeTurn = run; sending = true; chatStarted = true; failedDraft = nil; turnIssue = nil
         streaming.reset()
         if !retrying && question == nil { draft = ""; draftImages = [] }

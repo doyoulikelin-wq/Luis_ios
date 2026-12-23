@@ -13,6 +13,10 @@ struct GuiguiChatComposer: View {
     let starPosition: GuiguiStarPosition?
     private var starChat: Bool { starPosition != nil }
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    private var palette: InkChatPalette { InkChatPalette(star: starChat, dark: scheme == .dark) }
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var replacing: Int?
     private var available: Int { GuiguiMessage.maxImages - store.draftImages.count }
@@ -25,10 +29,11 @@ struct GuiguiChatComposer: View {
     }
 
     private var hint: String {
-        if expanded { return typeSize.isAccessibilitySize ? "人理 · 日常" : prompt }
         if typeSize.isAccessibilitySize { return starChat ? "天机" : "人理" }
-        if typeSize > .large || (starChat && focused) { return starChat ? "天机 · 命理" : "人理 · 日常" }
-        return prompt
+        if !expanded && (typeSize > .large || (starChat && focused)) {
+            return starChat ? "问命理" : "聊日常"
+        }
+        return starChat ? "问命理、看风水" : "聊日常和心事"
     }
 
     private var canSend: Bool {
@@ -112,12 +117,10 @@ struct GuiguiChatComposer: View {
                 }
             }
         } label: {
-            let icon = Image(systemName: expanded ? "photo.badge.plus" : "plus")
+            Image(systemName: expanded ? "photo.badge.plus" : "plus")
                 .font(.system(size: expanded ? 19 : 22, weight: .medium))
                 .frame(width: 44, height: 44).contentShape(Circle())
                 .accessibilityLabel(available == 0 ? "更换图片" : "添加图片")
-            if expanded { icon }
-            else { icon.modifier(ComposerGlass(radius: 22, isBar: false)) }
         }
         .menuStyle(.button)
         .buttonStyle(ComposerPress())
@@ -149,7 +152,7 @@ struct GuiguiChatComposer: View {
             dictation.toggle(draft: $store.draft)
         } label: {
             Image(systemName: dictation.isActive ? "stop.circle.fill" : "mic")
-                .font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+                .font(.system(size: 20)).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .disabled(store.sending || store.loadingMessages)
         .accessibilityLabel(dictation.isActive ? "停止听写" : "语音输入")
@@ -162,10 +165,13 @@ struct GuiguiChatComposer: View {
             if store.sending { store.stopAnswer() }
             else { focused = false; Task { await store.send() } }
         } label: {
-            Image(systemName: store.sending ? "stop.fill" : "arrow.up").font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(canSend || store.sending ? ChatInk.stage : ChatInk.secondary)
+            let active = canSend || store.sending
+            Image(systemName: store.sending ? "stop.fill" : "arrow.up")
+                .font(.system(size: 17, weight: active ? .semibold : .medium))
+                .foregroundStyle(active ? palette.paper : palette.secondary)
                 .frame(width: 38, height: 38)
-                .background(canSend || store.sending ? ChatInk.ivory : ChatInk.bubble, in: Circle())
+                .background(active ? palette.send : palette.rule,
+                            in: RoundedRectangle(cornerRadius: starChat ? 11 : 19, style: .continuous))
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -200,14 +206,16 @@ struct GuiguiChatComposer: View {
             }
             .padding(.horizontal, 16).frame(height: 64)
         } else if !store.draftImages.isEmpty {
-            HStack(spacing: 4) {
+            // Keep the centre of each preview outside its 44 pt remove target, even with four images.
+            let fullRow = store.draftImages.count == 4
+            HStack(spacing: fullRow ? 0 : 4) {
                 ForEach(Array(store.draftImages.enumerated()), id: \.offset) { index, data in
                     let suffix = index == 0 ? "" : ".\(index + 1)"
                     ZStack(alignment: .topTrailing) {
                         ChatPhoto(data: data, size: CGSize(width: 48, height: 48),
                                   label: "预览第 \(index + 1) 张图片", draft: true)
                             .accessibilityIdentifier("chat.image.preview" + suffix)
-                            .padding(.trailing, 24).padding(.top, 8)
+                            .padding(.trailing, fullRow ? 22 : 24).padding(.top, 8)
                         Button {
                             store.draftImages.remove(at: index)
                         } label: {
@@ -219,64 +227,116 @@ struct GuiguiChatComposer: View {
                         .accessibilityIdentifier("chat.image.remove" + suffix)
                     }
                 }
-                if store.draftImages.count < 3 { photoNotice }
+                if !separateNotice { photoNotice }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 10).frame(height: 64)
-            if store.draftImages.count >= 3 {
+            .padding(.horizontal, fullRow ? 5 : 10).frame(height: 64)
+            if separateNotice {
                 photoNotice.frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12).frame(height: 24)
+                    .padding(.horizontal, 12).frame(minHeight: 24)
             }
         }
+    }
+
+    private var separateNotice: Bool {
+        store.draftImages.count >= 3 || typeSize > .xLarge
     }
 
     private var photoNotice: some View {
         Text("发送后，图片将交给模型识别")
-            .font(.footnote).foregroundStyle(ChatInk.secondary)
+            .font(.footnote).foregroundStyle(palette.secondary)
+    }
+
+    private var modeSign: some View {
+        HStack(spacing: 5) {
+            if starChat {
+                Image(systemName: "sparkle")
+                    .font(.system(size: 15, weight: .regular))
+                    .frame(width: 17, height: 17)
+                    .overlay { Circle().strokeBorder(lineWidth: 0.85) }
+                    .foregroundStyle(palette.tint)
+            }
+            if !starChat || (!focused && store.draft.isEmpty) {
+                Text(starChat ? "天机" : "人理")
+                    .font(GuiguiKai.font(16, emphasis: true))
+                    .tracking(0.8)
+                    .foregroundStyle(palette.title)
+            }
+            Rectangle().fill(palette.rule).frame(width: 1, height: 16).padding(.leading, 5)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .fixedSize()
+        .frame(minHeight: 22)
+        .padding(.leading, expanded ? 13 : 3)
+        .padding(.trailing, 10)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var editor: some View {
+        let editingStarDraft = starChat && focused
+        return HStack(alignment: .top, spacing: 0) {
+            if !typeSize.isAccessibilitySize && !editingStarDraft { modeSign }
+            TextField(prompt, text: $store.draft,
+                      prompt: Text(hint).foregroundColor(palette.secondary), axis: .vertical)
+                .font(starChat ? GuiguiKai.font(17) : .body)
+                .dynamicTypeSize(typeSize)
+                .focused($focused)
+                .lineLimit(1...(typeSize.isAccessibilitySize ? 2 : 3))
+                .disabled(dictation.isActive)
+                .foregroundStyle(palette.ink)
+                .tint(palette.tint)
+                .padding(.leading, typeSize.isAccessibilitySize ? 10 : 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("chat.input")
+        }
+        .padding(.vertical, expanded ? 4 : 10)
+        .frame(minHeight: expanded ? nil : 44, maxHeight: expanded ? max(1, homeHeight - 44) : nil)
     }
 
     private var inputBar: some View {
-        HStack(spacing: 0) {
-            TextField(prompt, text: $store.draft,
-                      prompt: Text(hint).foregroundColor(ChatInk.secondary), axis: .vertical)
-                .dynamicTypeSize(typeSize)
-                .focused($focused).lineLimit(1...(typeSize.isAccessibilitySize ? 2 : 3)).disabled(dictation.isActive)
-                .foregroundStyle(ChatInk.ivory)
-                .padding(.horizontal, expanded ? 12 : 8)
-                .padding(.top, expanded ? 11 : 6)
-                .padding(.bottom, expanded ? 44 : 6)
-                .accessibilityIdentifier("chat.input")
-            if starChat && focused {
-                Button { focused = false } label: {
-                    Image(systemName: "chevron.down").font(.footnote)
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
+        let shape = RoundedRectangle(cornerRadius: starChat ? 14 : (expanded ? 22 : 28), style: .continuous)
+        return VStack(spacing: 0) {
+            HStack(alignment: .bottom, spacing: 0) {
+                if !expanded { photoMenu }
+                editor
+                if starChat && focused {
+                    Button { focused = false } label: {
+                        Image(systemName: "chevron.down").font(.footnote)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .foregroundStyle(palette.secondary)
+                    .accessibilityLabel("收起键盘").accessibilityIdentifier("chat.keyboard.dismiss")
                 }
-                .foregroundStyle(ChatInk.secondary)
-                .accessibilityLabel("收起键盘").accessibilityIdentifier("chat.keyboard.dismiss")
+                if !expanded { sendControls }
             }
-            if !expanded { sendControls }
-        }
-        .frame(minHeight: expanded ? homeHeight : 48, maxHeight: expanded ? homeHeight : nil,
-               alignment: expanded ? .top : .center)
-        .overlay(alignment: .bottom) {
             if expanded {
                 HStack(spacing: 0) {
-                    GuiguiTaiji().frame(width: 24, height: 24).padding(.horizontal, 12)
+                    GuiguiTaiji().frame(width: 22, height: 22).padding(.horizontal, 12)
                     photoMenu
                     Spacer(minLength: 0)
                     sendControls
-                }.padding(.bottom, 2)
+                }
             }
         }
-        .padding(.horizontal, 6)
+        .padding(.leading, 4).padding(.trailing, 6)
+        .padding(.vertical, expanded ? 0 : 6)
+        .frame(height: expanded ? homeHeight : nil)
         .background {
-            Color.clear.contentShape(Rectangle())
+            shape.fill(LinearGradient(colors: [palette.wash, palette.paper, starChat ? palette.wash : palette.paper],
+                                      startPoint: .topLeading, endPoint: .bottomTrailing))
+                .opacity(opaque || contrast == .increased ? 1 : 0.95)
+                .overlay {
+                    shape.strokeBorder(focused || contrast == .increased ? palette.tint : palette.rule, lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(scheme == .dark ? 0.18 : 0.09), radius: 9, y: 4)
+                .contentShape(shape)
                 .onTapGesture { if !dictation.isActive { focused = true } }
                 .accessibilityHidden(true)
         }
     }
 
-    var body: some View {
+    private var attachments: some View {
         VStack(spacing: 0) {
             mediaRows
             if !store.sending, let ref = store.shapeCandidate, ref.mode == "explicit" {
@@ -290,41 +350,44 @@ struct GuiguiChatComposer: View {
                 }
                 .padding(.horizontal, 20)
             }
-            if let _ = store.failedDraft {
+            if store.failedDraft != nil {
                 HStack {
                     let issue = store.turnIssue ?? "上一条消息未完成"
                     VStack(alignment: .leading, spacing: 2) {
                         Text(starPosition?.past == nil ? issue : "最新一轮 · \(issue)").font(.footnote)
                             .accessibilityIdentifier("chat.issue")
                         if store.chat.pendingReference?.mode == "explicit" {
-                            Text("重试会沿用原引用").font(.caption).foregroundStyle(ChatInk.secondary)
+                            Text("重试会沿用原引用").font(.caption).foregroundStyle(palette.secondary)
                         }
                     }
                     Spacer()
                     Button { Task { await store.send(retrying: true) } } label: {
                         Text("重试").font(.footnote.weight(.medium))
-                            .frame(minWidth: starChat ? 44 : nil, minHeight: starChat ? 44 : nil)
+                            .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
                     Button { store.editFailed(); focused = true } label: {
                         Text("重新编辑").font(.footnote)
-                            .frame(minHeight: starChat ? 44 : nil).contentShape(Rectangle())
+                            .frame(minHeight: 44).contentShape(Rectangle())
                     }
-                        .disabled(!store.canEditFailed)
-                }.padding(.horizontal, 20).padding(.vertical, starChat ? 0 : 7)
+                    .disabled(!store.canEditFailed)
+                }.padding(.horizontal, 14).padding(.vertical, 3)
                 .disabled(dictation.isActive || photoTask != nil)
             }
-            HStack(alignment: .bottom, spacing: 8) {
-                if !expanded {
-                    photoMenu.padding(.bottom, 2)
-                }
-                inputBar.modifier(ComposerGlass(radius: expanded ? 22 : 24, isBar: true))
-            }
-            .guideTarget(.chat)
-            .padding(.horizontal, 16).padding(.top, expanded ? 8 : 7).padding(.bottom, expanded ? 16 : 4)
         }
-        .background(LinearGradient(colors: [ChatInk.surface.opacity(starChat ? 0.12 : 1), ChatInk.bubble.opacity(0.82)],
-                                   startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .bottom))
+        .background(palette.paper.opacity(opaque || contrast == .increased ? 1 : 0.96),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            attachments
+            inputBar.guideTarget(.chat)
+                .padding(.top, expanded ? 8 : 7).padding(.bottom, expanded ? 16 : 4)
+        }
+        .padding(.horizontal, 15)
+        .foregroundStyle(palette.ink)
+        .tint(palette.tint)
         // Keep controls inside their 44 pt targets. The draft above uses the user's text size.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .buttonStyle(ComposerPress())
@@ -359,41 +422,6 @@ private struct ComposerPress: ButtonStyle {
     }
 }
 
-private struct ComposerGlass: ViewModifier {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    let radius: CGFloat
-    let isBar: Bool
-
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        let base = ChatInk.field
-        content
-            .background {
-                if reduceTransparency {
-                    shape.fill(base)
-                } else if #available(iOS 26.0, *) {
-                    shape.fill(base.opacity(0.13))
-                        .glassEffect(.clear.tint(base.opacity(isBar ? 0.14 : 0.06)).interactive(), in: shape)
-                } else {
-                    shape.fill(.ultraThinMaterial).overlay(shape.fill(base.opacity(0.13)))
-                }
-            }
-            .overlay {
-                shape.strokeBorder(LinearGradient(
-                    colors: [.white.opacity(0.97), .white.opacity(0.08), Color(red: 0.72, green: 0.80, blue: 0.95).opacity(0.22),
-                             .white.opacity(0.46), .white.opacity(0.10), .white.opacity(0.97)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.1)
-                    .allowsHitTesting(false)
-            }
-            .overlay {
-                shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .clear, .clear, .white.opacity(0.19)],
-                                                  startPoint: .top, endPoint: .bottom), lineWidth: 2.6)
-                    .blur(radius: 1.4).allowsHitTesting(false)
-            }
-            .shadow(color: .black.opacity(0.16), radius: 10, y: 5)
-    }
-}
-
 private struct GuiguiTaiji: View {
     var body: some View {
         Canvas { context, size in
@@ -402,8 +430,8 @@ private struct GuiguiTaiji: View {
                               width: diameter, height: diameter)
             let outline = Path(ellipseIn: disc)
             let radius = diameter / 2
-            let light = GraphicsContext.Shading.color(ChatInk.ivory)
-            let dark = GraphicsContext.Shading.color(ChatInk.surface)
+            let light = GraphicsContext.Shading.color(Color(white: 0.96))
+            let dark = GraphicsContext.Shading.color(Color(white: 0.12))
             context.fill(outline, with: light)
             var half = context
             half.clip(to: outline)
@@ -415,7 +443,7 @@ private struct GuiguiTaiji: View {
                 context.fill(Path(ellipseIn: CGRect(x: disc.midX - dot / 2, y: centerY - dot / 2,
                                                      width: dot, height: dot)), with: eye)
             }
-            context.stroke(outline, with: .color(ChatInk.secondary.opacity(0.65)), lineWidth: 0.7)
+            context.stroke(outline, with: .color(.gray.opacity(0.65)), lineWidth: 0.7)
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
