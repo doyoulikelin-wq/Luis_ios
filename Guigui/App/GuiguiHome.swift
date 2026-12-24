@@ -227,10 +227,6 @@ struct GuiguiHome: View {
                         GuiguiCharacterView(controller: character)
                             .frame(width: 352, height: 384)
                             .accessibilityIdentifier("guigui.character")
-                            .overlay {
-                                GuiguiDailyLife(controller: character, account: store.session?.username ?? "",
-                                                active: showSuggestions && welcomeVisible)
-                            }
                             .scaleEffect(scale)
                             .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: character.centeredWidth)
                             .position(x: w / 2, y: top + room / 2)

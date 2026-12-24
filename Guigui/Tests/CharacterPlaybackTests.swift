@@ -288,93 +288,6 @@ final class CharacterPlaybackTests: XCTestCase {
 
     #if DEBUG
     @MainActor
-    func testDailyFanFinishesAndOnlyOwnsAutomaticPlayback() async throws {
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let controller = GuiguiCharacterController()
-        controller.hapticsEnabled = false
-        XCTAssertFalse(controller.startDailyFan(), "Offscreen characters cannot start an automatic clip")
-        let window = UIWindow(windowScene: scene)
-        defer { controller.frameObserver = nil; window.isHidden = true; window.rootViewController = nil }
-        let ready = expectation(description: "visible idle character")
-        controller.frameObserver = { [weak controller] id, _, _ in
-            guard id == "01" else { return }
-            controller?.frameObserver = nil
-            ready.fulfill()
-        }
-        window.rootViewController = UIHostingController(rootView: GuiguiCharacterView(controller: controller))
-        window.isHidden = false
-        await fulfillment(of: [ready], timeout: 5)
-        if UIAccessibility.isReduceMotionEnabled {
-            XCTAssertFalse(controller.startDailyFan())
-            return
-        }
-
-        let url = try XCTUnwrap(GuiguiActionPack.shared.clipURL("113"))
-        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
-        let lastRecordingFrame = CGImageSourceGetCount(source) - 1
-        let finished = expectation(description: "recording finishes, then one automatic fan returns to idle")
-        var completedRecording = false
-        var sawFan = false
-        controller.frameObserver = { [weak controller] id, index, _ in
-            guard let controller else { return }
-            if id == "113", index == lastRecordingFrame {
-                XCTAssertFalse(controller.isDailyFanning)
-                completedRecording = true
-            } else if id == "15", index == 0 {
-                XCTAssertTrue(completedRecording, "Entering a new chat must not cut off the previous action")
-                XCTAssertFalse(sawFan, "The automatic fan must not loop")
-                XCTAssertTrue(controller.isDailyFanning)
-                sawFan = true
-            } else if sawFan, id == "01" {
-                XCTAssertFalse(controller.isDailyFanning)
-                controller.frameObserver = nil
-                finished.fulfill()
-            }
-        }
-        controller.perform(.recording)
-        XCTAssertTrue(controller.startDailyFan(), "A new visit can wait for the previous answer's reaction")
-        XCTAssertFalse(controller.isDailyFanning, "Leaves must not start while the fan is pending")
-        XCTAssertFalse(controller.startDailyFan())
-        await fulfillment(of: [finished], timeout: 35)
-
-        XCTAssertTrue(controller.startDailyFan())
-        XCTAssertFalse(controller.startDailyFan())
-        controller.stopDailyFan()
-        XCTAssertFalse(controller.isDailyFanning)
-        XCTAssertTrue(controller.startDailyFan())
-        controller.setThinking(true)
-        XCTAssertFalse(controller.isDailyFanning)
-        controller.stopDailyFan()
-        XCTAssertFalse(controller.startDailyFan())
-        controller.setThinking(false)
-
-        XCTAssertTrue(controller.startDailyFan())
-        controller.perform(.fan)
-        XCTAssertFalse(controller.isDailyFanning)
-        controller.stopDailyFan()
-        XCTAssertTrue(controller.startDailyFan())
-        XCTAssertFalse(controller.isDailyFanning, "An explicit reaction can use the very same clip")
-        controller.stopDailyFan()
-        XCTAssertTrue(controller.startDailyFan(), "Opening the book cancels the pending request")
-        XCTAssertFalse(controller.isDailyFanning, "Cancelling the request must preserve the reaction")
-
-        // Cancel thinking before its first frame to return to idle without a closing animation.
-        controller.setThinking(true)
-        controller.setThinking(false)
-        XCTAssertTrue(controller.startDailyFan(), "Thinking must have cleared the previous pending request")
-        XCTAssertTrue(controller.isDailyFanning)
-        controller.tapCharacter()
-        XCTAssertFalse(controller.isDailyFanning)
-        controller.stopDailyFan()
-        XCTAssertTrue(controller.startDailyFan())
-        XCTAssertFalse(controller.isDailyFanning, "A late overlay stop must not cancel the user's tap")
-        controller.tapCharacter()
-        XCTAssertTrue(controller.startDailyFan(), "A new tap cancels pending playback even before its first frame")
-        XCTAssertFalse(controller.isDailyFanning)
-        controller.stopDailyFan()
-    }
-
-    @MainActor
     func testRealPlaybackThinkingEndingAndAvailableTapClips() async throws {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
             return XCTFail("The test must run in the application host")
@@ -401,7 +314,9 @@ final class CharacterPlaybackTests: XCTestCase {
         controller.frameObserver = { [weak controller] id, index, timestamp in
             guard let controller else { return }
             switch stage {
-            case .idle where id == "01" && index >= 1:
+            case .idle:
+                XCTAssertEqual(id, "01", "The first visible action must be idle")
+                guard index >= 1 else { return }
                 stage = .thinking
                 Task { @MainActor in controller.setThinking(true) }
             case .thinking where id == "74" && index >= 3:
@@ -438,7 +353,9 @@ final class CharacterPlaybackTests: XCTestCase {
             case .lastAction where id == lastAction:
                 frameTimes.append(timestamp)
                 if index == lastIndex { stage = .backToIdle }
-            case .backToIdle where id == "01" && index == 0:
+            case .backToIdle:
+                XCTAssertEqual(id, "01", "A completed tap must return directly to idle")
+                XCTAssertEqual(index, 0)
                 stage = .complete
                 finished.fulfill()
             default: break

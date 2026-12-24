@@ -12,7 +12,7 @@
 
 **新建和切换对话**　在人理或天机点左上角「＋」开始新对话，保留当前模式。也可以从「对话记录」点「新对话」。底部的图片按钮仍用于添加附件。新建或切到另一段对话前，若有未发送的文字、图片、引用或待重试的问题，App 会先询问。取消可继续编辑，确认后清除未发送的内容，已保存的对话仍能从记录中打开。回答生成时，等它完成或先停止再新建。
 
-**摇扇和书签**　人理空对话里，癸癸会摇扇。开启「减弱动态效果」时仍能操作落叶和册子。点叶子，或把它拖到右边的册子上，就能夹成黄叶书签。打开册子，点「留在这页」，下次打开仍停在这里。点「松开这页」跟着癸癸往后读。点「收回叶签」换回纸签，留页状态会保留。
+**人理空对话**　打开人理或新建一段人理对话时，癸癸在原位待机。点一下癸癸就能互动，动作结束后回到待机。
 
 **聊天中的癸癸**　最近一条回复左侧的小癸癸可以点按互动。下拉它或点「展开癸癸」看完整角色，上滑或点「返回对话」收起。翻看旧消息后，点「回到最新回答」回到底部。
 
@@ -56,7 +56,7 @@
 | --- | --- |
 | 登录与首页 | [应用入口](App/GuiguiApp.swift) · [登录](App/GuiguiLogin.swift) · [首页](App/GuiguiHome.swift) · [会话](App/GuiguiStore.swift) · [钥匙串](App/GuiguiSession.swift) |
 | 聊天与媒体 | [输入](App/GuiguiChatComposer.swift) · [听写](App/GuiguiDictation.swift) · [图片](App/GuiguiChatMedia.swift) · [消息和出处](App/GuiguiTranscript.swift) |
-| 人理日常与最近回复 | [摇扇、落叶与书签](Character/GuiguiDailyLife.swift) · [最近回复左侧的角色](App/GuiguiTranscript.swift) · [新建对话与展开角色](App/GuiguiHome.swift) |
+| 人理待机与最近回复 | [待机和点按互动](Character/GuiguiCharacter.swift) · [最近回复左侧的角色](App/GuiguiTranscript.swift) · [新建对话与展开角色](App/GuiguiHome.swift) |
 | 星空切换与阅读 | [模式切换](App/GuiguiHome.swift) · [星轨、时间轴与阅读位置](App/GuiguiStarTrackStage.swift) · [问答配对](App/GuiguiStarTurn.swift) · [卡片、长文与出处](App/GuiguiStarCard.swift) |
 | 星空画面与角色 | [昼夜背景与问笺](App/GuiguiStarSky.swift) · [天机字体](App/GuiguiKai.swift) · [四字题签与文字配色](App/GuiguiTopicClassifier.swift) · [角色动作](Character/GuiguiStarCompanion.swift) |
 | 发送、重试与历史 | [对话状态](App/GuiguiChatStore.swift) → [消息模型](App/GuiguiChatModels.swift) → [请求](App/GuiguiAPI.swift) → [流式解析](App/GuiguiAnswerStream.swift) |
@@ -122,7 +122,9 @@ xcodebuild -project Guigui.xcodeproj -scheme Guigui -configuration Debug \
 - 每个用例启动时都会重置夹具场景。共用同一端口的服务时，请依次运行这两个用例。并行运行时，为每台模拟器单独启动一个服务进程，使用不同端口，并将各自的 `GUIGUI_STREAM_TEST_PORT` 设为对应端口。
 - 用 `testAnswerModeIsChosenForEachNewTurn` 检查人理简答、手动打开天机和旧回复兼容，用 `testManualSwitchDuringThinkingWinsOverLateModeAndDone` 检查手动选择和新草稿是否保留，用 `testStarFollowupUsesTheHourBeingRead` 检查旧卡片追问的时辰。
 - 在 [StarTurnTests](Tests/StarTurnTests.swift) 中，`testStarDetailSkipsOneWholeOpeningButCopiesTheOriginal` 核对重复首段和复制原文，`testStarDetailKeepsQualificationsAndNonidenticalOpenings` 核对同段条件和不同开头。
-- 用 `testDailyLeafPinAndBookmarkSurviveRelaunch` 检查换签、留页与重启恢复，用 `testChatNewProtectsTextPhotosAndHourDraft` 检查新建时的草稿保护，用 `testMemorySwitchProtectsDraftAndTargetsExactOlderAnswer` 检查从搜索结果回到旧回答。
+- 用 `testRenliIdleAndTouchWithoutDailyProps` 检查人理空对话、点按、切回和重启后的界面，用 `testRealPlaybackThinkingEndingAndAvailableTapClips` 核对待机、触摸动作与播放结束后的状态。
+- 用 `testPullCompanionFromConversationAndReturn` 检查最新回复旁的小癸癸和展开后返回对话，用 `testStarCompanionAndQuestionFollowSelectedTurn` 检查天机银弧与问笺是否跟随轮次。
+- 用 `testChatNewProtectsTextPhotosAndHourDraft` 检查新建时的草稿保护，用 `testMemorySwitchProtectsDraftAndTargetsExactOlderAnswer` 检查从搜索结果回到旧回答。
 - 用 `testMultiplePhotosAppendDeleteSwitchAndReopenHistory` 检查追加、单删、指定替换、两种视图和历史回读。用 `testStarMultiPhotoManualRetryKeepsExplicitRipple` 检查断流重试保留多图与原时辰引用。
 - 用 `testStarSwitchDuringStreamAndRetry` 和 `testStarManualRetryKeepsExplicitRipple` 核对生成中切换视图、断流重试与时辰引用。用 `testStarTrackReadingLockKeyboardAndReturn` 核对长文滚动、出处、复制与键盘收放。
 - 在隔离账号服务上运行 `testGuideProfilePersistenceAndReplay` 可验证完整指引及资料回读。流式夹具中的 `testConfirmDetailedBirthLongitude` 需设置 `GUIGUI_GEOCODER_TEST=1`，测试将调用系统地图查询公开地址。

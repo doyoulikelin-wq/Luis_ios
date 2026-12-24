@@ -245,7 +245,6 @@ final class GuiguiCharacterController: ObservableObject {
     var frameObserver: ((String, Int, CFTimeInterval) -> Void)?
     #endif
     @Published private(set) var centeredWidth: CGFloat = 352
-    @Published private(set) var isDailyFanning = false
     var hapticsEnabled = true
     private let haptic = UIImpactFeedbackGenerator(style: .light)
     private let library = AnimationLibrary.bundled()
@@ -261,12 +260,11 @@ final class GuiguiCharacterController: ObservableObject {
     private var foreground = UIApplication.shared.applicationState != .background
 
     private enum Playback: Equatable {
-        case idle, dailyFan, thinking, finishingThought, touch(String), reaction(GuiguiAction)
+        case idle, thinking, finishingThought, touch(String), reaction(GuiguiAction)
 
         var id: String {
             switch self {
             case .idle: return "01"
-            case .dailyFan: return GuiguiAction.fan.rawValue
             case .thinking, .finishingThought: return GuiguiAction.thinking.rawValue
             case .touch(let id): return id
             case .reaction(let action): return action.rawValue
@@ -277,7 +275,6 @@ final class GuiguiCharacterController: ObservableObject {
     }
 
     private var playback = Playback.idle
-    private var dailyFanPending = false
     private var thinking = false
     private var afterThought: GuiguiAction?
     private var generation: UInt = 0
@@ -304,12 +301,6 @@ final class GuiguiCharacterController: ObservableObject {
                 Task { @MainActor in self?.setForeground(visible) }
             })
         }
-        observers.append(center.addObserver(forName: UIAccessibility.reduceMotionStatusDidChangeNotification,
-                                            object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in
-                if UIAccessibility.isReduceMotionEnabled { self?.stopDailyFan() }
-            }
-        })
         observers.append(center.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
                                             object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
@@ -322,30 +313,6 @@ final class GuiguiCharacterController: ObservableObject {
     deinit {
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
         displayLink?.invalidate()
-    }
-
-    private var canPlayDailyFan: Bool {
-        !thinking && foreground && UIApplication.shared.applicationState == .active &&
-            surfaces.anyObject != nil && !UIAccessibility.isReduceMotionEnabled && library != nil &&
-            !unavailable.contains(GuiguiAction.fan.rawValue) && pack.clipURL(GuiguiAction.fan.rawValue) != nil
-    }
-
-    // True accepts this visit's one request. Only isDailyFanning starts the wind.
-    @discardableResult
-    func startDailyFan() -> Bool {
-        guard !dailyFanPending, canPlayDailyFan else { return false }
-        switch playback {
-        case .idle: begin(.dailyFan, soften: true)
-        case .touch, .reaction, .finishingThought: dailyFanPending = true
-        case .thinking, .dailyFan: return false
-        }
-        return true
-    }
-
-    func stopDailyFan() {
-        dailyFanPending = false
-        guard playback == .dailyFan else { return }
-        begin(.idle, soften: true)
     }
 
     func setThinking(_ enabled: Bool) {
@@ -395,8 +362,6 @@ final class GuiguiCharacterController: ObservableObject {
     }
 
     func performTouch() {
-        // Even a tap coalesced before the first frame cancels an earlier request.
-        dailyFanPending = false
         refreshPack()
         guard let id = deck.reserve(excluding: unavailable) else { return }
         // Coalesce taps while the first frame is loading; after it actually plays,
@@ -407,8 +372,6 @@ final class GuiguiCharacterController: ObservableObject {
     }
 
     private func begin(_ show: Playback, soften: Bool) {
-        if playback == .dailyFan { lastFrame = nil }
-        if show == .idle || show == .thinking || show == .dailyFan { dailyFanPending = false }
         playback = show
         generation &+= 1
         buffer.removeAll(keepingCapacity: true)
@@ -417,8 +380,6 @@ final class GuiguiCharacterController: ObservableObject {
         firstFrame = true
         softenEntry = soften
         deadline = nil
-        let fanning = show == .dailyFan
-        if isDailyFanning != fanning { isDailyFanning = fanning }
         refill()
     }
 
@@ -485,20 +446,7 @@ final class GuiguiCharacterController: ObservableObject {
 
     fileprivate func detach(_ view: CharacterSurface) {
         surfaces.remove(view)
-        if surfaces.anyObject == nil {
-            dailyFanPending = false
-            displayLink?.isPaused = true
-            deadline = nil
-            // Dismantling a UIViewRepresentable happens during a SwiftUI update.
-            // Publish the stop afterwards, only for the clip that lost its surface.
-            if playback == .dailyFan {
-                let ticket = generation
-                Task { @MainActor [weak self] in
-                    guard let self, generation == ticket else { return }
-                    stopDailyFan()
-                }
-            }
-        }
+        if surfaces.anyObject == nil { displayLink?.isPaused = true; deadline = nil }
     }
 
     private func setForeground(_ visible: Bool) {
@@ -521,10 +469,9 @@ final class GuiguiCharacterController: ObservableObject {
             if let frameCount, nextIndex >= frameCount, !playback.loops, !reading {
                 let next: Playback
                 if let afterThought, playback == .finishingThought { next = .reaction(afterThought) }
-                else if dailyFanPending && canPlayDailyFan { next = .dailyFan }
                 else { next = thinking ? .thinking : .idle }
                 afterThought = nil
-                begin(next, soften: next == .dailyFan)
+                begin(next, soften: false)
             } else { refill() }
             return
         }

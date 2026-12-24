@@ -538,11 +538,13 @@ final class GuiguiFlowUITests: XCTestCase {
         signalFixture("thinking/done")
         checkBrief(brief)
         assertRenli(tail)
+        snapshot("书房-人理简答")
         tap(completedEntries.firstMatch)
         XCTAssertTrue(app.buttons["chat.zoom.shrink"].waitForExistence(timeout: 5))
         XCTAssertEqual(star.label, "切到人理")
         let full = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'chat.answer.'")).firstMatch
         XCTAssertTrue(full.label.hasPrefix(brief) && full.label.hasSuffix("先别换家具。"))
+        snapshot("书房-天机详细推演")
         tap(star)
         checkBrief(brief)
         assertRenli(tail)
@@ -841,75 +843,40 @@ final class GuiguiFlowUITests: XCTestCase {
         checkBrief("新话题从这里开始。")
     }
 
-    func testDailyLeafPinAndBookmarkSurviveRelaunch() {
+    func testRenliIdleAndTouchWithoutDailyProps() {
         launchStreamFixture(birthMode: "known")
-        let leaf = app.buttons["daily.leaf"]
-        let book = app.buttons["daily.book"]
-        let close = app.buttons["daily.close"]
-        let pin = app.buttons["daily.pin"]
-        let marker = app.buttons["daily.marker"]
-        let mark = app.buttons["daily.bookmark"]
-        XCTAssertTrue(book.waitForExistence(timeout: 6))
-        // Restore a loose leaf through the visible controls when rerunning on the dedicated account.
-        if (book.value as? String)?.contains("黄叶书签") == true {
-            tap(book)
-            XCTAssertEqual(mark.value as? String, "黄叶已夹入")
-            tap(mark)
-            tap(close)
+        let role = app.buttons["guigui.character"]
+        let props = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'daily.'"))
+        func checkHome() {
+            assertRenli(["黄叶书签", "夹入落叶", "留在这页"])
+            XCTAssertEqual(props.count, 0)
+            XCTAssertTrue(role.isHittable && editor.isHittable && newChat.isHittable)
+            XCTAssertFalse(app.buttons["chat.latest.character"].exists)
         }
-        XCTAssertTrue(leaf.waitForExistence(timeout: 6))
-        XCTAssertTrue(leaf.isHittable && book.isHittable)
-        XCTAssertFalse(leaf.frame.intersects(book.frame))
-        snapshot("日常-落叶和册子可操作")
-        tap(leaf)
-        waitUI("册子已夹入黄叶", timeout: 4) {
-            (book.value as? String)?.contains("黄叶书签") == true && !leaf.isHittable
-        }
-        tap(book)
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "daily.note").firstMatch.exists)
-        XCTAssertEqual(mark.value as? String, "黄叶已夹入")
-        if pin.label == "松开这页" { tap(pin) }
-        XCTAssertEqual(marker.label, "黄叶书签")
-        XCTAssertEqual(marker.value as? String, "跟着癸癸读")
-        XCTAssertFalse(marker.frame.intersects(close.frame))
-        tap(marker)
-        XCTAssertEqual(marker.value as? String, "已留在这页")
-        XCTAssertEqual(pin.label, "松开这页")
-        snapshot("日常-夹入黄叶并留页")
-        tap(close)
+        checkHome()
+        snapshot("人理-空白聊天原待机")
+        let idle = role.screenshot().pngRepresentation
+        tap(role)
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            role.screenshot().pngRepresentation != idle
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 3), .completed)
+        snapshot("人理-点击原角色")
+        // Observe the entire 241-frame touch clip at 24 fps, including its return to idle.
+        let appeared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: props.firstMatch)
+        appeared.isInverted = true
+        XCTAssertEqual(XCTWaiter.wait(for: [appeared], timeout: 11), .completed)
+        checkHome()
+        snapshot("人理-互动后待机")
+        tap(star)
+        XCTAssertEqual(star.label, "切到人理")
+        XCTAssertEqual(props.count, 0)
+        tap(star)
+        checkHome()
         app.terminate()
-        launchStreamFixture(birthMode: "known")
-        XCTAssertTrue(book.waitForExistence(timeout: 5))
-        XCTAssertEqual(book.value as? String, "黄叶书签已留在这页")
-        XCTAssertFalse(leaf.exists)
-        tap(book)
-        XCTAssertEqual(pin.label, "松开这页")
-        XCTAssertEqual(mark.value as? String, "黄叶已夹入")
-        tap(mark)
-        XCTAssertEqual(mark.value as? String, "纸签")
-        XCTAssertEqual(marker.label, "纸签")
-        XCTAssertEqual(pin.label, "松开这页")
-        tap(pin)
-        XCTAssertEqual(marker.value as? String, "跟着癸癸读")
-        XCTAssertEqual(pin.label, "留在这页")
-        tap(marker)
-        XCTAssertEqual(pin.label, "松开这页")
-        tap(pin)
-        XCTAssertEqual(pin.label, "留在这页")
-        tap(mark)
-        XCTAssertEqual(mark.value as? String, "黄叶已夹入")
-        XCTAssertEqual(pin.label, "留在这页")
-        tap(mark)
-        tap(close)
-        XCTAssertTrue(leaf.waitForExistence(timeout: 4))
-        let source = leaf.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        source.press(forDuration: 0.15, thenDragTo: book.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
-        XCTAssertTrue(leaf.waitForNonExistence(timeout: 4))
-        XCTAssertEqual(book.value as? String, "黄叶书签跟着癸癸读")
-        tap(star)
-        XCTAssertFalse(book.exists || leaf.exists)
-        tap(star)
-        XCTAssertTrue(book.isHittable)
+        app.launch()
+        waitForHome()
+        checkHome()
     }
 
     func testStarDragsDoNotTapOrDiscardTheOpenConversation() {
