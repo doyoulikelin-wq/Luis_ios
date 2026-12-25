@@ -183,7 +183,7 @@ private struct HistoryPhoto: View {
                 } else if let data {
                     ChatPhoto(data: data, size: size, label: label)
                 } else if failed {
-                    Button("点按重新加载图片") { failed = false }.font(.footnote)
+                    Button("点按重新加载图片") { failed = false }.font(GuiguiType.text(.footnote))
                 } else {
                     ProgressView()
                 }

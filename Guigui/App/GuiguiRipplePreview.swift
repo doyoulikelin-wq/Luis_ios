@@ -17,9 +17,6 @@ struct GuiguiRipplePreview: View {
     @State private var failed = false
 
     private let names = ["流年", "流月", "流日", "流时"]
-    private func song(_ size: CGFloat) -> Font {
-        .custom("GuiguiInkSong-Regular", fixedSize: size)
-    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -53,7 +50,7 @@ struct GuiguiRipplePreview: View {
                             periodMenu(reading, compact: compact)
                         } else if profile != nil {
                             Text(failed ? "生辰核暂不可用" : "正在读取流日与流时")
-                                .font(song(15)).foregroundStyle(.secondary).frame(height: 44)
+                                .font(GuiguiType.fixed(15)).foregroundStyle(.secondary).frame(height: 44)
                         }
                     }
                     .guideTarget(.sky)
@@ -62,19 +59,19 @@ struct GuiguiRipplePreview: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if !store.profileLoaded {
                         if store.profileLoadIssue != nil {
-                            Text("暂时未能读取生辰资料").font(song(21))
+                            Text("暂时未能读取生辰资料").font(GuiguiType.fixed(21, emphasis: true))
                             Button("重新读取") { Task { await store.loadProfile() } }
-                                .font(song(16)).frame(minHeight: 44)
+                                .font(GuiguiType.fixed(16)).frame(minHeight: 44)
                         } else {
                             ProgressView()
                         }
                     } else if profile == nil {
-                        Text("还差一点生辰资料").font(song(24))
+                        Text("还差一点生辰资料").font(GuiguiType.fixed(24, emphasis: true))
                         Button("去设置填写", action: onSettings)
-                            .font(song(16)).frame(minHeight: 44)
+                            .font(GuiguiType.fixed(16)).frame(minHeight: 44)
                             .accessibilityIdentifier("ripple.complete")
                     } else if failed {
-                        Text("暂时无法绘制生辰核").font(song(18))
+                        Text("暂时无法绘制生辰核").font(GuiguiType.fixed(18))
                     } else if let reading {
                         summary(reading, compact: compact)
                         if let scope = store.shapeScope {
@@ -85,7 +82,7 @@ struct GuiguiRipplePreview: View {
                                 store.rememberShape(reference, scope: scope, explicit: true)
                                 onChat()
                             } label: {
-                                Text("问癸癸").font(song(compact ? 16 : 17)).tracking(1)
+                                Text("问癸癸").font(GuiguiType.fixed(compact ? 16 : 17, emphasis: true)).tracking(1)
                                     .padding(.horizontal, 19).frame(height: compact ? 32 : 35)
                                     .background(GuiguiStyle.ivory.opacity(0.07), in: Capsule())
                                     .overlay(Capsule().strokeBorder(GuiguiStyle.ivory.opacity(0.38), lineWidth: 0.6))
@@ -145,7 +142,7 @@ struct GuiguiRipplePreview: View {
 
     private func link(_ label: String, _ id: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label).font(song(18)).tracking(1)
+            Text(label).font(GuiguiType.fixed(18)).tracking(1)
                 .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
         }
         .accessibilityIdentifier(id)
@@ -164,13 +161,13 @@ struct GuiguiRipplePreview: View {
         formatter.calendar = lunar
         formatter.dateFormat = "U年  MMMM"
         return HStack(spacing: 14) {
-            Text(String(civil.day!)).font(.custom("Baskerville", fixedSize: compact ? 44 : 50))
+            Text(String(civil.day!)).font(GuiguiType.fixed(compact ? 44 : 50, emphasis: true).monospacedDigit())
             Color.primary.opacity(0.58).frame(width: 0.5, height: 34)
             VStack(alignment: .leading, spacing: 4) {
                 Text(month + "月   周" + week).tracking(1.3)
                 Text(formatter.string(from: date) + lunarDay).tracking(0.8)
             }
-            .font(song(compact ? 14 : 15))
+            .font(GuiguiType.fixed(compact ? 14 : 15))
             Spacer()
             Button(action: onSettings) {
                 Image(systemName: "slider.horizontal.3").font(.system(size: 20, weight: .light))
@@ -183,7 +180,7 @@ struct GuiguiRipplePreview: View {
     private func summary(_ value: RippleReading, compact: Bool) -> some View {
         HStack(spacing: 0) {
             Text(value.settle ? "宜静" : "宜动")
-                .font(.custom("GuiguiXingkai-Regular", fixedSize: compact ? 37 : 43))
+                .font(GuiguiType.fixed(compact ? 37 : 43, emphasis: true))
                 .fixedSize()
                 .accessibilityIdentifier("ripple.guidance")
             Button { explaining = true } label: {
@@ -193,7 +190,7 @@ struct GuiguiRipplePreview: View {
             .accessibilityLabel("道德经").accessibilityIdentifier("home.ripple.info")
             Spacer(minLength: 8)
             Text(verbatim: value.clarity)
-                .font(.custom("GuiguiXingkai-Regular", fixedSize: compact ? 34 : 39))
+                .font(GuiguiType.fixed(compact ? 34 : 39, emphasis: true))
                 .lineLimit(1).minimumScaleFactor(0.80)
                 .accessibilityIdentifier("ripple.clarity")
         }
@@ -211,8 +208,15 @@ struct GuiguiRipplePreview: View {
                 Button {
                     selection = i
                 } label: {
-                    if i == selection { Label(names[i], systemImage: "checkmark") }
-                    else { Text(names[i]) }
+                    if i == selection {
+                        Label {
+                            Text(names[i]).font(GuiguiType.text(.body, emphasis: true))
+                        } icon: {
+                            Image(systemName: "checkmark").font(.body)
+                        }
+                    } else {
+                        Text(names[i]).font(GuiguiType.text(.body))
+                    }
                 }.accessibilityIdentifier("ripple.\(i)")
             }
         } label: {
@@ -221,7 +225,7 @@ struct GuiguiRipplePreview: View {
                 Text(dayHour).foregroundStyle(Color.primary.opacity(0.76))
                 Image(systemName: "chevron.down").font(.system(size: 12, weight: .medium))
             }
-            .font(song(compact ? 15 : 17)).tracking(1.2)
+            .font(GuiguiType.fixed(compact ? 15 : 17)).tracking(1.2)
             .fixedSize()
             .frame(minHeight: 44).contentShape(Rectangle())
         }
@@ -264,11 +268,11 @@ private struct DaoVerses: View {
     private func stanza(_ words: String, chapter: String, size: CGFloat) -> some View {
         VStack(alignment: .trailing, spacing: size * 0.73) {
             Text(words)
-                .font(.custom("GuiguiBrush-Regular", fixedSize: size))
+                .font(GuiguiType.fixed(size))
                 .lineSpacing(size * 0.55).tracking(size * 0.04)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text("《道德经》" + chapter)
-                .font(.custom("GuiguiBrush-Regular", fixedSize: size * 0.60))
+                .font(GuiguiType.fixed(size * 0.60))
                 .tracking(1).foregroundStyle(Color.primary.opacity(0.66))
                 .padding(.trailing, size * 0.5)
         }
@@ -286,13 +290,13 @@ struct RipplePlayback: View {
     var body: some View {
         VStack(spacing: 12) {
             if failed {
-                Text("暂时无法绘制生辰核")
+                Text("暂时无法绘制生辰核").font(GuiguiType.text(.body))
             } else if let input {
                 RippleWeb(input: input, selection: 2, reading: $reading, failed: $failed)
                     .aspectRatio(1, contentMode: .fit)
                 if let reading {
                     Text(reading.settle ? "宜静" : "宜动")
-                        .font(.custom("GuiguiXingkai-Regular", fixedSize: 44))
+                        .font(GuiguiType.fixed(44, emphasis: true))
                         .accessibilityIdentifier("widget.guidance")
                 }
             } else {

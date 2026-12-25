@@ -18,6 +18,16 @@ final class GuiguiIslandController: ObservableObject {
     private var latest: GuiguiActivityAttributes.ContentState?
     private var suppressed = false
 
+    static func refreshTypography() {
+        Task {
+            for item in Companion.activities where !retiring.contains(item.id) {
+                guard item.activityState == .active || item.activityState == .stale else { continue }
+                // A tap or push may have changed the content since the controller last wrote it.
+                await item.update(item.content)
+            }
+        }
+    }
+
     func refresh(enabled: Bool, phase: GuiguiIslandPhase, favorable: String?, validUntil: Date? = nil) {
         guard enabled else { stop(); return }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {

@@ -99,29 +99,31 @@ struct GuiguiGuide: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(step.title).font(.headline)
+                Text(step.title).font(GuiguiType.text(.headline, emphasis: true))
                 Text("\(index + 1) / \(steps.count + 1)")
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .font(GuiguiType.text(.caption).monospacedDigit()).foregroundStyle(GuiguiStyle.secondary)
                 Spacer()
-                Button("关闭") { select(nil) }.font(.subheadline)
-                    .frame(minHeight: 36).foregroundStyle(.secondary)
+                Button("关闭") { select(nil) }.font(GuiguiType.text(.subheadline))
+                    .frame(minHeight: 36).foregroundStyle(GuiguiStyle.secondary)
                     .accessibilityHint("本次登录不再展示指引").accessibilityIdentifier("guide.close")
             }
             Text(step.explanation(complete: store.canReadBirth))
-                .font(.subheadline).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                .font(GuiguiType.text(.subheadline)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 16) {
                 if index > 0 {
                     Button("上一步") { select(steps[index - 1]) }
+                        .font(GuiguiType.text(.subheadline, emphasis: true))
                         .frame(minHeight: 44).accessibilityIdentifier("guide.back")
                 }
                 Spacer()
                 if step == .profile {
-                    Button("下一步", action: advance).frame(minHeight: 44).accessibilityIdentifier("guide.next")
+                    Button("下一步", action: advance).font(GuiguiType.text(.subheadline, emphasis: true))
+                        .frame(minHeight: 44).accessibilityIdentifier("guide.next")
                     primary(store.canReadBirth ? "核对资料" : "填写资料", id: "guide.fill", action: showProfile)
                 } else {
                     primary(step == .chat ? "小组件指引" : "下一步", id: "guide.next", action: advance)
                 }
-            }.font(.subheadline.weight(.medium))
+            }
         }
         .foregroundStyle(GuiguiStyle.ivory)
         .padding(.horizontal, 18).padding(.vertical, 12)
@@ -132,7 +134,8 @@ struct GuiguiGuide: View {
 
     private func primary(_ title: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).padding(.horizontal, 18).frame(minHeight: 44)
+            Text(title).font(GuiguiType.text(.subheadline, emphasis: true))
+                .padding(.horizontal, 18).frame(minHeight: 44)
                 .background(GuiguiStyle.ivory, in: Capsule()).foregroundStyle(GuiguiStyle.stage)
         }.buttonStyle(.plain).accessibilityIdentifier(id)
     }

@@ -41,7 +41,7 @@
     let visible=true,dirty=true,gone=false,raf=0,tick=0,last=0,clock=0;
     const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
     const landscape=InkLandscape.create();
-    const cellFont='11px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif';
+    const cellFont='11px "PingFang SC",sans-serif';
     function elementCenters(cloud){
       const center={};
       for(const el of starOrder){
@@ -513,7 +513,7 @@
         if(!canSplit || newBirth || mq.matches)progress=target;
         invalidate();
       },
-      resetView,zoomBy,camera,restoreView,cancelGesture,
+      invalidate,resetView,zoomBy,camera,restoreView,cancelGesture,
       destroy(){
         gone=true;cancelGesture();stop();watch.disconnect();onScreen.disconnect();
         mq.removeEventListener('change',invalidate);document.removeEventListener('visibilitychange',onDocument);

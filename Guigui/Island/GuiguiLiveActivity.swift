@@ -29,6 +29,16 @@ private func favorable(_ context: ActivityViewContext<GuiguiActivityAttributes>)
     context.state.visibleFavorable(at: Date(), stale: context.isStale) ?? "待更新"
 }
 
+private func compactFavorable(_ value: String) -> String {
+    if value.hasPrefix("无需") { return "无需" }
+    if value.hasSuffix("未填") { return "未填" }
+    let label = value.filter { !$0.isWhitespace && $0 != "、" }
+    if label.contains("或") { return label.count <= 3 ? label : "多组" }
+    // Push updates can mark members of a single group as 主 or 辅.
+    let group = value.contains("、") ? label.filter { $0 != "主" && $0 != "辅" } : label
+    return group.count <= 3 ? group : "详见"
+}
+
 private struct ValidityTime: View {
     let context: ActivityViewContext<GuiguiActivityAttributes>
     var compact = false
@@ -36,9 +46,12 @@ private struct ValidityTime: View {
         if !context.isStale, let expiry = context.state.validUntilEpoch, context.state.favorable != nil {
             let end = Date(timeIntervalSince1970: expiry)
             // The OS can keep a previously rendered activity past staleDate. Show the original deadline with the reading.
-            Text("至\(end, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))")
-                .font(compact ? .system(size: 8, weight: .regular) : .caption2)
-                .foregroundStyle(.secondary).lineLimit(1).monospacedDigit()
+            // Xingkai SC has proportional digits even with tabular figures requested.
+            let time = Text(end, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+                .font(compact ? .system(size: 8) : .caption).monospacedDigit()
+            Text("至\(time)")
+                .font(compact ? GuiguiType.fixed(8) : GuiguiType.text(.caption, emphasis: true))
+                .foregroundStyle(.secondary).lineLimit(1)
         }
     }
 }
@@ -68,8 +81,8 @@ struct GuiguiLiveActivity: Widget {
             HStack(spacing: 12) {
                 IslandPortrait(state: context.state).frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(context.attributes.nickname).font(.headline)
-                    Text("此刻喜用 · \(favorable(context))").font(.subheadline)
+                    Text(context.attributes.nickname).font(GuiguiType.text(.headline, emphasis: true))
+                    Text("此刻喜用 · \(favorable(context))").font(GuiguiType.text(.subheadline))
                         .privacySensitive()
                     ValidityTime(context: context)
                 }
@@ -89,8 +102,9 @@ struct GuiguiLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(context.attributes.nickname).font(.headline)
-                        Text("此刻喜用 · \(favorable(context))").font(.subheadline).lineLimit(2).privacySensitive()
+                        Text(context.attributes.nickname).font(GuiguiType.text(.headline, emphasis: true))
+                        Text("此刻喜用 · \(favorable(context))").font(GuiguiType.text(.subheadline))
+                            .lineLimit(2).privacySensitive()
                         ValidityTime(context: context)
                     }
                 }
@@ -99,10 +113,13 @@ struct GuiguiLiveActivity: Widget {
                 IslandPortrait(state: context.state, compact: true).frame(width: 23, height: 23)
             } compactTrailing: {
                 VStack(spacing: 0) {
-                    Text(favorable(context)).font(.system(size: 11, weight: .medium))
-                        .lineLimit(1).minimumScaleFactor(0.64).privacySensitive()
-                        .accessibilityLabel(favorable(context))
+                    let full = favorable(context)
+                    let label = compactFavorable(full)
+                    Text(label).font(GuiguiType.fixed(label.count == 3 ? 9 : 11, emphasis: true))
+                        .lineLimit(1).fixedSize(horizontal: true, vertical: false).privacySensitive()
+                        .accessibilityLabel(full)
                     ValidityTime(context: context, compact: true)
+                        .offset(y: -3)
                 }
             } minimal: {
                 IslandPortrait(state: context.state, compact: true)

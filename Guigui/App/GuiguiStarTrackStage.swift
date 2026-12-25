@@ -120,7 +120,7 @@ struct GuiguiStarTrackStage: View {
                                     .padding(.horizontal, 23).padding(.top, 8)
                                     .accessibilityElement(children: .contain)
                             } else if !focused && !store.draft.isEmpty && h > 125 && store.chat.displayMode == .tianji {
-                                Text("天机 · 命理与风水").font(GuiguiKai.font(17))
+                                Text("天机 · 命理与风水").font(GuiguiType.font(17, emphasis: true))
                                     .tracking(3).foregroundStyle(InkChatPalette(star: true, dark: scheme == .dark).title)
                                     .padding(.top, 10)
                             }
@@ -196,6 +196,7 @@ private struct StarOrbit: View {
     let canAsk: Bool
     let onShape: (GuiguiShapeContext) -> Void
 
+    @Environment(\.guiguiFontRevision) private var fontRevision
     @State private var answerHeights: [String: CGFloat] = [:]
     @State private var landing = 0
     @State private var controlsHeight: CGFloat = 44
@@ -265,6 +266,11 @@ private struct StarOrbit: View {
             .frame(width: layout.width, height: layout.height)
             .clipped()
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: focused)
+        }
+        .onChange(of: fontRevision) { _, _ in
+            // The on-screen preview remeasures live. Do not reuse off-screen heights after a font switch.
+            let visible = reading.expanded == nil ? turns[visibleIndex].answer?.id : nil
+            answerHeights = answerHeights.filter { $0.key == visible }
         }
         .onChange(of: userSelected) { _, valid in
             if !valid { reading.trackSelection = nil }
@@ -503,6 +509,7 @@ private struct StarOrbit: View {
 }
 
 struct StarHistoryButtons: View {
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 14
     let compact: Bool
     let earlier: (() -> Void)?
     let latest: () -> Void
@@ -511,17 +518,23 @@ struct StarHistoryButtons: View {
         HStack(spacing: compact ? 2 : 10) {
             if let earlier {
                 Button(action: earlier) {
-                    if compact { Image(systemName: "arrow.up.to.line").starPill().frame(minWidth: 44) }
-                    else { Text("更早的问答").starPill() }
+                    if compact {
+                        Image(systemName: "arrow.up.to.line").font(.system(size: iconSize)).starPill().frame(minWidth: 44)
+                    } else {
+                        Text("更早的问答").font(GuiguiType.font(14)).starPill()
+                    }
                 }
                 .accessibilityLabel("更早的问答")
                 .accessibilityIdentifier("chat.earlier")
             }
             Button(action: latest) {
                 if compact {
-                    Image(systemName: "arrow.down.to.line").starPill().frame(minWidth: 44)
+                    Image(systemName: "arrow.down.to.line").font(.system(size: iconSize)).starPill().frame(minWidth: 44)
                 } else {
-                    Label("回到此刻", systemImage: "arrow.down").starPill()
+                    Label { Text("回到此刻").font(GuiguiType.font(14)) } icon: {
+                        Image(systemName: "arrow.down").font(.system(size: iconSize))
+                    }
+                    .starPill()
                 }
             }
             .accessibilityLabel("回到此刻")

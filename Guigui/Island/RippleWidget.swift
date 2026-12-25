@@ -1,6 +1,11 @@
 import AppIntents
+import CoreText
 import SwiftUI
+import UIKit
 import WidgetKit
+#if DEBUG
+import os
+#endif
 
 struct TurnRippleIntent: AppIntent {
     static let title: LocalizedStringResource = "转动生辰核"
@@ -19,15 +24,45 @@ private struct RippleEntry: TimelineEntry {
     var rank = 0.0
     var settle = false
     var phase = 0
+    var sampleTitle: UIImage?
 
-    static let sample = RippleEntry(date: .now, path: RippleDust.sample, rank: 0.24)
+    var title: String { settle ? "宜静" : "宜动" }
 }
 
 private struct RippleProvider: TimelineProvider {
-    func placeholder(in context: Context) -> RippleEntry { .sample }
+    func placeholder(in context: Context) -> RippleEntry { sample(in: context) }
 
     func getSnapshot(in context: Context, completion: @escaping (RippleEntry) -> Void) {
-        completion(context.isPreview ? .sample : entries(at: .now).first!)
+        completion(context.isPreview ? sample(in: context) : entries(at: .now).first!)
+    }
+
+    private func sample(in context: Context) -> RippleEntry {
+        var entry = RippleEntry(date: .now, path: RippleDust.sample, rank: 0.24)
+        let side = min(context.displaySize.width, context.displaySize.height)
+        entry.sampleTitle = renderTitle(entry.title, side: side)
+        #if DEBUG
+        let hasBold = GuiguiType.isInstalled(GuiguiType.bold)
+        Logger().notice("RippleWidget sample preview=\(context.isPreview) bold=\(hasBold) titleRendered=\(entry.sampleTitle != nil)")
+        #endif
+        return entry
+    }
+
+    // The gallery can substitute its own font. Draw only the sample title in the provider.
+    private func renderTitle(_ title: String, side: CGFloat) -> UIImage? {
+        guard side > 0, let font = UIFont(name: GuiguiType.bold, size: side * 0.165),
+              font.fontName == GuiguiType.bold else { return nil }
+        let characters = Array(title.utf16)
+        var glyphs = [CGGlyph](repeating: 0, count: characters.count)
+        guard CTFontGetGlyphsForCharacters(font as CTFont, characters, &glyphs, characters.count) else { return nil }
+
+        let line = NSAttributedString(string: title, attributes: [.font: font, .foregroundColor: UIColor.white])
+        let size = line.size()
+        let box = CGSize(width: side, height: side * 0.24)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        return UIGraphicsImageRenderer(size: box, format: format).image { _ in
+            line.draw(at: CGPoint(x: (box.width - size.width) / 2, y: (box.height - size.height) / 2))
+        }
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<RippleEntry>) -> Void) {
@@ -84,16 +119,23 @@ private struct RippleTile: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("转动生辰核")
-                    Text(entry.settle ? "宜静" : "宜动")
-                        .font(.custom("GuiguiXingkai-Regular", fixedSize: side * 0.165))
-                        .foregroundStyle(.white)
-                        .frame(height: side * 0.24)
-                        .accessibilityHint("打开连续动画")
+                    Group {
+                        if let image = entry.sampleTitle {
+                            Image(uiImage: image).resizable().scaledToFit()
+                                .accessibilityLabel(Text(entry.title))
+                        } else {
+                            Text(entry.title)
+                                .font(GuiguiType.fixed(side * 0.165, emphasis: true))
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    .frame(height: side * 0.24)
+                    .accessibilityHint("打开连续动画")
                 }
                 .frame(width: bounds.size.width, height: bounds.size.height)
                 .privacySensitive()
             } else {
-                Text("打开癸癸").font(.subheadline).foregroundStyle(.white)
+                Text("打开癸癸").font(GuiguiType.text(.subheadline)).foregroundStyle(.white)
                     .frame(width: bounds.size.width, height: bounds.size.height)
             }
         }

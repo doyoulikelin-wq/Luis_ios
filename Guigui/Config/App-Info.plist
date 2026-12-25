@@ -48,15 +48,6 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
-	<key>UIAppFonts</key>
-	<array>
-		<string>GuiguiShoujin-Regular.ttf</string>
-		<string>GuiguiInkSong-Regular.ttf</string>
-		<string>GuiguiBrush-Regular.ttf</string>
-		<string>GuiguiXingkai-Regular.ttf</string>
-		<string>LXGWWenKaiGB-Regular.ttf</string>
-		<string>LXGWWenKaiGB-Medium.ttf</string>
-	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

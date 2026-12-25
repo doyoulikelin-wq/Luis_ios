@@ -7,15 +7,15 @@ struct GuiguiFortuneHeader: View {
     private let gold = Color(red: 0.44, green: 0.28, blue: 0.10)
     private let vermilion = Color(red: 0.56, green: 0.17, blue: 0.13)
 
-    private func lettering(_ text: String, size: CGFloat = 1) -> some View {
+    private func lettering(_ text: String, size: CGFloat = 1, emphasis: Bool = false) -> some View {
         Text(verbatim: text)
-            .font(.custom("GuiguiShoujin-Regular", fixedSize: unit * size))
+            .font(GuiguiType.fixed(unit * size, emphasis: emphasis))
             .fixedSize()
     }
 
     private func line(_ title: String, _ phrases: [String], tint: Color) -> some View {
         HStack(spacing: 0) {
-            lettering(title, size: 1.07).foregroundStyle(tint)
+            lettering(title, size: 1.07, emphasis: true).foregroundStyle(tint)
                 .frame(width: unit * 2.2)
                 .padding(.trailing, unit * 0.4)
             lettering(phrases[0])
@@ -30,9 +30,9 @@ struct GuiguiFortuneHeader: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
-                lettering("今日运势", size: 0.98).tracking(unit * 0.10)
+                lettering("今日运势", size: 0.98, emphasis: true).tracking(unit * 0.10)
                     .frame(height: unit * 1.65)
-                lettering(reading.scoreText, size: 1.2)
+                lettering(reading.scoreText, size: 1.2, emphasis: true)
                     .foregroundStyle(gold)
                     .frame(height: unit * 1.65)
             }

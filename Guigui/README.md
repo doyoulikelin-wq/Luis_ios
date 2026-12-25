@@ -58,10 +58,11 @@
 | 聊天与媒体 | [输入](App/GuiguiChatComposer.swift) · [听写](App/GuiguiDictation.swift) · [图片](App/GuiguiChatMedia.swift) · [消息和出处](App/GuiguiTranscript.swift) |
 | 人理待机与最近回复 | [待机和点按互动](Character/GuiguiCharacter.swift) · [最近回复左侧的角色](App/GuiguiTranscript.swift) · [新建对话与展开角色](App/GuiguiHome.swift) |
 | 星空切换与阅读 | [模式切换](App/GuiguiHome.swift) · [星轨、时间轴与阅读位置](App/GuiguiStarTrackStage.swift) · [问答配对](App/GuiguiStarTurn.swift) · [卡片、长文与出处](App/GuiguiStarCard.swift) |
-| 星空画面与角色 | [昼夜背景与问笺](App/GuiguiStarSky.swift) · [天机字体](App/GuiguiKai.swift) · [四字题签与文字配色](App/GuiguiTopicClassifier.swift) · [角色动作](Character/GuiguiStarCompanion.swift) |
+| 星空画面与角色 | [昼夜背景与问笺](App/GuiguiStarSky.swift) · [天机强调字号](App/GuiguiKai.swift) · [四字题签与文字配色](App/GuiguiTopicClassifier.swift) · [角色动作](Character/GuiguiStarCompanion.swift) |
+| App、小组件和实时活动的字体 | [字重与辅助字号](Shared/GuiguiType.swift) · [按需加载与刷新](App/GuiguiAppFonts.swift) · [回退与签名](#行楷简体) · [字体测试](Tests/GuiguiTypeTests.swift) |
 | 发送、重试与历史 | [对话状态](App/GuiguiChatStore.swift) → [消息模型](App/GuiguiChatModels.swift) → [请求](App/GuiguiAPI.swift) → [流式解析](App/GuiguiAnswerStream.swift) |
 | 档案读写与排盘刷新 | [生辰字段](App/GuiguiProfile.swift) · [快照与时点](App/GuiguiProfileStore.swift) |
-| 每日运势、宜与不宜 | [评分和短语](Calendar/GuiguiDailyFortune.swift) · [题字](App/GuiguiFortuneHeader.swift) · [散墨](App/GuiguiInkDispersion.metal) · [字体许可](Artwork/GuiguiShoujin-LICENSE.txt) |
+| 每日运势、宜与不宜 | [评分和短语](Calendar/GuiguiDailyFortune.swift) · [行楷题字](App/GuiguiFortuneHeader.swift) · [散墨](App/GuiguiInkDispersion.metal) |
 | 账号、喜用排名、用户管理 | [设置](App/GuiguiSettings.swift)、[管理员界面](App/GuiguiAdminView.swift)、[使用统计](App/GuiguiUsage.swift) |
 | 出生信息与排盘 | [命盘页面](App/GuiguiBirthWindow.swift)、[历法计算](Calendar/CalendarEngine.swift)、[历法资源](CalendarResources/) |
 | 命的形状与五层流盘 | [交互入口](Shape/GuiguiShapeWindow.swift)、[轨迹计算](Shape/OrbitEngine.swift)、[本命粒子分配](Shape/Resources/natal-particles.js)、[算法说明](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/shape) |
@@ -142,8 +143,16 @@ python3 UITests/account_service_fixture.py --port 19738 --runner-env "$runner_en
 
 设置 → 癸癸的动作 → 下载完整动作包。通过[独立静态地址](https://github.com/doyoulikelin-wq/Luis_alg/blob/main/SERVER.md#癸癸动作下载)补齐 104 个动作，另需约 605 MB。每个文件校验后才保存，暂停或中断后从未完成的文件继续。下载完成后即可离线使用全部 114 个动作，移除后保留内置的 10 个。保留[角色素材署名与许可](Character/GuiguiCharacterAssets/ASSET-LICENSE.md)。
 
-天机正文和强调文字使用霞鹜文楷 GB（LXGW WenKai GB）的 Regular 和 Medium 两种字重。随包附带[版权声明及 SIL Open Font License 1.1 全文](Artwork/LXGWWenKaiGB-LICENSE.txt)。遇到缺字时沿用系统字体回退机制，部分扩展汉字和表情在 iOS 26.3.1 模拟器上仍可能显示为方框。
-
-历法、地理资料和字体分别见 [lunar](CalendarResources/lunar-MIT-LICENSE.txt)、[GeoNames](CalendarResources/GeoNames-LICENSE.txt) 和 [字体许可](Shape/Resources/natal-sky-type-LICENSE.txt)。
+历法与地理资料许可见 [lunar](CalendarResources/lunar-MIT-LICENSE.txt) 和 [GeoNames](CalendarResources/GeoNames-LICENSE.txt)。
 
 App 的 [taoniq-engine.js](Shape/Resources/taoniq-engine.js) 内嵌参数，Luis_alg 的形状引擎从单独的 JSON 加载参数。修改两端共用算法时，请分别运行本目录测试与 Luis_alg 的形状测试。
+
+## 行楷简体
+
+App、桌面小组件与实时活动共用[行楷·简](Shared/GuiguiType.swift)。正文用选字册 06（`STXingkaiSC-Light`），标题和重点用 62（`STXingkaiSC-Bold`）。「命的形状」只换字形，沿用原有布局与计算。
+
+首次打开时，[主应用](App/GuiguiAppFonts.swift)通过 Core Text 向系统按需请求缺少的字重。下载期间或离线时可以先用系统字体阅读。联网后回到前台会重试，字体就绪后界面更新，主应用通知小组件和实时活动刷新。扩展每次绘制时独立检查可用字重。部分表情在 iOS 26.3.1 模拟器使用系统字体时也会显示为方框。
+
+按 [Apple 字体管理说明](https://developer.apple.com/documentation/technologyoverviews/managing-the-fonts-for-your-app)，工程只启用 Fonts 下的 Use Installed Fonts（`com.apple.developer.user-fonts` 中的 `app-usage`）。App 的 Debug 和 Release 使用 [Guigui.entitlements](Config/Guigui.entitlements)，LocalDevice 与 GuiguiIsland 扩展的所有配置使用 [Ripple.entitlements](Config/Ripple.entitlements)。Build 22 归档中的两个开发描述文件均未包含此权限。下次真机签名前需分别刷新主应用和扩展的描述文件，发行签名也需核对该权限。
+
+应用和扩展均不打包 Apple 字体，也不再通过 `UIAppFonts` 注册旧字体。仓库保留四款旧题字字体及[旧星图样式](Shape/Resources/natal-sky-type.css)，[工程配置](project.yml)已将它们排除在构建资源外。原字体许可见[瘦金](Artwork/GuiguiShoujin-LICENSE.txt)、[墨宋与星图字库](Shape/Resources/natal-sky-type-LICENSE.txt)、[毛笔](Shape/Resources/GuiguiBrush-LICENSE.txt)和[旧行楷](Shape/Resources/GuiguiXingkai-LICENSE.txt)。旧文楷的两款字体及专属许可已一并移除。

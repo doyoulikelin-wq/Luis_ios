@@ -3961,10 +3961,24 @@ extension GuiguiFlowUITests {
     private func openImpressionsFromSettings() {
         tap(app.buttons["home.settings"])
         let entry = app.buttons["settings.impressions"]
-        if !entry.waitForExistence(timeout: 2) || !entry.isHittable {
-            showBirthItem(entry)
+        let bar = app.navigationBars.firstMatch
+        // A fast swipe on SE can leave a hittable row behind the collapsing navigation bar.
+        func fullyVisible() -> Bool {
+            guard entry.exists && entry.isHittable else { return false }
+            let row = entry.frame
+            return app.frame.contains(row) && row.minY >= bar.frame.maxY
+        }
+        _ = entry.waitForExistence(timeout: 2)
+        for _ in 0..<6 {
+            if fullyVisible() { break }
+            let above = entry.exists && entry.frame.minY < bar.frame.maxY
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.48 : 0.76))
+            let delta = app.frame.height * (above ? 0.25 : -0.29)
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: delta)),
+                        withVelocity: .slow, thenHoldForDuration: 0.25)
         }
         XCTAssertTrue(entry.exists && entry.isHittable)
+        XCTAssertTrue(fullyVisible(), "印象入口应整行露在导航栏下方")
         entry.tap()
         XCTAssertTrue(app.buttons["impression.close"].waitForExistence(timeout: 5))
     }

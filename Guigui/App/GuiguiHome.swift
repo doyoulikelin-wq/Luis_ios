@@ -140,7 +140,7 @@ struct GuiguiHome: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         GuiguiChatComposer(expanded: !chat && !starChat, homeHeight: inputHeight,
-                                          focused: $focused, dictation: dictation, photoTask: $photoTask,
+                                          compactHeight: size.height < 424, focused: $focused, dictation: dictation, photoTask: $photoTask,
                                           starPosition: starChat ? starPosition : nil)
                             .onChange(of: sheet) { _, value in if value != nil { dictation.stop() } }
                             .onChange(of: showingShape) { _, value in if value { dictation.stop() } }
@@ -188,9 +188,12 @@ struct GuiguiHome: View {
                 HStack(spacing: 8) {
                     if !followsBottom && !nearBottom {
                         Button { followsBottom = true } label: {
-                            Label("回到最新回答", systemImage: "arrow.down.to.line")
-                                .font(.footnote.weight(.medium)).padding(.horizontal, 14)
-                                .frame(minHeight: 44).contentShape(Capsule())
+                            Label {
+                                Text("回到最新回答").font(GuiguiType.text(.footnote, emphasis: true))
+                            } icon: {
+                                Image(systemName: "arrow.down.to.line").font(.footnote.weight(.medium))
+                            }
+                            .padding(.horizontal, 14).frame(minHeight: 44).contentShape(Capsule())
                         }
                         .chatToolbarGlass()
                         .accessibilityIdentifier("chat.latest")
@@ -233,7 +236,7 @@ struct GuiguiHome: View {
                     }
                     if greet {
                         Text("今天过得怎么样？")
-                            .font(.custom("GuiguiInkSong-Regular", size: 17)).tracking(1.6)
+                            .font(GuiguiType.font(17)).tracking(1.6)
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .foregroundStyle(ChatInk.ivory)
                             .position(x: w / 2, y: h - 24)
@@ -263,8 +266,12 @@ struct GuiguiHome: View {
                     .position(x: size.width / 2, y: (size.height - 44) / 2)
                     .accessibilityIdentifier("guigui.character")
                 Button { setCompanionExpanded(false) } label: {
-                    Label("返回对话", systemImage: "chevron.up").font(.subheadline.weight(.medium))
-                        .padding(.horizontal, 14).frame(minHeight: 44).contentShape(Capsule())
+                    Label {
+                        Text("返回对话").font(GuiguiType.text(.subheadline, emphasis: true))
+                    } icon: {
+                        Image(systemName: "chevron.up").font(.subheadline.weight(.medium))
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 44).contentShape(Capsule())
                 }
                 .chatToolbarGlass()
                 .accessibilityIdentifier("home.companion.close")
@@ -303,7 +310,7 @@ struct GuiguiHome: View {
                 HStack(spacing: 3) {
                     Image(systemName: "plus").font(.system(size: 18, weight: .medium))
                     if spare >= 88 {
-                        Text("新建对话").font(.system(size: 14, weight: .medium))
+                        Text("新建对话").font(GuiguiType.fixed(14, emphasis: true))
                     }
                 }
                 .frame(width: spare >= 88 ? 88 : 44, height: 44)
@@ -322,10 +329,12 @@ struct GuiguiHome: View {
                     store.chat.show(.renli)
                     inCompanion = false
                 } label: {
-                    Image(systemName: "chevron.backward").frame(width: 44, height: 44).contentShape(Rectangle())
+                    Image(systemName: "chevron.backward").font(.system(size: 18))
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }.accessibilityLabel("返回首页").accessibilityIdentifier("ripple.back")
                 Button { GuiguiUsage.shared.record("history.open"); focused = false; sheet = .history } label: {
-                    Image(systemName: "text.bubble").frame(width: 44, height: 44).contentShape(Rectangle())
+                    Image(systemName: "text.bubble").font(.system(size: 18))
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history").guideTarget(.history)
                 if !companionExpanded {
                     GuiguiStarToggle(active: starChat)
@@ -338,26 +347,27 @@ struct GuiguiHome: View {
             }
             HStack(spacing: 0) {
                 Button { openShape() } label: {
-                    Text("命的形状").padding(.leading, width >= 375 ? 4 : 2)
+                    Text("命的形状").font(GuiguiType.fixed(width < 390 ? 13 : 15, emphasis: true))
+                        .padding(.leading, width >= 375 ? 4 : 2)
                         .frame(width: shapeWidth, height: 44).contentShape(Rectangle())
                 }
-                .font(.system(size: width < 390 ? 13 : 15, weight: .medium))
                 .minimumScaleFactor(0.85)
                 .accessibilityIdentifier("home.shape")
                 .guideTarget(.shape)
                 Button(action: openBirth) {
-                    Text("命盘").frame(width: 44, height: 44).contentShape(Rectangle())
+                    Text("命盘").font(GuiguiType.fixed(width < 390 ? 14 : 15, emphasis: true))
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .font(.system(size: width < 390 ? 14 : 15, weight: .medium))
                 .accessibilityLabel("基本信息与排盘").accessibilityIdentifier("home.birth")
                 .guideTarget(.birth)
                 Button(action: openSettings) {
-                    Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).contentShape(Rectangle())
+                    Image(systemName: "slider.horizontal.3").font(.system(size: 18))
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }.accessibilityLabel("设置").accessibilityIdentifier("home.settings").guideTarget(.profile)
             }.chatToolbarGlass()
         }
         .buttonStyle(ChatToolPress())
-        .font(.system(size: 18, weight: .regular)).foregroundStyle(ChatInk.ivory)
+        .foregroundStyle(ChatInk.ivory)
         .lineLimit(1)
         .padding(.horizontal, edge)
     }
@@ -480,7 +490,11 @@ struct GuiguiHome: View {
             case .createProfile:
                 NavigationStack {
                     GuiguiProfileEditor(initial: store.profile)
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { sheet = nil } } }
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("取消") { sheet = nil }.font(GuiguiType.text(.body))
+                            }
+                        }
                 }
             case .birth, .dayMaster:
                 NavigationStack {
@@ -660,14 +674,18 @@ struct GuiguiHome: View {
         VStack(spacing: 0) {
             if let greeting = preview.greeting {
                 Text(verbatim: greeting)
-                    .font(.custom("GuiguiInkSong-Regular", size: 16)).tracking(0.8)
+                    .font(GuiguiType.font(16)).tracking(0.8)
                     .lineLimit(2).multilineTextAlignment(.center).frame(height: 44)
                     .accessibilityIdentifier("impression.greeting")
             }
             HStack(spacing: 10) {
                 Button(action: openImpressions) {
-                    Label("癸癸眼中的我", systemImage: "sparkles")
-                        .padding(.horizontal, 12).frame(height: 44).contentShape(Capsule())
+                    Label {
+                        Text("癸癸眼中的我").font(GuiguiType.text(.subheadline))
+                    } icon: {
+                        Image(systemName: "sparkles").font(.subheadline)
+                    }
+                    .padding(.horizontal, 12).frame(height: 44).contentShape(Capsule())
                 }
                 .chatToolbarGlass()
                 .accessibilityIdentifier("impression.entry")
@@ -675,13 +693,14 @@ struct GuiguiHome: View {
                     Button {
                         Task { await store.chat.resume(id, store: store) }
                     } label: {
-                        Text("接着聊上次的事").frame(height: 44).contentShape(Rectangle())
+                        Text("接着聊上次的事").font(GuiguiType.text(.subheadline))
+                            .frame(height: 44).contentShape(Rectangle())
                     }
                     .disabled(store.loadingMessages)
                     .accessibilityIdentifier("impression.continue")
                 }
             }
-            .buttonStyle(ChatToolPress()).font(.subheadline)
+            .buttonStyle(ChatToolPress())
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .lineLimit(1).minimumScaleFactor(0.85)
         }
@@ -775,27 +794,27 @@ struct GuiguiQuickEntries: View {
             }
         } label: {
             HStack(spacing: 8) {
-                if chart && !star { Image(systemName: "square.grid.2x2") }
+                if chart && !star { Image(systemName: "square.grid.2x2").font(.body) }
                 Text(star ? GuiguiTopicClassifier.styled(title, scheme: scheme) : AttributedString(title))
-                    .font(star ? GuiguiKai.font(slot == 0 ? 16 : 15) : (chart ? .body : .subheadline))
-                    .fontWeight(star ? (slot == 0 ? .medium : .regular) : (chart ? .semibold : .regular))
+                    .font(star ? GuiguiType.font(slot == 0 ? 16 : 15, emphasis: slot == 0)
+                               : GuiguiType.text(chart ? .body : .subheadline, emphasis: chart))
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .background {
-                        if !star && scheme == .dark && slot > 0 {
-                            LinearGradient(colors: [.black.opacity(0.60), .black.opacity(0.48), .clear],
-                                           startPoint: .leading, endPoint: .trailing)
-                                .padding(.leading, -12).padding(.vertical, -3)
+                        if !star && !chart {
+                            // Fade beyond the last glyph so the reeds cannot cross the question.
+                            ChatInk.stage.opacity(scheme == .dark ? 0.80 : 0.68)
+                                .padding(.horizontal, -12).padding(.vertical, -5)
                                 .blur(radius: 6)
                                 .allowsHitTesting(false)
                         }
                     }
                 Spacer(minLength: 0)
                 HStack(spacing: 4) {
-                    if asksTianji { Text("简答") }
-                    Image(systemName: chart ? "chevron.right" : "arrow.up.right")
+                    if asksTianji { Text("简答").font(GuiguiType.text(.caption)) }
+                    Image(systemName: chart ? "chevron.right" : "arrow.up.right").font(.caption)
                 }
-                .font(.caption).foregroundStyle(ChatInk.secondary).fixedSize()
+                .foregroundStyle(ChatInk.secondary).fixedSize()
             }
             .foregroundStyle(ChatInk.ivory)
             .padding(.horizontal, star ? 0 : 5)
@@ -820,18 +839,18 @@ struct GuiguiThinkingCaption: View {
         VStack(spacing: 6) {
             HStack(spacing: 9) {
                 ProgressView().controlSize(.small).accessibilityHidden(true)
-                Text(progress.stage).font(.subheadline.weight(.semibold))
+                Text(progress.stage).font(GuiguiType.text(.subheadline, emphasis: true))
                     .accessibilityIdentifier("chat.thinking.phase")
                 TimelineView(.periodic(from: startedAt, by: 1)) { time in
                     Text("已等待 \(max(0, Int(time.date.timeIntervalSince(startedAt)))) 秒")
-                        .font(.footnote.monospacedDigit())
+                        .font(GuiguiType.text(.footnote).monospacedDigit())
                         .foregroundStyle(ChatInk.secondary)
                         .accessibilityIdentifier("chat.thinking.elapsed")
                 }
             }
             .foregroundStyle(ChatInk.ivory)
             Text(verbatim: captions[index % captions.count])
-                .font(.footnote)
+                .font(GuiguiType.text(.footnote))
                 .foregroundStyle(ChatInk.secondary)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)

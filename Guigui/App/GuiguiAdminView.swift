@@ -93,15 +93,19 @@ private func adminDate(_ value: String?) -> String {
     }
 }
 
+@MainActor private func adminField(_ title: String, value: String) -> some View {
+    LabeledContent(title) { Text(value).foregroundStyle(GuiguiStyle.secondary) }
+}
+
 @MainActor private struct ListFooter<Row: Decodable & Identifiable>: View {
     @ObservedObject var page: AdminRows<Row>
     let action: () -> Void
     var body: some View {
         if page.loading { ProgressView().frame(maxWidth: .infinity) }
         else if let issue = page.issue {
-            Text(issue).foregroundStyle(.secondary)
-            Button("重试", action: action)
-        } else if page.cursor != nil { Button("加载更多", action: action) }
+            Text(issue).font(GuiguiType.text(.body)).foregroundStyle(GuiguiStyle.secondary)
+            Button("重试", action: action).font(GuiguiType.text(.body))
+        } else if page.cursor != nil { Button("加载更多", action: action).font(GuiguiType.text(.body)) }
     }
 }
 
@@ -118,13 +122,15 @@ struct GuiguiAdminView: View {
                     NavigationLink {
                         RecoveryInbox(onCount: { pending = $0 })
                     } label: {
-                        Label("找回密码留言", systemImage: "tray")
+                        Label {
+                            Text("找回密码留言").font(GuiguiType.text(.body))
+                        } icon: { Image(systemName: "tray").font(.body) }
                     }.badge(pending).accessibilityIdentifier("admin.inbox")
                 }
                 Picker("账号状态", selection: $status) {
-                    Text("全部").tag("")
-                    Text("使用中").tag("active")
-                    Text("已停用").tag("disabled")
+                    Text("全部").font(GuiguiType.text(.footnote, emphasis: status.isEmpty)).tag("")
+                    Text("使用中").font(GuiguiType.text(.footnote, emphasis: status == "active")).tag("active")
+                    Text("已停用").font(GuiguiType.text(.footnote, emphasis: status == "disabled")).tag("disabled")
                 }.pickerStyle(.segmented).listRowBackground(Color.clear)
                 ForEach(page.rows) { user in
                     NavigationLink {
@@ -132,24 +138,26 @@ struct GuiguiAdminView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text(user.username).font(.headline)
+                                Text(user.username).font(GuiguiType.text(.headline, emphasis: true))
                                 Spacer()
-                                Text(user.stateLabel).font(.caption).foregroundStyle(.secondary)
+                                Text(user.stateLabel).font(GuiguiType.text(.caption)).foregroundStyle(GuiguiStyle.secondary)
                             }
-                            Text(user.phone ?? "未绑定手机号").font(.subheadline).foregroundStyle(.secondary)
+                            Text(user.phone ?? "未绑定手机号")
+                                .font(GuiguiType.text(.subheadline).monospacedDigit()).foregroundStyle(GuiguiStyle.secondary)
                             Text("提问 \(user.question_count) 次  ·  功能点击 \(user.interaction_count) 次")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(GuiguiType.text(.caption).monospacedDigit()).foregroundStyle(GuiguiStyle.secondary)
                         }.padding(.vertical, 3)
                     }.accessibilityIdentifier("admin.user." + user.username)
                 }
                 if !page.loading && page.issue == nil && page.rows.isEmpty {
-                    Text("没有符合条件的用户").foregroundStyle(.secondary)
+                    Text("没有符合条件的用户").font(GuiguiType.text(.body)).foregroundStyle(GuiguiStyle.secondary)
                 }
                 ListFooter(page: page) { Task { await load(more: !page.rows.isEmpty) } }
             }
         }
         .navigationTitle("用户管理")
-        .searchable(text: $search, prompt: "搜索用户名或手机号")
+        .searchable(text: $search, prompt: Text("搜索用户名或手机号")
+            .font(GuiguiType.text(.body)).foregroundColor(GuiguiStyle.secondary))
         .task(id: [search, status, store.session?.token ?? ""]) { await load(debounce: !search.isEmpty) }
         .task(id: store.session?.token) { await updateBadge() }
         .refreshable { await load(); await updateBadge() }
@@ -182,64 +190,105 @@ private struct AdminUserView: View {
         List {
             if let d = detail {
                 Section {
-                    LabeledContent("手机号", value: d.user.phone ?? "未绑定")
-                    LabeledContent("账号状态", value: d.user.stateLabel)
-                    LabeledContent("最近登录", value: adminDate(d.user.last_login_at))
-                    LabeledContent("提问 / 回答", value: "\(d.user.question_count) / \(d.answer_count)")
+                    adminField("手机号", value: d.user.phone ?? "未绑定")
+                        .font(GuiguiType.text(.body).monospacedDigit())
+                    adminField("账号状态", value: d.user.stateLabel).font(GuiguiType.text(.body))
+                    adminField("最近登录", value: adminDate(d.user.last_login_at))
+                        .font(GuiguiType.text(.body).monospacedDigit())
+                    adminField("提问 / 回答", value: "\(d.user.question_count) / \(d.answer_count)")
+                        .font(GuiguiType.text(.body).monospacedDigit())
                 }
                 Section {
-                    DisclosureGroup("账号与安全", isExpanded: $account) {
-                        LabeledContent("角色", value: d.user.role == "admin" ? "管理员" : "用户")
-                        LabeledContent("账号 ID", value: d.user.id).font(.caption).textSelection(.enabled)
-                        LabeledContent("注册时间", value: adminDate(d.user.created_at))
-                        LabeledContent("密码状态", value: ["set":"已设置","disabled":"账号已停用"][d.password_state] ?? d.password_state)
-                        LabeledContent("密码更新时间", value: adminDate(d.password_changed_at))
+                    DisclosureGroup(isExpanded: $account) {
+                        adminField("角色", value: d.user.role == "admin" ? "管理员" : "用户")
+                            .font(GuiguiType.text(.body))
+                        adminField("账号 ID", value: d.user.id).font(GuiguiType.text(.caption)).textSelection(.enabled)
+                        adminField("注册时间", value: adminDate(d.user.created_at))
+                            .font(GuiguiType.text(.body).monospacedDigit())
+                        adminField("密码状态", value: ["set":"已设置","disabled":"账号已停用"][d.password_state] ?? d.password_state)
+                            .font(GuiguiType.text(.body))
+                        adminField("密码更新时间", value: adminDate(d.password_changed_at))
+                            .font(GuiguiType.text(.body).monospacedDigit())
                         if d.user.role == "user", d.user.status == "active" {
                             NavigationLink("设置新密码") {
                                 AdminSetPassword(username: d.user.username, path: path + ["password-reset"]) {
                                     passwordUpdated = true
                                     Task { await reload() }
                                 }
-                            }.accessibilityIdentifier("admin.user.reset")
-                            if passwordUpdated { Text("新密码已生效").font(.footnote).foregroundStyle(.secondary) }
+                            }.font(GuiguiType.text(.body)).accessibilityIdentifier("admin.user.reset")
+                            if passwordUpdated { Text("新密码已生效").font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.secondary) }
                         }
+                    } label: {
+                        Text("账号与安全").font(GuiguiType.text(.body, emphasis: true))
                     }
-                    DisclosureGroup("生辰与四柱", isExpanded: $birth) {
+                    DisclosureGroup(isExpanded: $birth) {
                         if let p = d.profile {
                             let cal = p.calendar == "lunar" ? (p.leap_month ? "农历闰月" : "农历") : "公历"
-                            LabeledContent("出生日期", value: p.date_known == false ? "未填" : "\(cal) \(p.year) 年 \(p.month) 月 \(p.day) 日")
-                            LabeledContent("出生时间", value: p.hour_known ? String(format:"%02d:%02d", p.hour ?? 0, p.minute ?? 0) : "时辰未知")
-                            LabeledContent("出生地", value: p.birthplace.isEmpty ? "未填" : p.birthplace)
-                            if let tz = p.birth_timezone, !tz.isEmpty { LabeledContent("出生时区", value: tz) }
-                            if let lon = p.birth_longitude { LabeledContent("出生地经度", value: String(format:"%.3f°", lon)) }
-                            LabeledContent("性别", value: ["male":"男","female":"女"][p.gender] ?? p.gender)
-                            ForEach(Array(zip(["year","month","day","hour"], ["年柱","月柱","日柱","时柱"])), id: \.0) { key, label in
-                                LabeledContent(label, value: p.isComplete ? (p.pillars?[key] ?? "未保存") : "资料未全")
+                            adminField("出生日期", value: p.date_known == false ? "未填" : "\(cal) \(p.year) 年 \(p.month) 月 \(p.day) 日")
+                                .font(GuiguiType.text(.body).monospacedDigit())
+                            adminField("出生时间", value: p.hour_known ? String(format:"%02d:%02d", p.hour ?? 0, p.minute ?? 0) : "时辰未知")
+                                .font(GuiguiType.text(.body).monospacedDigit())
+                            adminField("出生地", value: p.birthplace.isEmpty ? "未填" : p.birthplace)
+                                .font(GuiguiType.text(.body))
+                            if let tz = p.birth_timezone, !tz.isEmpty {
+                                adminField("出生时区", value: tz).font(GuiguiType.text(.body))
                             }
-                        } else { Text("尚未填写生辰资料").foregroundStyle(.secondary) }
+                            if let lon = p.birth_longitude {
+                                adminField("出生地经度", value: String(format:"%.3f°", lon))
+                                    .font(GuiguiType.text(.body).monospacedDigit())
+                            }
+                            adminField("性别", value: ["male":"男","female":"女"][p.gender] ?? p.gender)
+                                .font(GuiguiType.text(.body))
+                            ForEach(Array(zip(["year","month","day","hour"], ["年柱","月柱","日柱","时柱"])), id: \.0) { key, label in
+                                adminField(label, value: p.isComplete ? (p.pillars?[key] ?? "未保存") : "资料未全")
+                                    .font(GuiguiType.text(.body))
+                            }
+                        } else { Text("尚未填写生辰资料").font(GuiguiType.text(.body)).foregroundStyle(GuiguiStyle.secondary) }
+                    } label: {
+                        Text("生辰与四柱").font(GuiguiType.text(.body, emphasis: true))
                     }.accessibilityIdentifier("admin.birth")
                     NavigationLink("问答记录（\(d.conversation_count) 个会话）") {
                         AdminConversations(path: path + ["conversations"])
-                    }.accessibilityIdentifier("admin.conversations")
-                    DisclosureGroup("互动与使用", isExpanded: $activity) {
-                        LabeledContent("使用统计", value: d.analytics_enabled ? "已开启" : "已关闭")
-                        LabeledContent("活跃天数", value: String(d.active_days))
-                        LabeledContent("登录次数", value: String(d.login_count))
-                        LabeledContent("最近上报版本", value: d.last_client_version ?? "暂无记录")
-                        if let count = d.failed_attempt_count { LabeledContent("回答失败次数", value: String(count)) }
-                        if let ms = d.average_response_ms { LabeledContent("平均回答耗时", value: String(format: "%.1f 秒", Double(ms)/1000)) }
-                        if !d.events.isEmpty { Text("各功能累计点击").font(.caption).foregroundStyle(.secondary) }
-                        ForEach(d.events, id: \.code) { e in
-                            LabeledContent(GuiguiUsage.labels[e.code] ?? e.code, value: "\(e.count) 次")
+                    }.font(GuiguiType.text(.body)).accessibilityIdentifier("admin.conversations")
+                    DisclosureGroup(isExpanded: $activity) {
+                        adminField("使用统计", value: d.analytics_enabled ? "已开启" : "已关闭")
+                            .font(GuiguiType.text(.body))
+                        adminField("活跃天数", value: String(d.active_days))
+                            .font(GuiguiType.text(.body).monospacedDigit())
+                        adminField("登录次数", value: String(d.login_count))
+                            .font(GuiguiType.text(.body).monospacedDigit())
+                        adminField("最近上报版本", value: d.last_client_version ?? "暂无记录")
+                            .font(GuiguiType.text(.body))
+                        if let count = d.failed_attempt_count {
+                            adminField("回答失败次数", value: String(count))
+                                .font(GuiguiType.text(.body).monospacedDigit())
                         }
-                        if !d.days.isEmpty { Text("近 30 天点击 · 北京时间").font(.caption).foregroundStyle(.secondary) }
-                        ForEach(d.days, id: \.day) { day in LabeledContent(day.day, value: "\(day.count) 次") }
+                        if let ms = d.average_response_ms {
+                            adminField("平均回答耗时", value: String(format: "%.1f 秒", Double(ms)/1000))
+                                .font(GuiguiType.text(.body).monospacedDigit())
+                        }
+                        if !d.events.isEmpty { Text("各功能累计点击").font(GuiguiType.text(.caption)).foregroundStyle(GuiguiStyle.secondary) }
+                        ForEach(d.events, id: \.code) { e in
+                            adminField(GuiguiUsage.labels[e.code] ?? e.code, value: "\(e.count) 次")
+                                .font(GuiguiType.text(.body).monospacedDigit())
+                        }
+                        if !d.days.isEmpty { Text("近 30 天点击 · 北京时间").font(GuiguiType.text(.caption)).foregroundStyle(GuiguiStyle.secondary) }
+                        ForEach(d.days, id: \.day) { day in
+                            adminField(day.day, value: "\(day.count) 次")
+                                .font(GuiguiType.text(.body).monospacedDigit())
+                        }
+                    } label: {
+                        Text("互动与使用").font(GuiguiType.text(.body, emphasis: true))
                     }.accessibilityIdentifier("admin.activity")
                     NavigationLink("登录记录") { AdminLogins(path: path + ["logins"]) }
+                        .font(GuiguiType.text(.body))
                 }
             } else if issue == nil { ProgressView() }
-            if let issue { Text(issue).foregroundStyle(.secondary); Button("重试") { Task { await reload() } } }
-        }.navigationTitle(name).navigationBarTitleDisplayMode(.inline)
+            if let issue {
+                Text(issue).font(GuiguiType.text(.body)).foregroundStyle(GuiguiStyle.secondary)
+                Button("重试") { Task { await reload() } }.font(GuiguiType.text(.body))
+            }
+        }.guiguiInlineTitle(name)
         .task(id: userID) { await reload() }.refreshable { await reload() }
 
     }
@@ -265,12 +314,12 @@ private struct AdminConversations: View {
                     AdminMessages(path: path + [row.id,"messages"])
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(row.title.isEmpty ? "未命名会话" : row.title).lineLimit(2)
-                        Text("\(row.message_count) 条消息 · " + adminDate(row.updated_at)).font(.caption).foregroundStyle(.secondary)
+                        Text(row.title.isEmpty ? "未命名会话" : row.title).font(GuiguiType.text(.body)).lineLimit(2)
+                        Text("\(row.message_count) 条消息 · " + adminDate(row.updated_at)).font(GuiguiType.text(.caption)).foregroundStyle(GuiguiStyle.secondary)
                     }
                 }
             }
-            if !page.loading && page.rows.isEmpty && page.issue == nil { Text("暂无会话") }
+            if !page.loading && page.rows.isEmpty && page.issue == nil { Text("暂无会话").font(GuiguiType.text(.body)) }
             ListFooter(page: page) { Task { await load(more: !page.rows.isEmpty) } }
         }.navigationTitle("问答记录").task { await load() }
     }
@@ -288,13 +337,13 @@ private struct AdminMessages: View {
             ForEach(page.rows) { row in
                 VStack(alignment: .leading, spacing: 7) {
                     Text((row.role == "user" ? "用户提问" : "癸癸答复") + "  ·  " + adminDate(row.created_at))
-                        .font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                    Text(row.content).textSelection(.enabled)
-                    if let shape = row.shape_context { Text(shape.label).font(.footnote).foregroundStyle(.secondary) }
+                        .font(GuiguiType.text(.caption, emphasis: true)).foregroundStyle(GuiguiStyle.secondary)
+                    Text(row.content).font(GuiguiType.text(.body)).textSelection(.enabled)
+                    if let shape = row.shape_context { Text(shape.label).font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.secondary) }
                     if !row.citations.isEmpty { GuiguiCitations(citations: row.citations) }
                 }.padding(.vertical, 4)
             }
-            if !page.loading && page.rows.isEmpty && page.issue == nil { Text("暂无消息") }
+            if !page.loading && page.rows.isEmpty && page.issue == nil { Text("暂无消息").font(GuiguiType.text(.body)) }
             ListFooter(page: page) { Task { await load(more: !page.rows.isEmpty) } }
         }.navigationTitle("对话详情").task { await load() }
     }
@@ -310,9 +359,12 @@ private struct AdminLogins: View {
     var body: some View {
         List {
             ForEach(page.rows) { row in
-                LabeledContent(adminDate(row.at), value: row.ip ?? "来源未记录")
+                adminField(adminDate(row.at), value: row.ip ?? "来源未记录")
+                    .font(GuiguiType.text(.body).monospacedDigit())
             }
-            if !page.loading && page.rows.isEmpty && page.issue == nil { Text("暂无登录记录") }
+            if !page.loading && page.rows.isEmpty && page.issue == nil {
+                Text("暂无登录记录").font(GuiguiType.text(.body))
+            }
             ListFooter(page: page) { Task { await load(more: !page.rows.isEmpty) } }
         }.navigationTitle("登录记录").task { await load() }
     }
@@ -332,11 +384,11 @@ private struct RecoveryInbox: View {
     var body: some View {
         List {
             Picker("处理状态", selection: $status) {
-                Text("待处理").tag("pending")
-                Text("已处理").tag("resolved")
+                Text("待处理").font(GuiguiType.text(.footnote, emphasis: status == "pending")).tag("pending")
+                Text("已处理").font(GuiguiType.text(.footnote, emphasis: status == "resolved")).tag("resolved")
             }.pickerStyle(.segmented).listRowBackground(Color.clear).accessibilityIdentifier("admin.request.filter")
             if let receipt {
-                Text(receipt).font(.subheadline).accessibilityIdentifier("admin.request.done")
+                Text(receipt).font(GuiguiType.text(.subheadline)).accessibilityIdentifier("admin.request.done")
             }
             ForEach(page.rows) { item in
                 NavigationLink {
@@ -347,21 +399,22 @@ private struct RecoveryInbox: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 5) {
                         HStack {
-                            Text(item.username).font(.headline)
+                            Text(item.username).font(GuiguiType.text(.headline, emphasis: true))
                             Spacer()
-                            Text(adminDate(item.created_at)).font(.caption).foregroundStyle(.secondary)
+                            Text(adminDate(item.created_at)).font(GuiguiType.text(.caption)).foregroundStyle(GuiguiStyle.secondary)
                         }
-                        Text(item.phone + (item.account_id == nil ? " · 账号待核对" : "")).font(.subheadline).foregroundStyle(.secondary)
-                        Text(item.message).lineLimit(2)
+                        Text(item.phone + (item.account_id == nil ? " · 账号待核对" : "")).font(GuiguiType.text(.subheadline)).foregroundStyle(GuiguiStyle.secondary)
+                        Text(item.message).font(GuiguiType.text(.body)).lineLimit(2)
                     }.padding(.vertical, 3)
                 }.accessibilityIdentifier("admin.request." + item.username)
             }
             if !page.loading && page.issue == nil && page.rows.isEmpty {
-                Text(status == "pending" ? "暂无待处理留言" : "暂无已处理留言").foregroundStyle(.secondary)
+                Text(status == "pending" ? "暂无待处理留言" : "暂无已处理留言")
+                    .font(GuiguiType.text(.body)).foregroundStyle(GuiguiStyle.secondary)
             }
             ListFooter(page: page) { Task { await load(more: !page.rows.isEmpty) } }
         }
-        .navigationTitle("找回密码留言").navigationBarTitleDisplayMode(.inline)
+        .guiguiInlineTitle("找回密码留言")
         .task(id: status) { await load() }
         .refreshable { await load() }
     }
@@ -386,16 +439,22 @@ private struct RecoveryItemView: View {
     private var path: [String] { ["manage","recovery-requests",item.id] }
     var body: some View {
         List {
-            Section("用户留言") {
-                Text(item.message).textSelection(.enabled).accessibilityIdentifier("admin.request.message")
-                LabeledContent("收到时间", value: adminDate(item.created_at))
-                LabeledContent("手机号", value: item.phone).textSelection(.enabled)
+            Section {
+                Text(item.message).font(GuiguiType.text(.body))
+                    .textSelection(.enabled).accessibilityIdentifier("admin.request.message")
+                adminField("收到时间", value: adminDate(item.created_at))
+                    .font(GuiguiType.text(.body).monospacedDigit())
+                adminField("手机号", value: item.phone)
+                    .font(GuiguiType.text(.body).monospacedDigit()).textSelection(.enabled)
                 if let id = item.account_id {
                     NavigationLink(item.username) { AdminUserView(userID: id, name: item.username) }
+                        .font(GuiguiType.text(.body))
                 } else {
-                    LabeledContent("填写的用户名", value: item.username)
-                    Text("手机号和用户名未匹配。请联系留言者核对账号。").font(.footnote).foregroundStyle(.secondary)
+                    adminField("填写的用户名", value: item.username).font(GuiguiType.text(.body))
+                    Text("手机号和用户名未匹配。请联系留言者核对账号。").font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.secondary)
                 }
+            } header: {
+                Text("用户留言").font(GuiguiType.text(.footnote, emphasis: true))
             }
             if item.status == "pending" {
                 if item.account_id != nil {
@@ -405,16 +464,19 @@ private struct RecoveryItemView: View {
                     }
                 }
                 Section {
-                    Button("关闭留言，保留原密码") { Task { await close() } }.disabled(busy)
+                    Button("关闭留言，保留原密码") { Task { await close() } }
+                        .font(GuiguiType.text(.body)).disabled(busy)
                 }
             } else {
                 Section {
-                    LabeledContent("处理结果", value: item.status == "dismissed" ? "已关闭，保留原密码" : "已重置密码")
-                    LabeledContent("处理时间", value: adminDate(item.resolved_at))
+                    adminField("处理结果", value: item.status == "dismissed" ? "已关闭，保留原密码" : "已重置密码")
+                        .font(GuiguiType.text(.body))
+                    adminField("处理时间", value: adminDate(item.resolved_at))
+                        .font(GuiguiType.text(.body).monospacedDigit())
                 }
             }
-            if let issue { Text(issue).font(.footnote).foregroundStyle(.red) }
-        }.navigationTitle("留言详情").navigationBarTitleDisplayMode(.inline)
+            if let issue { Text(issue).font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.errorText) }
+        }.guiguiInlineTitle("留言详情")
     }
     private func close() async {
         guard !busy, let s = store.session, s.role == "admin" else { return }
@@ -436,12 +498,12 @@ private struct AdminSetPassword: View {
     @State private var busy = false
     var body: some View {
         Form {
-            LabeledContent("用户名", value: username)
+            adminField("用户名", value: username).font(GuiguiType.text(.body))
             AdminPasswordSection(username: username, path: path, busy: $busy) {
                 dismiss()
                 completion()
             }
-        }.navigationTitle("设置新密码").navigationBarTitleDisplayMode(.inline)
+        }.guiguiInlineTitle("设置新密码")
     }
 }
 private struct AdminPasswordSection: View {
@@ -455,16 +517,22 @@ private struct AdminPasswordSection: View {
     @State private var issue: String?
     var body: some View {
         Section {
-            SecureField("新密码（至少 8 位）", text: $password)
+            SecureField(guiguiPrompt: "新密码（至少 8 位）", text: $password)
+                .font(GuiguiType.text(.body))
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .focused($editing).submitLabel(.done).onSubmit { editing = false }
                 .accessibilityIdentifier("admin.reset.password")
             Button("确认重置密码") { Task { await submit() } }
+                .font(GuiguiType.text(.body, emphasis: true))
                 .disabled(busy || !(8...128).contains(password.count))
                 .accessibilityIdentifier("admin.reset.submit")
-            if let issue { Text(issue).font(.footnote).foregroundStyle(.red) }
-        } header: { Text("为 " + username + " 设置新密码") }
-        footer: { Text("核对用户身份后，请把新密码单独告知本人。原密码和已登录会话将在重置后失效。") }
+            if let issue { Text(issue).font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.errorText) }
+        } header: {
+            Text("为 " + username + " 设置新密码").font(GuiguiType.text(.footnote, emphasis: true))
+        } footer: {
+            Text("核对用户身份后，请把新密码单独告知本人。原密码和已登录会话将在重置后失效。")
+                .font(GuiguiType.text(.footnote))
+        }
     }
     private func submit() async {
         guard !busy, let s = store.session, s.role == "admin" else { return }

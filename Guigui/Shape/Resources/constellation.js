@@ -5,7 +5,29 @@
   const tau=Math.PI*2;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const mix=(a,b,t)=>a+(b-a)*t;
-  const typeface='Song,"Songti SC",serif';
+  const typeface='"PingFang SC",sans-serif';
+  let marks={};
+  function setMarks(next){marks=next;}
+  // Native masks are decoded once per font revision. Cache the small, fixed
+  // set of element/highlight tints, never rasterize on an animation tick.
+  function mark(ctx,text,x,y,size,color,alpha,borderAlpha){
+    const label=marks[text];
+    if(!label)return false;
+    let tint=label.variants.get(color);
+    if(!tint){
+      tint=document.createElement('canvas');
+      tint.width=label.fill.naturalWidth;tint.height=label.fill.naturalHeight;
+      const brush=tint.getContext('2d');
+      brush.drawImage(label.fill,0,0);
+      brush.globalCompositeOperation='source-in';
+      brush.fillStyle=color;brush.fillRect(0,0,tint.width,tint.height);
+      label.variants.set(color,tint);
+    }
+    const side=size*1.5,left=x-side/2,top=y-side/2;
+    ctx.globalAlpha=borderAlpha;ctx.drawImage(label.border,left,top,side,side);
+    ctx.globalAlpha=alpha;ctx.drawImage(tint,left,top,side,side);
+    return true;
+  }
   function sampledPath(at,segments){
     const route=new Path2D(),start=at(0);
     route.moveTo(start.x,start.y);
@@ -51,6 +73,7 @@
   function glyph(ctx,text,x,y,size,color,opacity=1){
     if(!text||size<3||opacity<=0)return;
     ctx.save();
+    if(mark(ctx,text,x,y,size,color,opacity,opacity*.78)){ctx.restore();return;}
     ctx.font='600 '+size+'px '+typeface;ctx.textAlign='center';ctx.textBaseline='middle';
     const m=ctx.measureText(text),cy=y+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
     ctx.lineJoin='round';ctx.lineWidth=2.2;ctx.strokeStyle='#110e10';
@@ -156,11 +179,12 @@
     for(const {track,point,size} of annotations(chart)){
       const hot=active&&hits.some(hit=>hit.from===track.from&&hit.to===track.to);
       const text=track.inner?'克':'生';
+      const color=tinted(colors[track.from],hot?.79:.66),alpha=opacity*(hot?1:active?.59:.90);
+      if(mark(ctx,text,point.x,point.y,size,color,alpha,opacity))continue;
       ctx.font=(hot?'700 ':'600 ')+size+'px '+typeface;
       ctx.strokeStyle='#120f13';ctx.lineWidth=clamp(size*.29,3,5);
       ctx.globalAlpha=opacity;ctx.strokeText(text,point.x,point.y);
-      ctx.fillStyle=tinted(colors[track.from],hot?.79:.66);
-      ctx.globalAlpha=opacity*(hot?1:active?.59:.90);
+      ctx.fillStyle=color;ctx.globalAlpha=alpha;
       ctx.fillText(text,point.x,point.y);
     }
     ctx.restore();
@@ -277,5 +301,5 @@
     }
     ctx.restore();
   }
-  globalThis.Constellation=Object.freeze({layout,edges,labels,glyph});
+  globalThis.Constellation=Object.freeze({layout,edges,labels,glyph,setMarks});
 })();

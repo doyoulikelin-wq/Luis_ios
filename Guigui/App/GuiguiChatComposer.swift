@@ -7,6 +7,7 @@ struct GuiguiChatComposer: View {
     @EnvironmentObject private var store: GuiguiStore
     let expanded: Bool
     let homeHeight: CGFloat
+    let compactHeight: Bool
     @FocusState.Binding var focused: Bool
     @ObservedObject var dictation: GuiguiDictation
     @Binding var photoTask: Task<Void, Never>?
@@ -183,24 +184,24 @@ struct GuiguiChatComposer: View {
     @ViewBuilder private var mediaRows: some View {
         if let status = dictation.status {
             HStack {
-                if dictation.isRecording { Image(systemName: "waveform") }
-                Text(status).font(.footnote).accessibilityIdentifier("chat.mic.status")
+                if dictation.isRecording { Image(systemName: "waveform").font(.body) }
+                Text(status).font(GuiguiType.text(.footnote)).accessibilityIdentifier("chat.mic.status")
                 Spacer()
                 Button(dictation.isActive ? "取消" : "关闭") {
                     if dictation.isActive { dictation.cancel() } else { dictation.dismissStatus() }
-                }.font(.footnote).frame(minWidth: 44, minHeight: 44)
+                }.font(GuiguiType.text(.footnote)).frame(minWidth: 44, minHeight: 44)
             }.padding(.horizontal, 20)
         }
         if let task = photoTask {
             HStack(spacing: 10) {
                 ProgressView().frame(width: 48)
-                Text("正在处理图片…").font(.footnote)
+                Text("正在处理图片…").font(GuiguiType.text(.footnote))
                 Spacer()
                 Button {
                     task.cancel()
                     photoTask = nil
                 } label: {
-                    Image(systemName: "xmark.circle").frame(width: 44, height: 44).contentShape(Rectangle())
+                    Image(systemName: "xmark.circle").font(.body).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel("取消处理图片").accessibilityIdentifier("chat.image.cancel")
             }
@@ -230,7 +231,8 @@ struct GuiguiChatComposer: View {
                 if !separateNotice { photoNotice }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, fullRow ? 5 : 10).frame(height: 64)
+            .padding(.horizontal, fullRow ? 5 : 10)
+            .frame(height: compactPhotoDraft ? nil : 64)
             if separateNotice {
                 photoNotice.frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12).frame(minHeight: 24)
@@ -238,13 +240,19 @@ struct GuiguiChatComposer: View {
         }
     }
 
+    // Make room for the character above the keyboard without shrinking the editor or photo controls.
+    private var compactPhotoDraft: Bool {
+        expanded && focused && compactHeight && typeSize.isAccessibilitySize && !store.draftImages.isEmpty
+    }
+
     private var separateNotice: Bool {
-        store.draftImages.count >= 3 || typeSize > .xLarge
+        store.draftImages.count >= 3 || (typeSize > .xLarge && !compactPhotoDraft)
     }
 
     private var photoNotice: some View {
         Text("发送后，图片将交给模型识别")
-            .font(.footnote).foregroundStyle(palette.secondary)
+            .font(GuiguiType.text(.footnote)).foregroundStyle(palette.secondary)
+            .fixedSize(horizontal: false, vertical: compactPhotoDraft)
     }
 
     private var modeSign: some View {
@@ -258,7 +266,7 @@ struct GuiguiChatComposer: View {
             }
             if !starChat || (!focused && store.draft.isEmpty) {
                 Text(starChat ? "天机" : "人理")
-                    .font(GuiguiKai.font(16, emphasis: true))
+                    .font(GuiguiType.font(17, emphasis: true))
                     .tracking(0.8)
                     .foregroundStyle(palette.title)
             }
@@ -273,16 +281,26 @@ struct GuiguiChatComposer: View {
         .accessibilityHidden(true)
     }
 
+    private var draftLineLimit: Int {
+        guard typeSize.isAccessibilitySize else { return 3 }
+        // Three or four photos need a separate notice row, so reserve room for the character at AX4 too.
+        if compactPhotoDraft, store.shapeCandidate?.mode == "explicit",
+           typeSize >= (separateNotice ? .accessibility4 : .accessibility5) { return 1 }
+        return 2
+    }
+
     private var editor: some View {
         let editingStarDraft = starChat && focused
+        let inputFont = GuiguiType.text(.body)
+        let lines = draftLineLimit
         return HStack(alignment: .top, spacing: 0) {
             if !typeSize.isAccessibilitySize && !editingStarDraft { modeSign }
             TextField(prompt, text: $store.draft,
-                      prompt: Text(hint).foregroundColor(palette.secondary), axis: .vertical)
-                .font(starChat ? GuiguiKai.font(17) : .body)
+                      prompt: Text(hint).font(inputFont).foregroundColor(palette.secondary), axis: .vertical)
+                .font(inputFont)
                 .dynamicTypeSize(typeSize)
                 .focused($focused)
-                .lineLimit(1...(typeSize.isAccessibilitySize ? 2 : 3))
+                .lineLimit(1...lines)
                 .disabled(dictation.isActive)
                 .foregroundStyle(palette.ink)
                 .tint(palette.tint)
@@ -291,7 +309,8 @@ struct GuiguiChatComposer: View {
                 .accessibilityIdentifier("chat.input")
         }
         .padding(.vertical, expanded ? 4 : 10)
-        .frame(minHeight: expanded ? nil : 44, maxHeight: expanded ? max(1, homeHeight - 44) : nil)
+        // In the tight one-line layout, let the font set the height without extra landing-page space.
+        .frame(minHeight: expanded && lines > 1 ? max(1, homeHeight - 44) : 44)
     }
 
     private var inputBar: some View {
@@ -321,7 +340,7 @@ struct GuiguiChatComposer: View {
         }
         .padding(.leading, 4).padding(.trailing, 6)
         .padding(.vertical, expanded ? 0 : 6)
-        .frame(height: expanded ? homeHeight : nil)
+        .fixedSize(horizontal: false, vertical: expanded)
         .background {
             shape.fill(LinearGradient(colors: [palette.wash, palette.paper, starChat ? palette.wash : palette.paper],
                                       startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -341,11 +360,15 @@ struct GuiguiChatComposer: View {
             mediaRows
             if !store.sending, let ref = store.shapeCandidate, ref.mode == "explicit" {
                 HStack {
-                    Label(ref.label, systemImage: "sparkles").font(.footnote)
-                        .accessibilityIdentifier("chat.shape.attachment")
+                    Label {
+                        Text(ref.label).font(GuiguiType.text(.footnote))
+                    } icon: {
+                        Image(systemName: "sparkles").font(.footnote)
+                    }
+                    .accessibilityIdentifier("chat.shape.attachment")
                     Spacer()
                     Button { store.removeShape() } label: {
-                        Image(systemName: "xmark.circle").frame(width: 44, height: 44).contentShape(Rectangle())
+                        Image(systemName: "xmark.circle").font(.body).frame(width: 44, height: 44).contentShape(Rectangle())
                     }.accessibilityLabel(ref.isRipple ? "移除时辰引用" : "移除星图引用").accessibilityIdentifier("chat.shape.remove")
                 }
                 .padding(.horizontal, 20)
@@ -354,20 +377,20 @@ struct GuiguiChatComposer: View {
                 HStack {
                     let issue = store.turnIssue ?? "上一条消息未完成"
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(starPosition?.past == nil ? issue : "最新一轮 · \(issue)").font(.footnote)
+                        Text(starPosition?.past == nil ? issue : "最新一轮 · \(issue)").font(GuiguiType.text(.footnote))
                             .accessibilityIdentifier("chat.issue")
                         if store.chat.pendingReference?.mode == "explicit" {
-                            Text("重试会沿用原引用").font(.caption).foregroundStyle(palette.secondary)
+                            Text("重试会沿用原引用").font(GuiguiType.text(.caption)).foregroundStyle(palette.secondary)
                         }
                     }
                     Spacer()
                     Button { Task { await store.send(retrying: true) } } label: {
-                        Text("重试").font(.footnote.weight(.medium))
+                        Text("重试").font(GuiguiType.text(.footnote, emphasis: true))
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
                     Button { store.editFailed(); focused = true } label: {
-                        Text("重新编辑").font(.footnote)
+                        Text("重新编辑").font(GuiguiType.text(.footnote))
                             .frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .disabled(!store.canEditFailed)
@@ -383,7 +406,8 @@ struct GuiguiChatComposer: View {
         VStack(spacing: 0) {
             attachments
             inputBar.guideTarget(.chat)
-                .padding(.top, expanded ? 8 : 7).padding(.bottom, expanded ? 16 : 4)
+                .padding(.top, compactPhotoDraft ? 2 : (expanded ? 8 : 7))
+                .padding(.bottom, expanded && !compactPhotoDraft ? 16 : 4)
         }
         .padding(.horizontal, 15)
         .foregroundStyle(palette.ink)

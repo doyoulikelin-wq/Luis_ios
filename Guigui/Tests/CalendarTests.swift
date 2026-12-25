@@ -1,3 +1,5 @@
+import CoreText
+import SwiftUI
 import XCTest
 import UIKit
 @testable import Guigui
@@ -20,11 +22,11 @@ final class CalendarTests: XCTestCase {
         XCTAssertNotEqual(other.reading.score, before.reading.score)
     }
 
-    func testDailyFortuneFitsAndUsesBundledCalligraphy() throws {
-        let font = try XCTUnwrap(UIFont(name: "GuiguiShoujin-Regular", size: 22))
+    @MainActor
+    func testDailyFortuneFitsAndCoversTitleAndBodyGlyphs() {
         let stems = Array("甲乙丙丁戊己庚辛壬癸")
         let branches = Array("子丑寅卯辰巳午未申酉戌亥")
-        var text = "今日运势宜不宜"
+        var scores = "", phrases = ""
         for i in 0..<60 {
             let day = String(stems[i % 10]) + String(branches[i % 12])
             let reading = GuiguiDailyFortune.make(day: day, month: "庚子", natalDay: "甲子", zone: .current)
@@ -32,11 +34,44 @@ final class CalendarTests: XCTestCase {
             XCTAssertLessThanOrEqual(reading.scoreText.count, 4)
             XCTAssertEqual(reading.suitable.map(\.count), [4, 4])
             XCTAssertEqual(reading.avoid.map(\.count), [4, 4])
-            text += reading.scoreText + reading.suitable.joined() + reading.avoid.joined()
+            scores += reading.scoreText
+            phrases += reading.suitable.joined() + reading.avoid.joined()
         }
-        let chars = Array(Set(text.utf16))
-        var glyphs = [CGGlyph](repeating: 0, count: chars.count)
-        XCTAssertTrue(CTFontGetGlyphsForCharacters(font as CTFont, chars, &glyphs, chars.count))
+
+        // Match GuiguiFortuneHeader's four lettering roles at a 20 pt unit.
+        let unit: CGFloat = 20
+        checkFortuneGlyphs("今日运势", size: unit * 0.98, emphasis: true)
+        checkFortuneGlyphs(scores, size: unit * 1.2, emphasis: true)
+        checkFortuneGlyphs("宜不宜", size: unit * 1.07, emphasis: true)
+        checkFortuneGlyphs(phrases, size: unit, emphasis: false)
+    }
+
+    @MainActor
+    private func checkFortuneGlyphs(_ text: String, size: CGFloat, emphasis: Bool) {
+        let face = emphasis ? "STXingkaiSC-Bold" : "STXingkaiSC-Light"
+        let installed = UIFont(name: face, size: size)
+        let font = GuiguiType.fixed(size, emphasis: emphasis)
+        XCTAssertEqual(font, installed == nil
+            ? .system(size: size, weight: emphasis ? .bold : .regular)
+            : .custom(face, fixedSize: size))
+        let base: CTFont
+        if #available(iOS 26, *) {
+            base = font.resolve(in: EnvironmentValues().fontResolutionContext).ctFont
+        } else {
+            base = (installed ?? UIFont.systemFont(ofSize: size, weight: emphasis ? .bold : .regular)) as CTFont
+        }
+        // The system font relies on a cascade for Chinese. Check the font
+        // actually selected for each character, including offline launches.
+        for character in Set(text) {
+            let sample = String(character)
+            let chars = Array(sample.utf16)
+            let resolved = CTFontCreateForString(base, sample as CFString, CFRange(location: 0, length: chars.count))
+            let name = CTFontCopyPostScriptName(resolved) as String
+            if installed != nil { XCTAssertEqual(name, face, sample) }
+            XCTAssertFalse(name.contains("LastResort"), sample)
+            var glyphs = [CGGlyph](repeating: 0, count: chars.count)
+            XCTAssertTrue(CTFontGetGlyphsForCharacters(resolved, chars, &glyphs, chars.count), "\(sample) · \(name)")
+        }
     }
 
     private func calculate(_ year: Int, _ month: Int, _ day: Int, _ hour: Int?, _ minute: Int = 0,

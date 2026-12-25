@@ -24,6 +24,68 @@
     el.setAttribute('aria-label',element==='all'?'中央生辰核，查看五行合轨':element+'，查看三维分轨');
   }
   const renderer=ShapeRenderer.create(canvas);
+
+  // Keep the real text, accessibility names and hit rectangles. Install a mask
+  // only after its local image decodes; otherwise leave the system text visible.
+  let labels={plain:{},selected:{}}, fontRequest=0, legendRequest=0, lastLegend='';
+  async function decode(src){
+    if(!src)return null;
+    const image=new Image();
+    image.src=src;
+    try{await image.decode();return image;}catch{return null;}
+  }
+  function applyLabel(node,image){
+    if(node.skyImage===image)return;
+    node.skyImage=image;
+    if(image)node.style.setProperty('--ink','url("'+image.src+'")');
+    else node.style.removeProperty('--ink');
+    node.classList.toggle('inked',!!image);
+  }
+  function applyControls(){
+    for(const button of $('layers').children){
+      const style=button.getAttribute('aria-pressed')==='true'?'selected':'plain';
+      applyLabel(button,labels[style][button.textContent]);
+    }
+    for(const span of $('tools').querySelectorAll('span'))applyLabel(span,labels.plain[span.textContent]);
+  }
+  function requestLegend(){
+    const legend=$('legend');
+    if(legend.hidden)return;
+    const nodes=Array.from(legend.querySelectorAll('b')),texts=nodes.map(n=>n.textContent);
+    const key=texts.join('|');
+    if(lastLegend===key)return;
+    lastLegend=key;
+    for(const node of nodes)applyLabel(node,null);
+    if(labels.plain['本命'])post({type:'legendLabels',texts,request:++legendRequest});
+  }
+  async function setLabels(value){
+    if(value.legend){
+      const images=await Promise.all(value.legend.map(decode));
+      if(value.request!==legendRequest)return 'superseded';
+      $('legend').querySelectorAll('b').forEach((node,i)=>applyLabel(node,images[i]));
+      return 'legend='+images.filter(Boolean).length;
+    }
+    const request=++fontRequest;
+    const next={plain:{},selected:{},marks:{}}, jobs=[];
+    for(const key of ['plain','selected']){
+      for(const [text,src] of Object.entries(value[key])){
+        jobs.push(decode(src).then(img=>{if(img)next[key][text]=img;}));
+      }
+    }
+    for(const [text,pair] of Object.entries(value.marks)){
+      jobs.push(Promise.all(pair.map(decode)).then(([fill,border])=>{
+        if(fill&&border)next.marks[text]={fill,border,variants:new Map()};
+      }));
+    }
+    await Promise.all(jobs);
+    if(request!==fontRequest)return 'superseded';
+    labels=next;
+    applyControls();
+    lastLegend='';legendRequest++;requestLegend();
+    Constellation.setMarks(next.marks);
+    renderer.invalidate();
+    return ['plain','selected','marks'].map(k=>k+'='+Object.keys(next[k]).length).join(' ');
+  }
   function pathOf(flat,stride=1){
     const points=[];
     for(let i=0;i<flat.length;i+=3*stride)points.push([flat[i],flat[i+1],flat[i+2]]);
@@ -155,6 +217,7 @@
     natal.style.color=colors[target];
     natal.querySelector('b').textContent='本命'+link.target.replace(/\s/g,'');
     natal.querySelector('i').hidden=!!element&&target!==element;
+    requestLegend();
   }
   function render(){
     if(!model)return;
@@ -205,6 +268,7 @@
     $('split').hidden=compare||!!element;
     $('split').setAttribute('aria-label',map||separated?'合为一核':'分开五行');
     $('split').querySelector('span').textContent=map||separated?'合核':'分开';
+    applyControls();
     canvas.setAttribute('aria-label',(map?'五行粒子星图，外圈相生，内星相克。':title+'。')+'单指拖动旋转，双指张合缩放。方向键旋转，加减键缩放，Home 复位。');
     renderer.update(model,{diagram:map,core:true,flow:false,particle:'dust',colors,
       natalElement:element,split:separated,influence:layer?{layerId:layer.id,linkIndex}:null,
@@ -217,6 +281,6 @@
     if(!active)renderer.cancelGesture();
     render();
   }
-  window.NatalSky=Object.freeze({setNatal,setLayer,selectLink,restore,setActive});
+  window.NatalSky=Object.freeze({setNatal,setLayer,selectLink,restore,setActive,setLabels});
   document.fonts.ready.then(()=>post({type:'ready'}));
 })();

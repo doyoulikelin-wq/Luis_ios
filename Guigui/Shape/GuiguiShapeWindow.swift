@@ -55,9 +55,12 @@ struct GuiguiShapeWindow: View {
                     rememberVisit(asking: false)
                     onChat()
                 } label: {
-                    Label("返回", systemImage: "chevron.backward")
-                        .font(ShapeInk.song(16))
-                        .frame(minHeight: 44)
+                    Label {
+                        Text("返回").font(GuiguiType.font(16))
+                    } icon: {
+                        Image(systemName: "chevron.backward").font(.callout)
+                    }
+                    .frame(minHeight: 44)
                 }
                 .accessibilityLabel(backLabel)
                 .accessibilityIdentifier("shape.back")
@@ -67,7 +70,7 @@ struct GuiguiShapeWindow: View {
                 if orbit.frame != nil {
                     Button { setSkyCollapsed(!skyCollapsed) } label: {
                         HStack(spacing: 6) {
-                            Text("命的形状").font(ShapeInk.song(20).weight(.semibold)).tracking(1.5)
+                            Text("命的形状").font(GuiguiType.font(20, emphasis: true)).tracking(1.5)
                             Image(systemName: skyCollapsed ? "chevron.down" : "chevron.up")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(ShapeInk.secondary)
@@ -78,7 +81,7 @@ struct GuiguiShapeWindow: View {
                     .accessibilityIdentifier("shape.sky.toggle")
                     .accessibilityLabel(skyCollapsed ? "展开动力核" : "收起动力核")
                 } else {
-                    Text("命的形状").font(ShapeInk.song(20).weight(.semibold)).tracking(1.5).accessibilityAddTraits(.isHeader)
+                    Text("命的形状").font(GuiguiType.font(20, emphasis: true)).tracking(1.5).accessibilityAddTraits(.isHeader)
                 }
 
                 let needsLongitude = store.canDisplayChart && !store.canReadBirth
@@ -90,7 +93,7 @@ struct GuiguiShapeWindow: View {
                     (onAsk ?? onChat)()
                 } label: {
                     Text(needsLongitude ? "补经度" : "问癸癸")
-                        .font(ShapeInk.song(16))
+                        .font(GuiguiType.font(16))
                         .foregroundStyle(.black)
                         .padding(.horizontal, 11)
                         .padding(.vertical, 5)
@@ -228,7 +231,7 @@ struct GuiguiShapeWindow: View {
                         // A driven orbit can contain an element absent from the natal chart.
                         if showingPeriod, reading.empty, !skyCollapsed {
                             Text("本命四柱及藏干均未见" + reading.screen)
-                                .font(.footnote)
+                                .font(GuiguiType.text(.footnote))
                                 .padding(.horizontal, 10).padding(.vertical, 4)
                                 .background(ShapeInk.background.opacity(0.85), in: Capsule())
                                 .padding(.top, 90)
@@ -249,22 +252,22 @@ struct GuiguiShapeWindow: View {
                                 locating = true
                             }
                             if skyCollapsed, let note = springBoundaryNote {
-                                Text(note).font(.footnote).foregroundStyle(ShapeInk.secondary)
+                                Text(note).font(GuiguiType.text(.footnote)).foregroundStyle(ShapeInk.secondary)
                                     .accessibilityIdentifier("shape.year.boundary")
                             }
                             if skyCollapsed, reading.screen != "map", !reading.loading, !reading.error,
                                !orbit.isLoading, reading.epochMs == orbit.frame?.epochMs, !reading.caption.isEmpty {
-                                Text(reading.caption).font(.subheadline).foregroundStyle(ShapeInk.secondary)
+                                Text(reading.caption).font(GuiguiType.text(.subheadline)).foregroundStyle(ShapeInk.secondary)
                                     .accessibilityIdentifier("shape.reading.detail")
                             }
                         } else if NatalElement(rawValue: reading.screen) != nil {
                             Text(reading.caption)
-                                .font(.subheadline).foregroundStyle(ShapeInk.secondary)
+                                .font(GuiguiType.text(.subheadline)).foregroundStyle(ShapeInk.secondary)
                                 .accessibilityIdentifier("shape.reading.detail")
                         } else {
                             if reading.screen != "map" && !reading.title.isEmpty {
-                                Text(reading.title).font(ShapeInk.song(18).weight(.semibold)).accessibilityIdentifier("shape.reading.title")
-                                Text(reading.caption).font(.subheadline).foregroundStyle(ShapeInk.secondary)
+                                Text(reading.title).font(GuiguiType.font(18, emphasis: true)).accessibilityIdentifier("shape.reading.title")
+                                Text(reading.caption).font(GuiguiType.text(.subheadline)).foregroundStyle(ShapeInk.secondary)
                             }
                             if skyCollapsed || reading.screen == "map" {
                                 ShapeNatalChartPanel(summary: !skyCollapsed)
@@ -319,7 +322,7 @@ struct GuiguiShapeWindow: View {
             label.replaceSubrange(separator, with: "\n")
         }
         return Text(verbatim: label)
-            .font(ShapeInk.song(compact ? 16 : 18).weight(.semibold))
+            .font(GuiguiType.font(compact ? 16 : 18, emphasis: true))
             .lineLimit(skyCollapsed ? nil : 1)
             .minimumScaleFactor(0.78)
             .accessibilityIdentifier("shape.reading.title")
@@ -336,7 +339,7 @@ struct GuiguiShapeWindow: View {
                     linkSelection = ShapeSkyChannelCommand(id: UUID(), index: i)
                 } label: {
                     Text(channels[i])
-                        .font(ShapeInk.song(14).weight(selected ? .semibold : .regular))
+                        .font(GuiguiType.font(14, emphasis: selected))
                         .foregroundStyle(selected ? ShapeInk.paper : ShapeInk.secondary)
                         .padding(.vertical, 7)
                         .overlay(alignment: .bottom) {
@@ -364,7 +367,7 @@ struct GuiguiShapeWindow: View {
         let pending = !reading.error && (reading.loading || orbit.isLoading || reading.epochMs != orbit.frame?.epochMs)
         let detail = orbit.errorMessage ?? (reading.relation.isEmpty || reading.error ? reading.caption : reading.relation)
         return Text(pending ? "正在计算所选时刻的干支作用…" : detail)
-            .font(ShapeInk.song(15))
+            .font(GuiguiType.font(15))
             .foregroundStyle(ShapeInk.paper)
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
@@ -397,17 +400,17 @@ struct GuiguiShapeWindow: View {
 
     private func loading(_ text: String) -> some View {
         ProgressView(text)
-            .font(.subheadline).tint(ShapeInk.paper)
+            .font(GuiguiType.text(.subheadline)).tint(ShapeInk.paper)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func emptyState(_ text: String, action: String, perform: @escaping () -> Void) -> some View {
         VStack(spacing: 15) {
-            Text(text).font(.body).foregroundStyle(ShapeInk.secondary)
+            Text(text).font(GuiguiType.text(.body)).foregroundStyle(ShapeInk.secondary)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("shape.empty")
             Button(action, action: perform)
-                .font(.body.weight(.medium)).padding(.horizontal, 20)
+                .font(GuiguiType.text(.body, emphasis: true)).padding(.horizontal, 20)
                 .frame(minHeight: 44)
                 .background(ShapeInk.line, in: Capsule()).accessibilityIdentifier("shape.edit")
         }
@@ -430,10 +433,6 @@ enum ShapeInk {
     static let paper = Color(white: 0.91)
     static let secondary = Color(white: 0.68)
     static let line = Color.white.opacity(0.16)
-
-    static func song(_ size: CGFloat) -> Font {
-        .custom("GuiguiInkSong-Regular", size: size, relativeTo: .body)
-    }
 }
 
 @MainActor private enum ShapeClock {
@@ -484,20 +483,20 @@ private struct ShapeTimeline: View {
                 row {
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
-                            Text("观测时间").font(ShapeInk.song(13)).foregroundStyle(ShapeInk.secondary)
+                            Text("观测时间").font(GuiguiType.font(13)).foregroundStyle(ShapeInk.secondary)
                             if orbit.isSeeking || updating {
                                 ProgressView().controlSize(.mini).accessibilityHidden(true)
                             }
                         }
                         Text(verbatim: clock)
-                            .font(ShapeInk.song(17).monospacedDigit())
+                            .font(GuiguiType.font(17).monospacedDigit())
                             .lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
                             .accessibilityIdentifier("shape.time")
                     }
                     HStack(spacing: 3) {
                         if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                         Button { previewYear = nil; orbit.seekNow() } label: {
-                            Text("到此刻").font(ShapeInk.song(14))
+                            Text("到此刻").font(GuiguiType.font(14))
                                 .foregroundStyle(ShapeInk.paper)
                                 .frame(minWidth: 50, minHeight: 44)
                                 .contentShape(Rectangle())
@@ -515,7 +514,7 @@ private struct ShapeTimeline: View {
                 }
                 .padding(.top, 4)
                 HStack(spacing: 12) {
-                    Text("年份").font(ShapeInk.song(13)).foregroundStyle(ShapeInk.secondary)
+                    Text("年份").font(GuiguiType.font(13)).foregroundStyle(ShapeInk.secondary)
                     ShapeYearSlider(first: first, last: last, observed: observedYear,
                                     onBegin: {
                                         orbit.pause()
@@ -537,7 +536,7 @@ private struct ShapeTimeline: View {
                                         dragStartMs = nil
                                     })
                         .frame(maxWidth: .infinity, minHeight: 40)
-                    Text(verbatim: String(year)).font(ShapeInk.song(14).monospacedDigit())
+                    Text(verbatim: String(year)).font(GuiguiType.font(14).monospacedDigit())
                         .accessibilityIdentifier("shape.year.value")
                 }
             }
@@ -675,11 +674,15 @@ private struct ShapeTimePicker: View {
         NavigationStack {
             Form {
                 Section {
-                    DatePicker("日期", selection: $draft, in: range, displayedComponents: .date)
-                        .accessibilityIdentifier("shape.datePicker")
-                    DatePicker("时间", selection: $draft, in: range, displayedComponents: .hourAndMinute)
-                        .accessibilityIdentifier("shape.hourPicker")
-                    LabeledContent("时区", value: zone.identifier)
+                    DatePicker(selection: $draft, in: range, displayedComponents: .date) {
+                        Text("日期").font(GuiguiType.text(.body))
+                    }
+                    .accessibilityIdentifier("shape.datePicker")
+                    DatePicker(selection: $draft, in: range, displayedComponents: .hourAndMinute) {
+                        Text("时间").font(GuiguiType.text(.body))
+                    }
+                    .accessibilityIdentifier("shape.hourPicker")
+                    LabeledContent("时区", value: zone.identifier).font(GuiguiType.text(.body))
                 }
                 Section {
                     if !frame.dayunPeriods.isEmpty {
@@ -688,10 +691,12 @@ private struct ShapeTimePicker: View {
                                 Button(periodName(period)) {
                                     draft = range.clampedDate(Date(timeIntervalSince1970: period.startMs / 1000))
                                 }
+                                .font(GuiguiType.text(.body))
                             }
                         } label: {
                             let current = frame.dayunPeriods.last { $0.startMs <= draft.timeIntervalSince1970 * 1000 }
                             LabeledContent("大运起点", value: current.map(periodName) ?? "未起运")
+                                .font(GuiguiType.text(.body))
                         }
                         .accessibilityIdentifier("shape.dayun")
                     }
@@ -701,15 +706,18 @@ private struct ShapeTimePicker: View {
                         Spacer()
                         Button("此刻") { draft = range.upperBound }
                             .accessibilityIdentifier("shape.now")
-                    }.buttonStyle(.borderless)
+                    }.buttonStyle(.borderless).font(GuiguiType.text(.body))
                 }
             }
             .scrollContentBackground(.hidden).background(ShapeInk.background)
-            .navigationTitle("定位时间").navigationBarTitleDisplayMode(.inline)
+            .guiguiInlineTitle("定位时间")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消", action: cancel) }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消", action: cancel).font(GuiguiType.text(.body))
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("确定") { select(range.clampedDate(draft)) }
+                        .font(GuiguiType.text(.body, emphasis: true))
                         .accessibilityIdentifier("shape.apply")
                 }
             }

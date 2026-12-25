@@ -22,13 +22,19 @@ targets:
     platform: iOS
     sources:
       - App
-      - Shape
+      - path: Shape
+        excludes:
+          - Resources/GuiguiInkSong-Regular.ttf
+          - Resources/GuiguiBrush-Regular.ttf
+          - Resources/GuiguiXingkai-Regular.ttf
+          - Resources/natal-sky-type.css
       - Calendar
       - CalendarResources
       - Shared
       - path: Character
         excludes: ["GuiguiCharacterAssets", "pack_actions.py"]
-      - Artwork
+      - path: Artwork
+        excludes: [GuiguiShoujin-Regular.ttf]
     preBuildScripts:
       - name: Bundle core character actions
         script: /usr/bin/python3 -B "$SRCROOT/Character/pack_actions.py"
@@ -65,7 +71,6 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLSchemes: [guigui]
         ITSAppUsesNonExemptEncryption: false
-        UIAppFonts: [GuiguiShoujin-Regular.ttf, GuiguiInkSong-Regular.ttf, GuiguiBrush-Regular.ttf, GuiguiXingkai-Regular.ttf, LXGWWenKaiGB-Regular.ttf, LXGWWenKaiGB-Medium.ttf]
         UILaunchScreen:
           UIColorName: StageBlack
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -77,8 +82,6 @@ targets:
     sources:
       - Shared
       - Island
-      - path: Shape/Resources/GuiguiXingkai-Regular.ttf
-        buildPhase: resources
       - path: Shape/Resources/GuiguiXingkai-LICENSE.txt
         buildPhase: resources
     settings:
@@ -93,7 +96,6 @@ targets:
       properties:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleDisplayName: 癸癸
-        UIAppFonts: [GuiguiXingkai-Regular.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   GuiguiTests:

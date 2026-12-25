@@ -7,18 +7,24 @@ struct GuiguiApp: App {
     @StateObject private var character = GuiguiCharacterController()
     @Environment(\.scenePhase) private var scene
 
+    init() {
+        GuiguiAppFonts.refresh()
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
                 if let issue = store.restoreIssue {
                     VStack(spacing: 18) {
-                        Text("登录状态已保留").font(.headline)
-                        Text(issue).multilineTextAlignment(.center)
+                        Text("登录状态已保留").font(GuiguiType.text(.headline, emphasis: true))
+                        Text(issue).font(GuiguiType.text(.body)).multilineTextAlignment(.center)
                         Text("稍后将自动重试。")
+                            .font(GuiguiType.text(.body))
                             .foregroundStyle(GuiguiStyle.secondary)
                         if store.checking { ProgressView() }
                         else {
                             Button("重新连接") { Task { await store.start() } }
+                                .font(GuiguiType.text(.body, emphasis: true))
                                 .accessibilityIdentifier("session.retry")
                         }
                     }
@@ -84,6 +90,7 @@ struct GuiguiApp: App {
             .alert("提示", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
                 Button("好") { store.error = nil }
             } message: { Text(store.error ?? "") }
+            .modifier(GuiguiTypography())
         }
     }
 }
@@ -104,6 +111,8 @@ enum GuiguiStyle {
     static let nightIvory = Color(red: 0.938, green: 0.925, blue: 0.873)
     static let ivory = adaptive(day.ink, nightIvory)
     static let secondary = adaptive(day.secondary, Color(red: 0.72, green: 0.70, blue: 0.65))
+    static let errorText = adaptive(Color(red: 0.56, green: 0.17, blue: 0.13),
+                                    Color(red: 1, green: 0.66, blue: 0.60))
     static let switchOn = adaptive(day.tint, Color(red: 0.42, green: 0.40, blue: 0.34))
 }
 

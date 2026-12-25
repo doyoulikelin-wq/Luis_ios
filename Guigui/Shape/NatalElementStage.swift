@@ -1,4 +1,6 @@
+import CoreText
 import SwiftUI
+import UIKit
 import WebKit
 
 enum NatalElement: String, CaseIterable, Identifiable {
@@ -68,6 +70,7 @@ struct ShapeSkyChannelCommand: Equatable {
 /// The web artwork uses the same resolved natal/flow coordinates as the native orbit viewer.
 /// JS owns the camera and display mode. Native code owns the profile, calendar and integration.
 struct NatalElementStage: View {
+    @Environment(\.guiguiFontRevision) private var fontRevision
     let orbit: FlowStore
     let isActive: Bool
     let collapsed: Bool
@@ -81,7 +84,7 @@ struct NatalElementStage: View {
 
     var body: some View {
         ZStack(alignment: collapsed ? .top : .center) {
-            NatalSkyWeb(orbit: orbit, frameID: orbit.frameID, busy: orbit.isLoading,
+            NatalSkyWeb(orbit: orbit, fontRevision: fontRevision, frameID: orbit.frameID, busy: orbit.isLoading,
                         playing: orbit.isPlaying, isActive: isActive, collapsed: collapsed,
                         onLayer: onLayer, onNow: onNow,
                         onReading: onReading, linkSelection: linkSelection, restoring: restoring,
@@ -95,9 +98,9 @@ struct NatalElementStage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if let problem {
                 VStack(spacing: 6) {
-                    if !collapsed { Text(problem).font(.footnote) }
+                    if !collapsed { Text(problem).font(GuiguiType.text(.footnote)) }
                     Button { self.problem = nil; reloadID += 1 } label: {
-                        Text("重新载入星图").frame(minHeight: 44).contentShape(Rectangle())
+                        Text("重新载入星图").font(GuiguiType.text(.body)).frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .accessibilityHint(problem)
                 }
@@ -118,8 +121,62 @@ private enum SkyPeriod: String, CaseIterable {
     var label: String { ["大运","流年","流月","流日","流时"][index] }
 }
 
+// WebKit can miss an installed Core Text face. Render only the short labels used by
+// this diagram, in memory. Keep the original DOM text and controls in the page.
+@MainActor private enum SkyLabels {
+    static func picture(_ text: String, size: CGFloat, bold: Bool = false, tracking: CGFloat = 0,
+                        outline: Bool = false) -> String? {
+        guard let name = GuiguiType.name(emphasis: bold), let font = UIFont(name: name, size: size),
+              font.fontName == name else { return nil }
+        let mark = text.count == 1
+        let width = mark ? size * 1.5 : size * CGFloat(text.count) + tracking * CGFloat(text.count - 1)
+        let box = CGSize(width: width, height: size * 1.5)
+        var traits: [NSAttributedString.Key: Any] = [.font: font, .kern: tracking, .foregroundColor: UIColor.white]
+        if outline {
+            let edge = text == "生" || text == "克"
+            traits[.strokeWidth] = edge ? 29 : 7
+            traits[.strokeColor] = edge ? UIColor(red: 18/255, green: 15/255, blue: 19/255, alpha: 1)
+                                        : UIColor(red: 17/255, green: 14/255, blue: 16/255, alpha: 1)
+        }
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: traits))
+        let bounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        let data = UIGraphicsImageRenderer(size: box, format: format).pngData { renderer in
+            let ctx = renderer.cgContext
+            ctx.translateBy(x: box.width / 2, y: box.height / 2)
+            ctx.scaleBy(x: 1, y: -1)
+            ctx.textPosition = CGPoint(x: -bounds.midX, y: -bounds.midY)
+            ctx.setLineJoin(.round)
+            CTLineDraw(line, ctx)
+        }
+        return "data:image/png;base64," + data.base64EncodedString()
+    }
+
+    static func diagram() -> [String: Any] {
+        var plain: [String: String] = [:], selected: [String: String] = [:]
+        for text in ["本命"] + SkyPeriod.allCases.map(\.label) {
+            plain[text] = picture(text, size: 16, tracking: 2)
+            selected[text] = picture(text, size: 16, bold: true, tracking: 2)
+        }
+        for text in ["总览", "合核", "分开", "对照"] {
+            plain[text] = picture(text, size: 15)
+        }
+        var marks: [String: [String]] = [:]
+        for text in NatalElement.allCases.map(\.rawValue) + ["生", "克"] {
+            let size: CGFloat = (text == "生" || text == "克") ? 18 : 40
+            if let fill = picture(text, size: size, bold: true),
+               let border = picture(text, size: size, bold: true, outline: true) {
+                marks[text] = [fill, border]
+            }
+        }
+        return ["plain": plain, "selected": selected, "marks": marks]
+    }
+}
+
 @MainActor private struct NatalSkyWeb: UIViewRepresentable {
     let orbit: FlowStore
+    let fontRevision: Int
     // These observation dependencies cause SwiftUI to refresh the bridge on accepted frames,
     // on a seek before the frame changes, and on pausing a continuous playback.
     let frameID: Int
@@ -181,6 +238,7 @@ private enum SkyPeriod: String, CaseIterable {
         private var file: URL?
         private var sentNatal: String?
         private var sentActive: Bool?
+        private var sentFontRevision: Int?
         private var selected: SkyPeriod?
         private var reading: ShapeSkyReading?
         private var consumedSelection: UUID?
@@ -228,7 +286,7 @@ private enum SkyPeriod: String, CaseIterable {
             taskID += 1; layerTask?.cancel(); layerTask = nil; workKey = nil
         }
         private func resetDocument() {
-            ready = false; document += 1; sentNatal = nil; sentActive = nil
+            ready = false; document += 1; sentNatal = nil; sentActive = nil; sentFontRevision = nil
             selected = nil; delivered = nil; pendingText = nil
             reading = nil; consumedSelection = host.linkSelection?.id
             cancelLayer()
@@ -270,6 +328,12 @@ private enum SkyPeriod: String, CaseIterable {
                 if ready, let code = body["code"] as? String, code.hasPrefix("shape.") { GuiguiUsage.shared.record(code) }
             case "ready":
                 resetDocument(); ready = true; host.onError(nil); host.onLayer(false); sync()
+            case "legendLabels":
+                guard ready, let request = body["request"] as? Int,
+                      let texts = body["texts"] as? [String], texts.count == 2,
+                      texts.allSatisfy({ (1...16).contains($0.utf16.count) }) else { return }
+                let labels = texts.map { SkyLabels.picture($0, size: 13, tracking: 0.6) ?? "" }
+                sendLabels(["request": request, "legend": labels])
             case "reading":
                 guard ready else { return }
                 receiveReading(body)
@@ -331,8 +395,28 @@ private enum SkyPeriod: String, CaseIterable {
             return (input, FrameKey(key: LayerKey(natal: natalKey(input), period: selected,
                                                  pillar: pillars[selected.index]), ms: frame.epochMs))
         }
+        private func sendLabels(_ payload: [String: Any]) {
+            guard let web else { return }
+            #if DEBUG || GUIGUI_STREAM_TEST
+            let revision = host.fontRevision
+            let light = GuiguiType.name() ?? "system"
+            let bold = GuiguiType.name(emphasis: true) ?? "system"
+            #endif
+            web.callAsyncJavaScript("return await window.NatalSky.setLabels(value);",
+                                    arguments: ["value": payload], in: nil, in: .page) { result in
+                #if DEBUG || GUIGUI_STREAM_TEST
+                let report = (try? result.get()) as? String ?? "fallback"
+                NSLog("GX35 sky fonts rev=%ld %@ %@ %@", revision, light, bold, report)
+                #endif
+            }
+        }
+
         func sync() {
             guard ready else { return }
+            if sentFontRevision != host.fontRevision {
+                sentFontRevision = host.fontRevision
+                sendLabels(SkyLabels.diagram())
+            }
             // Folding pauses the canvas only. The time tabs and reading still need layer updates.
             let animate = host.isActive && !host.collapsed
             if sentActive != animate {

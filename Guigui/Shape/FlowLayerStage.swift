@@ -12,11 +12,11 @@ struct FlowLayerStage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(focused.map { labels[$0] } ?? "五层流盘").font(.headline)
+                Text(focused.map { labels[$0] } ?? "五层流盘").font(GuiguiType.text(.headline, emphasis: true))
                 Spacer()
                 if focused != nil {
                     Button("返回五窗") { focused = nil }
-                        .font(.subheadline).frame(minHeight: 44)
+                        .font(GuiguiType.text(.subheadline)).frame(minHeight: 44)
                         .accessibilityIdentifier("shape.flow.overview")
                 }
             }
@@ -80,14 +80,14 @@ private struct FlowSliceView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
-                Text(detail ? "单层轨迹" : label).font(.subheadline.weight(.medium))
+                Text(detail ? "单层轨迹" : label).font(GuiguiType.text(.subheadline, emphasis: true))
                 Spacer()
-                Text(pillar).font(.caption).foregroundStyle(.secondary)
+                Text(pillar).font(GuiguiType.text(.caption)).foregroundStyle(.secondary)
                 if !detail { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary) }
             }
             ZStack {
                 if pillar == "未起运" {
-                    Text("尚未起运").font(.caption).foregroundStyle(.secondary)
+                    Text("尚未起运").font(GuiguiType.text(.caption)).foregroundStyle(.secondary)
                 } else if let snapshot = ready {
                     TimelineView(.animation(minimumInterval: detail ? 1.0/18.0 : 1, paused: reduceMotion || phase != .active || !detail)) { timeline in
                         Canvas { context, size in
@@ -98,7 +98,7 @@ private struct FlowSliceView: View {
                     }
                     .accessibilityHidden(true)
                 } else if let problem, loadedKey == key {
-                    Text(problem).font(.caption).foregroundStyle(.secondary)
+                    Text(problem).font(GuiguiType.text(.caption)).foregroundStyle(.secondary)
                 } else {
                     ProgressView().controlSize(.small)
                 }
@@ -113,19 +113,19 @@ private struct FlowSliceView: View {
                     rotation.height += value.translation.height
                 }, including: detail ? .all : .none)
             if detail, let snapshot = ready {
-                Text("干支作用").font(.subheadline.weight(.semibold))
+                Text("干支作用").font(GuiguiType.text(.subheadline, emphasis: true))
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(Array(snapshot.links.enumerated()), id: \.offset) { _, link in
                         HStack(spacing: 6) {
                             Circle().fill(flowColor(link.element)).frame(width: 7, height: 7)
                             Text(link.source + " → 本命" + link.target + "（" + link.relation + "）")
-                                .font(.footnote)
+                                .font(GuiguiType.text(.footnote))
                         }
                     }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("shape.flow.links")
-                Text("菱形为流层起点，圆圈为本命落点。").font(.caption).foregroundStyle(.secondary)
+                Text("菱形为流层起点，圆圈为本命落点。").font(GuiguiType.text(.caption)).foregroundStyle(.secondary)
             }
         }
         .padding(detail ? 14 : 9)

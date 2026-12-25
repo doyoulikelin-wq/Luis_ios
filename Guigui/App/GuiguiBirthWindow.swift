@@ -44,7 +44,7 @@ struct GuiguiBirthWindow: View {
                                         Task { await store.loadBirthDetails() }
                                     }
                                 } else {
-                                    Text("正在读取生辰资料…").foregroundStyle(GuiguiStyle.secondary)
+                                    Text("正在读取生辰资料…").font(GuiguiType.text(.body)).foregroundStyle(GuiguiStyle.secondary)
                                 }
                             } else if store.canDisplayChart, let profile = store.profile {
                                 if let details = store.birthDetails {
@@ -76,7 +76,7 @@ struct GuiguiBirthWindow: View {
                                 } else if let issue = store.birthDetailsIssue {
                                     messageState(issue, action: "重新排盘") { Task { await store.loadBirthDetails() } }
                                 } else {
-                                    Text("正在整理命盘…").foregroundStyle(GuiguiStyle.secondary)
+                                    Text("正在整理命盘…").font(GuiguiType.text(.body)).foregroundStyle(GuiguiStyle.secondary)
                                 }
                             } else {
                                 messageState(store.needsBirthInfo, action: "填写生辰资料", perform: onEdit)
@@ -108,7 +108,7 @@ struct GuiguiBirthWindow: View {
         let explanation = "日主是你出生日的天干。你的日干是\(day.stem)，属\(polarity)\(day.stemElement)。排盘以它为参照，判断其他干支对应哪些十神。"
         let question = "我的日主是\(dayName)，请结合我的月柱，讲讲这张命盘可以怎样从日主开始读。"
         return VStack(alignment: .leading, spacing: 10) {
-            Text("日主 · " + dayName).font(.title3.weight(.semibold))
+            Text("日主 · " + dayName).font(GuiguiType.text(.title3, emphasis: true))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($dayMasterFocused)
                 .accessibilityIdentifier("birth.dayMaster.title")
@@ -118,19 +118,23 @@ struct GuiguiBirthWindow: View {
                     .foregroundStyle(GuiguiStyle.secondary)
             }
             if !store.canReadBirth {
-                Button("补全经度后问癸癸", action: onEdit).frame(minHeight: 44)
+                Button("补全经度后问癸癸", action: onEdit).font(GuiguiType.text(.body)).frame(minHeight: 44)
             } else if let onAsk {
                 Button {
                     onAsk(question)
                 } label: {
-                    Label("问癸癸", systemImage: "bubble.left").font(.headline)
-                        .frame(minHeight: 44)
+                    Label {
+                        Text("问癸癸").font(GuiguiType.text(.headline, emphasis: true))
+                    } icon: {
+                        Image(systemName: "bubble.left").font(.headline)
+                    }
+                    .frame(minHeight: 44)
                 }
                 .disabled(store.sending || store.loadingMessages)
                 .accessibilityIdentifier("birth.dayMaster.ask")
             }
         }
-        .font(.body)
+        .font(GuiguiType.text(.body))
         .fixedSize(horizontal: false, vertical: true)
         .padding(15)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -140,17 +144,18 @@ struct GuiguiBirthWindow: View {
     private var navigation: some View {
         HStack {
             Button("返回", action: onBack ?? onChat)
+                .font(GuiguiType.text(.body))
                 .foregroundStyle(GuiguiStyle.secondary)
                 .accessibilityLabel(onBack == nil ? "返回聊天" : "返回首页")
             Spacer()
-            Text("我的命盘").font(.headline).accessibilityAddTraits(.isHeader)
+            Text("我的命盘").font(GuiguiType.text(.headline, emphasis: true)).accessibilityAddTraits(.isHeader)
             Spacer()
             Button("编辑", action: onEdit)
+                .font(GuiguiType.text(.body))
                 .accessibilityLabel("编辑生辰资料")
                 .accessibilityIdentifier("birth.edit")
                 .disabled(!store.profileLoaded)
         }
-        .font(.body)
         .buttonStyle(.plain)
         .frame(minHeight: 44)
         .padding(.horizontal, 22)
@@ -163,7 +168,7 @@ struct GuiguiBirthWindow: View {
                 Button { page = item } label: {
                     VStack(alignment: .leading, spacing: 7) {
                         Text(item.rawValue)
-                            .font(.subheadline.weight(selected ? .semibold : .regular))
+                            .font(GuiguiType.text(.subheadline, emphasis: selected))
                             .foregroundStyle(selected ? GuiguiStyle.ivory : GuiguiStyle.secondary)
                         Rectangle().fill(selected ? GuiguiStyle.ivory : .clear).frame(height: 2)
                     }
@@ -187,24 +192,24 @@ struct GuiguiBirthWindow: View {
         let zodiac = info.zodiac.isEmpty ? "" : "生肖" + info.zodiac
         return VStack(alignment: .leading, spacing: 7) {
             Text(store.session?.username ?? "我的命盘")
-                .font(.largeTitle.weight(.medium))
+                .font(GuiguiType.text(.largeTitle, emphasis: true))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             Text([zodiac, gender, info.age, info.nominalAge].filter { !$0.isEmpty }.joined(separator: "  ·  "))
-                .font(.subheadline)
+                .font(GuiguiType.text(.subheadline))
                 .foregroundStyle(GuiguiStyle.secondary)
             if page == .pillars {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("公历  " + info.solar)
                     BirthPalette.notation("农历  " + [info.lunar, info.designation].filter { !$0.isEmpty }.joined(separator: "  "))
                 }
-                .font(.footnote)
+                .font(GuiguiType.text(.footnote))
                 .foregroundStyle(GuiguiStyle.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             }
             if !profile.hour_known {
                 Text("出生时辰未填，三柱按当日白天列示。若生于交节前后或晚子时，排盘可能有变。")
-                    .font(.footnote).foregroundStyle(GuiguiStyle.secondary)
+                    .font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.secondary)
                     .accessibilityIdentifier("birth.unknownHour")
             }
         }
@@ -269,7 +274,7 @@ struct GuiguiBirthWindow: View {
             .accessibilityIdentifier("birth.chat")
             Button("回到聊天", action: onChat)
                 .buttonStyle(.plain)
-                .font(.headline)
+                .font(GuiguiType.text(.headline, emphasis: true))
                 .frame(minHeight: 44)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -277,8 +282,8 @@ struct GuiguiBirthWindow: View {
 
     private func messageState(_ description: String, action: String, perform: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(description).foregroundStyle(GuiguiStyle.secondary)
-            Button(action, action: perform).font(.headline).buttonStyle(.plain).frame(minHeight: 44)
+            Text(description).font(GuiguiType.text(.body)).foregroundStyle(GuiguiStyle.secondary)
+            Button(action, action: perform).font(GuiguiType.text(.headline, emphasis: true)).buttonStyle(.plain).frame(minHeight: 44)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -301,33 +306,33 @@ struct ShapeNatalChartPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: summary ? 4 : 9) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("本命排盘").font(ShapeInk.song(18).weight(.semibold)).tracking(1)
+                Text("本命排盘").font(GuiguiType.font(18, emphasis: true)).tracking(1)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("shape.natal.chart.title")
                 if let solar = store.birthDetails?.overview.solar, !solar.isEmpty, store.canDisplayChart {
                     Spacer(minLength: 0)
                     Text("公历  " + solar)
-                        .font(ShapeInk.song(13).monospacedDigit()).foregroundStyle(ShapeInk.secondary)
+                        .font(GuiguiType.font(13).monospacedDigit()).foregroundStyle(ShapeInk.secondary)
                 }
             }
             if !store.profileLoaded {
                 if attemptedProfile, let issue = store.profileLoadIssue { failure(issue) }
-                else { ProgressView("正在读取生辰资料").font(.footnote) }
+                else { ProgressView("正在读取生辰资料").font(GuiguiType.text(.footnote)) }
             } else if store.canDisplayChart, let profile = store.profile {
                 if let details = store.birthDetails {
                     if !profile.hour_known {
-                        Text("出生时辰未填，时柱待定。").font(.footnote).foregroundStyle(ShapeInk.secondary)
+                        Text("出生时辰未填，时柱待定。").font(GuiguiType.text(.footnote)).foregroundStyle(ShapeInk.secondary)
                     }
                     BirthPillarTable(pillars: details.pillars, availableWidth: width, compact: true, summary: summary)
                         .accessibilityIdentifier("shape.natal.chart.table")
                 } else if let issue = store.birthDetailsIssue {
                     failure(issue)
                 } else {
-                    ProgressView("正在整理命盘").font(.footnote)
+                    ProgressView("正在整理命盘").font(GuiguiType.text(.footnote))
                 }
             } else {
                 Text("填写生辰资料后可查看本命排盘。")
-                    .font(.footnote).foregroundStyle(ShapeInk.secondary)
+                    .font(GuiguiType.text(.footnote)).foregroundStyle(ShapeInk.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -344,9 +349,9 @@ struct ShapeNatalChartPanel: View {
 
     private func failure(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(message).font(.footnote).foregroundStyle(ShapeInk.secondary)
+            Text(message).font(GuiguiType.text(.footnote)).foregroundStyle(ShapeInk.secondary)
             Button("重新载入排盘") { retry += 1 }
-                .font(.subheadline).frame(minHeight: 44)
+                .font(GuiguiType.text(.subheadline)).frame(minHeight: 44)
                 .accessibilityIdentifier("shape.chart.retry")
         }
     }
@@ -423,7 +428,7 @@ private struct BirthLedger: View {
         VStack(alignment: .leading, spacing: 0) {
             if let title {
                 Text(title)
-                    .font(.title3.weight(.semibold))
+                    .font(GuiguiType.text(.title3, emphasis: true))
                     .accessibilityAddTraits(.isHeader)
                     .padding(.bottom, 11)
             }
@@ -434,16 +439,16 @@ private struct BirthLedger: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
                     : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
                 layout {
-                    Text(entry.label).font(.subheadline).foregroundStyle(GuiguiStyle.secondary)
+                    Text(entry.label).font(GuiguiType.text(.subheadline)).foregroundStyle(GuiguiStyle.secondary)
                         .frame(width: typeSize.isAccessibilitySize ? nil : labelWidth, alignment: .leading)
                     let value = entry.colorNotation ? BirthPalette.notation(entry.value) : Text(verbatim: entry.value)
-                    value.font(.body).frame(maxWidth: .infinity, alignment: .leading)
+                    value.font(GuiguiType.text(.body)).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.vertical, 10)
                 .accessibilityElement(children: .combine)
             }
             if let note {
-                Text(note).font(.footnote).foregroundStyle(GuiguiStyle.secondary).padding(.top, 6)
+                Text(note).font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.secondary).padding(.top, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -460,7 +465,7 @@ private struct BirthPillarTable: View {
     @ScaledMetric(relativeTo: .footnote) private var minimumColumn: CGFloat = 55
     private let headings = ["年柱", "月柱", "日柱", "时柱"]
     private var labelColor: Color { compact ? ShapeInk.secondary : GuiguiStyle.secondary }
-    private var labelFont: Font { compact ? ShapeInk.song(13) : .footnote }
+    private var labelFont: Font { compact ? GuiguiType.font(13) : GuiguiType.text(.footnote) }
 
     var body: some View {
         let column = max(minimumColumn, (availableWidth - labelWidth) / 4)
@@ -472,7 +477,9 @@ private struct BirthPillarTable: View {
                         .foregroundStyle(labelColor)
                         .frame(width: labelWidth, alignment: .leading)
                     ForEach(headings, id: \.self) { heading in
-                        Text(heading).font(compact ? ShapeInk.song(15) : .subheadline.weight(.medium)).frame(width: column)
+                        Text(heading)
+                            .font(compact ? GuiguiType.font(15, emphasis: true) : GuiguiType.text(.subheadline, emphasis: true))
+                            .frame(width: column)
                     }
                 }
                 .padding(.vertical, summary ? 4 : 9)
@@ -515,7 +522,7 @@ private struct BirthPillarTable: View {
                     .accessibilityIdentifier(row == .spirits ? "birth.spirits" : "birth.row." + row.rawValue)
                 }
             }
-            .font(.subheadline)
+            .font(GuiguiType.text(.subheadline))
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
@@ -554,13 +561,14 @@ private struct BirthPillarTable: View {
         if let p = pillar {
             switch row {
             case .main where compact:
-                Text(p.mainStar).font(ShapeInk.song(15))
+                Text(p.mainStar).font(GuiguiType.font(15))
             case .stem, .branch:
                 let glyph = row == .stem ? p.stem : p.branch
                 let element = row == .stem ? p.stemElement : p.branchElement
                 VStack(spacing: 0) {
-                    Text(glyph).font(compact ? ShapeInk.song(summary ? 22 : 25).weight(.medium) : .title.weight(.medium))
-                    if !summary { Text(element).font(compact ? ShapeInk.song(11) : .caption2) }
+                    Text(glyph).font(compact ? GuiguiType.font(summary ? 22 : 25, emphasis: true)
+                                                 : GuiguiType.text(.title, emphasis: true))
+                    if !summary { Text(element).font(compact ? GuiguiType.font(11) : GuiguiType.text(.caption2)) }
                 }
                 .foregroundStyle(compact ? ShapeInk.paper : BirthPalette.element(element))
             case .hidden, .stars:
@@ -573,7 +581,7 @@ private struct BirthPillarTable: View {
                         }
                     }
                 }
-                .font(compact ? ShapeInk.song(15) : .subheadline)
+                .font(compact ? GuiguiType.font(15) : GuiguiType.text(.subheadline))
             case .spirits:
                 VStack(spacing: 3) {
                     if p.spirits.isEmpty { Text("无") }

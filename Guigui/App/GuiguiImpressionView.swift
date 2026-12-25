@@ -44,17 +44,23 @@ struct GuiguiImpressionView: View {
                 } else if let issue = model.error {
                     ScrollView {
                         retainedDrafts.padding(.horizontal, 20)
-                        ContentUnavailableView("暂时没能打开", systemImage: "envelope",
-                                               description: Text(issue))
+                        ContentUnavailableView {
+                            Label {
+                                Text("暂时没能打开").font(GuiguiType.text(.title2, emphasis: true))
+                            } icon: { Image(systemName: "envelope") }
+                        } description: {
+                            Text(issue).font(GuiguiType.text(.body))
+                        }
                     }
                 } else {
-                    ProgressView("正在打开…")
+                    ProgressView { Text("正在打开…").font(GuiguiType.text(.body)) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { scenery }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarBackground(Ink.paper, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") {
@@ -65,6 +71,7 @@ struct GuiguiImpressionView: View {
                             discarding = true
                         }
                     }
+                    .font(GuiguiType.text(.body))
                     .disabled(model.busy && model.page != nil)
                     .accessibilityIdentifier("impression.close")
                 }
@@ -101,6 +108,7 @@ struct GuiguiImpressionView: View {
                 ProgressView()
             } else if writing != nil {
                 Button("收起键盘") { writing = nil }
+                    .font(GuiguiType.text(.body))
                     .accessibilityIdentifier("impression.keyboard.dismiss")
             }
         }
@@ -108,7 +116,7 @@ struct GuiguiImpressionView: View {
 
     private var scenery: some View {
         ZStack(alignment: .top) {
-            Ink.paper
+            Ink.paper.ignoresSafeArea()
             GeometryReader { size in
                 let ridge = Image(decorative: "RippleNight").resizable().scaledToFill()
                     .frame(width: size.size.width, height: size.size.height, alignment: .top)
@@ -119,20 +127,20 @@ struct GuiguiImpressionView: View {
             .opacity(0.16)
             .mask(LinearGradient(colors: [.clear, .black, .clear], startPoint: .top, endPoint: .bottom))
         }
-        .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
 
     private var letterhead: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Text("癸").font(.custom("GuiguiInkSong-Regular", size: 14))
+                    Text("癸").font(GuiguiType.font(14))
                         .padding(3).overlay(RoundedRectangle(cornerRadius: 4).stroke())
                         .foregroundStyle(Ink.mark).accessibilityHidden(true)
-                    Text("写给你").font(.footnote).tracking(2).foregroundStyle(Ink.secondary)
+                    Text("写给你").font(GuiguiType.text(.footnote)).tracking(2).foregroundStyle(Ink.secondary)
                 }
-                Text("癸癸眼中的我").font(.custom("GuiguiInkSong-Regular", size: 25, relativeTo: .title2))
-                    .fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+                Text("癸癸眼中的我").font(GuiguiType.font(25, emphasis: true, relativeTo: .title2))
+                    .accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 0)
             GuiguiCharacterView(controller: character).frame(width: 68, height: 74)
@@ -192,14 +200,15 @@ struct GuiguiImpressionView: View {
     private var retainedDrafts: some View {
         ForEach(unsent, id: \.self) { text in
             VStack(alignment: .leading, spacing: 8) {
-                Text("问题已更新，这段话没有发出").font(.subheadline.weight(.medium))
+                Text("问题已更新，这段话没有发出").font(GuiguiType.text(.subheadline, emphasis: true))
                     .foregroundStyle(Ink.mark)
-                Text(verbatim: text).textSelection(.enabled)
+                Text(verbatim: text).font(GuiguiType.text(.body)).textSelection(.enabled)
                     .accessibilityIdentifier("impression.unsent")
                 HStack {
-                    Text("长按文字可复制").font(.footnote).foregroundStyle(Ink.secondary)
+                    Text("长按文字可复制").font(GuiguiType.text(.footnote)).foregroundStyle(Ink.secondary)
                     Spacer()
                     Button("清除") { unsent.removeAll { $0 == text } }
+                        .font(GuiguiType.text(.body))
                         .buttonStyle(LetterLink()).accessibilityIdentifier("impression.unsent.clear")
                 }
             }
@@ -210,7 +219,7 @@ struct GuiguiImpressionView: View {
 
     @ViewBuilder private var failure: some View {
         if let issue = model.error {
-            Text(issue).font(.callout).foregroundStyle(.red)
+            Text(issue).font(GuiguiType.text(.callout)).foregroundStyle(GuiguiStyle.errorText)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding().background(Ink.paper)
                 .accessibilityIdentifier("impression.error")
@@ -220,7 +229,7 @@ struct GuiguiImpressionView: View {
     private func impression(_ note: ImpressionNote) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(note.confirmed ? "你确认过的" : "我的一个猜想")
-                .font(.subheadline.weight(.medium)).foregroundStyle(Ink.mark)
+                .font(GuiguiType.text(.subheadline, emphasis: true)).foregroundStyle(Ink.mark)
             Text(verbatim: note.text).font(Ink.letter).lineSpacing(6)
                 .textSelection(.enabled).accessibilityIdentifier("impression.note")
             let layout = typeSize >= .xLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
@@ -247,10 +256,10 @@ struct GuiguiImpressionView: View {
                     .foregroundStyle(Ink.secondary).accessibilityIdentifier("impression.dismiss")
                 }
             }
-            .font(.footnote.weight(.medium)).buttonStyle(LetterLink())
+            .font(GuiguiType.text(.footnote, emphasis: true)).buttonStyle(LetterLink())
             if sourceShown {
                 Text(verbatim: "「" + note.source + "」")
-                    .font(.callout).lineSpacing(4).textSelection(.enabled)
+                    .font(GuiguiType.text(.callout)).lineSpacing(4).textSelection(.enabled)
                     .padding(.leading, 12)
                     .overlay(alignment: .leading) { Rectangle().fill(Ink.mark).frame(width: 2) }
                     .accessibilityIdentifier("impression.quote")
@@ -266,14 +275,18 @@ struct GuiguiImpressionView: View {
 
     private func questionCard(_ question: ImpressionQuestion) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("今天想多了解你一点", systemImage: "sparkle")
-                .font(.subheadline.weight(.medium)).foregroundStyle(Ink.mark)
-                .opacity(writing == .draft ? 0 : 1)
-            Text(verbatim: question.text).font(.body.weight(.medium)).lineSpacing(4)
+            Label {
+                Text("今天想多了解你一点").font(GuiguiType.text(.subheadline, emphasis: true))
+            } icon: {
+                Image(systemName: "sparkle").font(.subheadline.weight(.medium))
+            }
+            .foregroundStyle(Ink.mark)
+            .opacity(writing == .draft ? 0 : 1)
+            Text(verbatim: question.text).font(GuiguiType.text(.body, emphasis: true)).lineSpacing(4)
                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("impression.question")
             choices(question.choices, id: question.id)
             if let issue = model.error {
-                Text(issue).font(.callout).foregroundStyle(.red)
+                Text(issue).font(GuiguiType.text(.callout)).foregroundStyle(GuiguiStyle.errorText)
                     .accessibilityIdentifier("impression.error")
             }
             input($draft, field: .draft) { submit("answer", id: question.id, value: $0) }
@@ -285,7 +298,7 @@ struct GuiguiImpressionView: View {
                 Spacer(minLength: 10)
                 stop
             }
-            .font(.subheadline).buttonStyle(LetterLink())
+            .font(GuiguiType.text(.subheadline)).buttonStyle(LetterLink())
         }
         .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 5)
         .background(Ink.card, in: RoundedRectangle(cornerRadius: 20))
@@ -303,11 +316,11 @@ struct GuiguiImpressionView: View {
                     submit("answer", id: id, value: choice)
                 } label: {
                     HStack(spacing: 10) {
-                        Text(verbatim: choice).multilineTextAlignment(.leading)
+                        Text(verbatim: choice).font(GuiguiType.text(.callout)).multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                         Image(systemName: selected ? "checkmark" : "chevron.right").font(.footnote.weight(.medium))
                     }
-                    .font(.callout).padding(.horizontal, 13).padding(.vertical, 9)
+                    .padding(.horizontal, 13).padding(.vertical, 9)
                     .frame(minHeight: 46).foregroundStyle(selected ? Ink.paper : Ink.action)
                     .background(selected ? Ink.action : Ink.wash, in: RoundedRectangle(cornerRadius: 12))
                     .contentShape(Rectangle())
@@ -325,8 +338,8 @@ struct GuiguiImpressionView: View {
         let valid = (1...160).contains(length)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .bottom, spacing: 6) {
-                TextField("用自己的话说", text: text, axis: .vertical)
-                    .font(.body).lineLimit(1...5).focused($writing, equals: field)
+                TextField(guiguiPrompt: "用自己的话说", text: text, axis: .vertical)
+                    .font(GuiguiType.text(.body)).lineLimit(1...5).focused($writing, equals: field)
                     .padding(.vertical, 12).padding(.leading, 13)
                     .accessibilityIdentifier("impression.input")
                 Button { save(value) } label: {
@@ -343,7 +356,7 @@ struct GuiguiImpressionView: View {
             .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(writing == field ? Ink.action : GuiguiStyle.line.opacity(0.65)) }
             if length > 160 {
                 Text("最多写 160 个字，还要精简 \(length - 160) 个字。")
-                    .font(.footnote).foregroundStyle(.red)
+                    .font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.errorText)
             }
         }
     }
@@ -369,23 +382,28 @@ struct GuiguiImpressionView: View {
                         feedback = nil
                         activeQuestion = question.id
                     } label: {
-                        Label(feedback == nil ? "继续今天的小问题" : "再聊一题", systemImage: "arrow.right")
-                            .font(.callout.weight(.medium)).padding(.horizontal, 17)
-                            .frame(minHeight: 46).foregroundStyle(Ink.paper).background(Ink.action, in: Capsule())
+                        Label {
+                            Text(feedback == nil ? "继续今天的小问题" : "再聊一题")
+                                .font(GuiguiType.text(.callout, emphasis: true))
+                        } icon: {
+                            Image(systemName: "arrow.right").font(.callout.weight(.medium))
+                        }
+                        .padding(.horizontal, 17)
+                        .frame(minHeight: 46).foregroundStyle(Ink.paper).background(Ink.action, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier(feedback == nil ? "impression.resume" : "impression.next")
-                    stop.font(.subheadline).buttonStyle(LetterLink())
+                    stop.font(GuiguiType.text(.subheadline)).buttonStyle(LetterLink())
                 }
             } else if feedback == nil {
-                Text("今天就聊到这里。").font(.callout).foregroundStyle(Ink.secondary)
+                Text("今天就聊到这里。").font(GuiguiType.text(.callout)).foregroundStyle(Ink.secondary)
             }
         }
     }
 
     private func pastAnswers(_ answers: [ImpressionAnswer]) -> some View {
         LazyVStack(alignment: .leading, spacing: 0) {
-            Text("你告诉我的").font(.subheadline.weight(.semibold))
+            Text("你告诉我的").font(GuiguiType.text(.subheadline, emphasis: true))
                 .foregroundStyle(Ink.mark).accessibilityAddTraits(.isHeader).padding(.bottom, 8)
             ForEach(answers, id: \.id) { answer in
                 Divider()
@@ -394,11 +412,11 @@ struct GuiguiImpressionView: View {
                 } label: {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(verbatim: answer.text).font(.footnote).foregroundStyle(Ink.secondary)
-                            Text(verbatim: answer.answer).font(.body).foregroundStyle(Ink.text)
+                            Text(verbatim: answer.text).font(GuiguiType.text(.footnote)).foregroundStyle(Ink.secondary)
+                            Text(verbatim: answer.answer).font(GuiguiType.text(.body)).foregroundStyle(Ink.text)
                         }
                         Spacer(minLength: 0)
-                        Image(systemName: "pencil").foregroundStyle(Ink.action)
+                        Image(systemName: "pencil").font(.body).foregroundStyle(Ink.action)
                     }
                     .multilineTextAlignment(.leading).padding(.vertical, 14)
                     .frame(minHeight: 44).contentShape(Rectangle())
@@ -433,6 +451,7 @@ struct GuiguiImpressionView: View {
                             writing = nil
                             forgettingAnswer = true
                         }
+                        .font(GuiguiType.text(.body))
                         .frame(minHeight: 44).accessibilityIdentifier("impression.forget")
                         .alert("忘掉这条回答？", isPresented: $forgettingAnswer) {
                             Button("保留", role: .cancel) {}
@@ -448,8 +467,9 @@ struct GuiguiImpressionView: View {
         }
         .background { scenery }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("改一改")
-        .navigationBarTitleDisplayMode(.inline)
+        .guiguiInlineTitle("改一改")
+        .toolbarBackground(Ink.paper, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .navigationBarBackButtonHidden(model.busy)
         .toolbar { editingTools }
         .safeAreaInset(edge: .bottom) { failure }
@@ -506,7 +526,7 @@ private enum Ink {
     static let secondary = GuiguiStyle.adaptive(day.secondary, night.secondary)
     static let action = GuiguiStyle.adaptive(day.send, night.send)
     static let mark = GuiguiStyle.adaptive(day.tint, night.tint)
-    static let letter = Font.custom("GuiguiInkSong-Regular", size: 19, relativeTo: .body)
+    static var letter: Font { GuiguiType.font(19) }
 }
 
 private struct LetterLink: ButtonStyle {

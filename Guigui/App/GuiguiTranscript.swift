@@ -36,7 +36,7 @@ struct GuiguiTranscript: View {
                         Button("查看更早的消息") {
                             firstVisibleIndex = max(0, start - Self.historyPageSize)
                         }
-                        .font(.footnote).foregroundStyle(ChatInk.secondary)
+                        .font(GuiguiType.text(.footnote)).foregroundStyle(ChatInk.secondary)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .accessibilityIdentifier("chat.earlier")
                     }
@@ -72,7 +72,8 @@ struct GuiguiTranscript: View {
             .coordinateSpace(name: "transcript")
             .scrollDismissesKeyboard(.interactively)
             .modifier(GuiguiFollowScroll(proxy: proxy, follows: $followsBottom, nearBottom: $nearBottom,
-                                         request: scrollRequest, stream: store.streaming))
+                                         request: scrollRequest, stream: store.streaming,
+                                         endsInReply: !store.sending && store.messages.last?.role == "assistant"))
             .accessibilityHidden(covered)
             .onChange(of: followsBottom) { _, follows in
                 if follows && !nearBottom { requestScrollIfFollowing() }
@@ -117,22 +118,26 @@ struct GuiguiTranscript: View {
             ChatMessagePhotos(message: message, token: store.session?.token, viewportHeight: height)
             if !message.content.isEmpty {
                 Text(verbatim: message.content)
-                    .font(.body).lineSpacing(4).textSelection(.enabled)
+                    .font(GuiguiType.text(.body)).lineSpacing(4).textSelection(.enabled)
                     .modifier(RenliBubble(outgoing: true))
                     .frame(maxWidth: limit, alignment: .trailing)
             }
             if let ref = message.shape_context, !ref.isRipple || ref.mode == "explicit" {
                 let tag = store.accepts(ref) ? ref.label : ref.label + " · 资料已更改"
                 if ref.isRipple {
-                    Text(tag).font(.footnote).foregroundStyle(ChatInk.secondary)
+                    Text(tag).font(GuiguiType.text(.footnote)).foregroundStyle(ChatInk.secondary)
                         .padding(.horizontal, 12).padding(.vertical, 7)
                         .background(ChatInk.field, in: RoundedRectangle(cornerRadius: 13))
                         .accessibilityIdentifier("chat.ripple.reading")
                 } else {
                     Button { onShape(ref) } label: {
-                        Label(tag, systemImage: "sparkles").font(.footnote)
-                            .padding(.horizontal, 12).frame(minHeight: 44)
-                            .background(ChatInk.field, in: RoundedRectangle(cornerRadius: 13))
+                        Label {
+                            Text(tag).font(GuiguiType.text(.footnote))
+                        } icon: {
+                            Image(systemName: "sparkles").font(.footnote)
+                        }
+                        .padding(.horizontal, 12).frame(minHeight: 44)
+                        .background(ChatInk.field, in: RoundedRectangle(cornerRadius: 13))
                     }
                     .disabled(!store.accepts(ref))
                     .accessibilityIdentifier("chat.shape.open." + message.id)
@@ -155,10 +160,10 @@ struct GuiguiTranscript: View {
                 if message.id == store.impressions.preview?.inviteID {
                     Button(action: onImpressions) {
                         HStack(spacing: 10) {
-                            Image(systemName: "sparkles")
+                            Image(systemName: "sparkles").font(.body)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("癸癸眼中的我").font(.subheadline.weight(.medium))
-                                Text("有个猜想，想让你看看").font(.footnote).foregroundStyle(ChatInk.secondary)
+                                Text("癸癸眼中的我").font(GuiguiType.text(.subheadline, emphasis: true))
+                                Text("有个猜想，想让你看看").font(GuiguiType.text(.footnote)).foregroundStyle(ChatInk.secondary)
                             }
                             Image(systemName: "chevron.right").font(.caption)
                         }
@@ -286,7 +291,6 @@ private struct RenliReply: View {
             VStack(alignment: .leading, spacing: 0) {
                 if !text.isEmpty {
                     GuiguiAnswerText(text: text, streaming: streaming)
-                        .font(.body)
                         .accessibilityIdentifier(streaming ? "chat.partial" : "chat.answer." + id)
                 }
                 if professional {
@@ -310,8 +314,8 @@ private struct RenliReply: View {
 struct GuiguiTianjiEntry: View {
     var body: some View {
         HStack(spacing: 9) {
-            Image(systemName: "sparkle").accessibilityHidden(true)
-            Text("详细推演").font(.subheadline.weight(.semibold))
+            Image(systemName: "sparkle").font(.body).accessibilityHidden(true)
+            Text("详细推演").font(GuiguiType.text(.subheadline, emphasis: true))
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
         }
@@ -326,6 +330,8 @@ private struct GuiguiFollowScroll: ViewModifier {
     @Binding var nearBottom: Bool
     let request: UInt
     let stream: GuiguiStreamingText
+    let endsInReply: Bool
+    @Environment(\.guiguiFontRevision) private var fontRevision
     @State private var legacyRevision: UInt = 0
     @State private var userScrolling = false
 
@@ -347,6 +353,10 @@ private struct GuiguiFollowScroll: ViewModifier {
                 })
                 .onReceive(stream.$text.dropFirst()) { _ in
                     if follows && !userScrolling { legacyRevision &+= 1 }
+                }
+                .onChange(of: fontRevision) { _, _ in
+                    // A finished reply can reflow without another stream update on iOS 17.
+                    if endsInReply && follows && !userScrolling { legacyRevision &+= 1 }
                 }
                 .onChange(of: request) { _, _ in legacyRevision &+= 1 }
                 .task(id: legacyRevision) {
@@ -492,7 +502,8 @@ struct GuiguiAnswerText: View {
                 if star {
                     StarParagraph(text: parts[i], answer: textForCopy)
                 } else {
-                    Text(verbatim: parts[i]).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: parts[i]).font(GuiguiType.text(.body))
+                        .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -515,11 +526,13 @@ private struct StarParagraph: UIViewRepresentable {
     let answer: String
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.guiguiFontRevision) private var fontRevision
 
     final class Selectable: UITextView, UITextViewDelegate {
         var answer = ""
         var renderedSize: DynamicTypeSize?
         var renderedScheme: ColorScheme?
+        var renderedFontRevision: Int?
 
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange,
                       suggestedActions: [UIMenuElement]) -> UIMenu? {
@@ -545,7 +558,11 @@ private struct StarParagraph: UIViewRepresentable {
 
     func updateUIView(_ view: Selectable, context: Context) {
         view.answer = answer
-        guard view.text != text || view.renderedSize != typeSize || view.renderedScheme != scheme else { return }
+        let sameText = view.text == text
+        let fontChanged = view.renderedFontRevision != fontRevision || view.renderedSize != typeSize
+        guard !sameText || fontChanged || view.renderedScheme != scheme else { return }
+        let selection = sameText ? view.selectedRange : nil
+        view.renderedFontRevision = fontRevision
         view.renderedSize = typeSize
         view.renderedScheme = scheme
         let palette = InkChatPalette(star: true, dark: scheme == .dark)
@@ -553,7 +570,7 @@ private struct StarParagraph: UIViewRepresentable {
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 6
         let content = NSMutableAttributedString(string: text, attributes: [
-            .font: GuiguiKai.uiFont(17),
+            .font: GuiguiType.uiFont(17),
             .foregroundColor: UIColor(palette.ink),
             .paragraphStyle: style
         ])
@@ -564,6 +581,8 @@ private struct StarParagraph: UIViewRepresentable {
             }
         }
         view.attributedText = content
+        if let selection, selection.length > 0 { view.selectedRange = selection }
+        if fontChanged { view.invalidateIntrinsicContentSize() }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: Selectable, context: Context) -> CGSize? {
@@ -590,16 +609,18 @@ struct GuiguiCitations: View {
                     ForEach(Array(citations.enumerated()), id: \.offset) { _, entry in
                         VStack(alignment: .leading, spacing: 3) {
                             Text("\(entry.title) · \(entry.chapter)")
+                                .font(GuiguiType.text(.footnote, emphasis: true))
                                 .foregroundStyle(ChatInk.secondary)
                             if !entry.isRule, let quote = entry.quote, !quote.isEmpty {
                                 Text("原文「\(quote)」")
+                                    .font(GuiguiType.text(.footnote))
                                     .foregroundStyle(ChatInk.ivory)
                                     .contextMenu {
                                         Button("复制原文") { UIPasteboard.general.string = quote }
                                     }
                             }
                         }
-                        .font(.footnote).textSelection(.enabled)
+                        .textSelection(.enabled)
                     }
                 }
                 if readingDetail, let detail {
@@ -635,8 +656,8 @@ struct GuiguiCitations: View {
     private func control(_ title: String, icon: String, isOpen: Binding<Bool>) -> some View {
         Button { isOpen.wrappedValue.toggle() } label: {
             HStack(spacing: 6) {
-                Image(systemName: icon)
-                Text(title)
+                Image(systemName: icon).font(.footnote)
+                Text(title).font(GuiguiType.text(.footnote))
                 Image(systemName: isOpen.wrappedValue ? "chevron.up" : "chevron.down").font(.caption2)
             }.padding(.horizontal, 11).padding(.vertical, 6)
             .background(ChatInk.field, in: Capsule())
@@ -644,7 +665,7 @@ struct GuiguiCitations: View {
             .frame(minHeight: hasDetail ? 44 : nil)
             .contentShape(Rectangle())
         }
-        .font(.footnote).foregroundStyle(ChatInk.ivory).buttonStyle(.plain)
+        .foregroundStyle(ChatInk.ivory).buttonStyle(.plain)
         .accessibilityLabel(Text(title))
         .accessibilityValue(isOpen.wrappedValue ? "已展开" : "已收起")
     }

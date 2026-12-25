@@ -198,7 +198,7 @@ struct GuiguiStarInscription: View {
 
     private func message(_ words: String, size: CGFloat, lines: Int, tight: Bool) -> some View {
         Text(verbatim: words)
-            .font(GuiguiKai.font(size))
+            .font(GuiguiType.font(size))
             .foregroundStyle(palette.question)
             .tracking(tight ? 0.3 : 0.6)
             .lineSpacing(tight ? 2 : 4)
@@ -210,7 +210,7 @@ struct GuiguiStarInscription: View {
     @ViewBuilder private func wordCount(_ question: String) -> some View {
         if !question.isEmpty {
             Text("\(question.count) 字")
-                .font(GuiguiKai.font(12))
+                .font(GuiguiType.font(12).monospacedDigit())
                 .foregroundStyle(palette.secondary)
                 .fixedSize()
         }
@@ -235,15 +235,15 @@ struct GuiguiStarInscription: View {
     private func indicators(citation: String, showReference: Bool) -> some View {
         HStack(spacing: 4) {
             if imageCount > 0 {
-                Image(systemName: imageCount > 1 ? "photo.stack" : "photo").accessibilityLabel("图片")
-                if imageCount > 1 { Text("\(imageCount)张").fixedSize() }
+                Image(systemName: imageCount > 1 ? "photo.stack" : "photo")
+                    .font(.footnote).accessibilityLabel("图片")
+                if imageCount > 1 { Text("\(imageCount)张").font(GuiguiType.font(13)).fixedSize() }
             }
             if !citation.isEmpty {
-                Image(systemName: "quote.opening").accessibilityLabel("引用")
-                if showReference { Text(verbatim: citation).lineLimit(1) }
+                Image(systemName: "quote.opening").font(.footnote).accessibilityLabel("引用")
+                if showReference { Text(verbatim: citation).font(GuiguiType.font(13)).lineLimit(1) }
             }
         }
-        .font(GuiguiKai.font(13))
         .foregroundStyle(palette.secondary)
     }
 }

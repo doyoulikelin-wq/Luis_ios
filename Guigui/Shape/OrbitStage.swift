@@ -3,6 +3,7 @@ import SceneKit
 
 // Geometry, chronological tail and camera motion adapted from TAONIQ-iOS ce4e260.
 struct OrbitStage: UIViewRepresentable {
+    @Environment(\.guiguiFontRevision) private var fontRevision
     let natal: [Double]
     let flow: [Double]
     let frameID: Int
@@ -14,6 +15,7 @@ struct OrbitStage: UIViewRepresentable {
     func makeUIView(context: Context) -> DualOrbitView { DualOrbitView() }
 
     func updateUIView(_ view: DualOrbitView, context: Context) {
+        view.updateTitles(revision: fontRevision)
         view.arrange(layout, flowOnly: flowOnly)
         view.update(natal: natal, flow: flow, revision: frameID)
         view.setMotion(active: isActive, reduced: reduceMotion)
@@ -176,6 +178,8 @@ final class DualOrbitView: UIView, UIGestureRecognizerDelegate {
     private let viewState = OrbitViewState()
     private let panes = [AccessibleOrbitView(), AccessibleOrbitView()]
     private let stack = UIStackView()
+    private var titles: [UILabel] = []
+    private var titleRevision: Int?
     private var cameras: [SCNNode] = []
     private var orbits: [SCNNode] = []
     private let recentFlow = SCNNode()
@@ -215,7 +219,7 @@ final class DualOrbitView: UIView, UIGestureRecognizerDelegate {
             stack.addArrangedSubview(panel)
             let label = UILabel()
             label.text = title
-            label.font = UIFont.preferredFont(forTextStyle: .subheadline)
+            titles.append(label)
             label.adjustsFontForContentSizeCategory = true
             label.textColor = UIColor(white: 0.88, alpha: 1)
             label.isAccessibilityElement = false
@@ -283,6 +287,14 @@ final class DualOrbitView: UIView, UIGestureRecognizerDelegate {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func updateTitles(revision: Int) {
+        guard titleRevision != revision else { return }
+        titleRevision = revision
+        for title in titles {
+            title.font = GuiguiType.uiFont(15, emphasis: true, relativeTo: .subheadline)
+        }
+    }
 
     func arrange(_ layout: OrbitLayout, flowOnly: Bool = false) {
         if stack.arrangedSubviews.first?.isHidden != flowOnly { stack.arrangedSubviews.first?.isHidden = flowOnly }

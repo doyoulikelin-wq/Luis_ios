@@ -1,10 +1,7 @@
-@font-face{
-  font-family:Song;src:url("GuiguiInkSong-Regular.ttf") format("truetype");font-display:swap;
-}
 :root{
   color-scheme:dark;
-  font:14px/1.35 "Guigui Natal UI","PingFang SC",-apple-system,sans-serif;
-  --serif:Song,"Songti SC",serif;
+  --text:"PingFang SC",sans-serif;
+  font:14px/1.35 var(--text);
   -webkit-text-size-adjust:100%;
   color:#e7e7e7;background:#0d0d0d url("shape-paper.png");
 }
@@ -22,7 +19,7 @@ button:focus-visible{outline:2px solid #ddd;outline-offset:-3px}
   margin:0 13px;align-items:center;border-bottom:1px solid #ffffff26;
 }
 #layers button{
-  font:500 16px var(--serif);letter-spacing:2px;padding-left:2px;color:#acacac;
+  font:500 16px var(--text);letter-spacing:2px;padding-left:2px;color:#acacac;
   position:relative;isolation:isolate;min-width:0;min-height:44px;
 }
 #layers button[aria-pressed=true]{color:#fafafa;font-weight:600}
@@ -60,9 +57,20 @@ canvas,#starMap{position:absolute;inset:0;display:block;width:100%;height:100%}
 #tools button{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   flex:0 0 auto;min-height:44px;min-width:44px;padding:0 7px;border-radius:8px;
-  font:500 15px var(--serif);color:#d0d0d0;white-space:nowrap;
+  font:500 15px var(--text);color:#d0d0d0;white-space:nowrap;
 }
 #layers button:active,#tools button:active{color:white}
+/* Only non-editable button and legend text gets a native ink mask. */
+.inked{position:relative;-webkit-text-fill-color:transparent}
+.inked::after{
+  content:"";position:absolute;pointer-events:none;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:100%;height:1.5em;background:currentColor;
+  -webkit-mask:var(--ink) center/100% 100% no-repeat;
+  mask:var(--ink) center/100% 100% no-repeat;
+}
+#layers .inked::after{width:calc(2em + 2px)}
+#legend b.inked{text-shadow:none}
+#legend b.inked::after{filter:drop-shadow(0 0 4px #000)}
 #tools svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
 #tools [id$="zoomOut"]{margin-left:auto}
 #tools [id$="zoomIn"] svg,#tools [id$="zoomOut"] svg,#tools [id$="reset"] svg{width:20px;height:20px}

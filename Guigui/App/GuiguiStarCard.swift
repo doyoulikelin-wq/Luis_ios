@@ -39,7 +39,6 @@ private struct StarPill: ViewModifier {
         let ink = InkChatPalette(star: true, dark: scheme == .dark)
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         content
-            .font(GuiguiKai.font(14))
             .foregroundStyle(ink.title)
             .padding(.vertical, 6).padding(.horizontal, 10)
             .frame(minWidth: 40, minHeight: 36)
@@ -56,8 +55,10 @@ extension View {
 
 struct StarFollowups: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     let turn: GuiguiStarTurn
     let onAsk: (String) -> Void
+    var inDetail = false
 
     private var suggestions: [String] {
         let topic = turn.topic
@@ -85,13 +86,18 @@ struct StarFollowups: View {
     var body: some View {
         let options = suggestions
         let question = turn.question?.content.trimmingCharacters(in: .whitespacesAndNewlines)
-        HStack(spacing: 8) {
+        let layout = inDetail && typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             ForEach(options.indices, id: \.self) { i in
                 let text = options[i]
                 if text != question {
                     Button { onAsk(text) } label: {
                         HStack(spacing: 4) {
-                            Text(GuiguiTopicClassifier.styled(text, scheme: scheme)).lineLimit(2).minimumScaleFactor(0.9)
+                            Text(GuiguiTopicClassifier.styled(text, scheme: scheme))
+                                .font(GuiguiType.font(14)).lineLimit(inDetail ? nil : 2).minimumScaleFactor(0.9)
+                                .fixedSize(horizontal: false, vertical: inDetail)
                             Image(systemName: "chevron.right").font(.system(size: 10)).accessibilityHidden(true)
                         }
                         .starPill()
@@ -128,7 +134,7 @@ private struct StarHeader: View {
                 Text(turn.dateLabel).fixedSize()
                 Text(String(turn.dateLabel.suffix(5)))
             }
-            .font(.caption.monospacedDigit())
+            .font(GuiguiType.text(.caption).monospacedDigit())
             .foregroundStyle(ink.secondary)
             Spacer(minLength: 0)
             Button(action: zoom) {
@@ -161,8 +167,8 @@ struct StarHistoryCard: View {
         HStack(spacing: 8) {
             Image(systemName: "sparkle").font(.system(size: 11))
                 .foregroundStyle(ink.tint).frame(width: 12)
-            Text(turn.topic).font(GuiguiKai.font(14)).tracking(0.8).layoutPriority(1)
-            Text(String(turn.dateLabel.suffix(5))).font(.system(size: 11).monospacedDigit())
+            Text(turn.topic).font(GuiguiType.font(14, emphasis: true)).tracking(0.8).layoutPriority(1)
+            Text(String(turn.dateLabel.suffix(5))).font(GuiguiType.fixed(11).monospacedDigit())
         }
         .foregroundStyle(ink.ink)
         .lineLimit(1).minimumScaleFactor(0.8)
@@ -190,6 +196,7 @@ struct GuiguiStarCard: View {
     let open: (StarReading) -> Void
     let navigation: StarHistoryButtons?
     let swipeHint: Bool
+    @ScaledMetric(relativeTo: .body) private var actionIconSize: CGFloat = 14
     let measured: (CGFloat) -> Void
     private struct SummaryHeight: Equatable {
         let shown, full: CGFloat
@@ -231,7 +238,7 @@ struct GuiguiStarCard: View {
             let progress = pending && store.sending ? store.thinkingProgress : nil
             if let progress {
                 if readingHeight < (body.isEmpty ? 86 : 112) {
-                    Text(progress.stage).font(.footnote).foregroundStyle(.secondary)
+                    Text(progress.stage).font(GuiguiType.text(.footnote, emphasis: true)).foregroundStyle(.secondary)
                         .padding(.horizontal, 15).accessibilityIdentifier("chat.thinking.phase")
                 } else {
                     GuiguiThinkingCaption(progress: progress, startedAt: store.chat.startedAt)
@@ -301,7 +308,8 @@ struct GuiguiStarCard: View {
                 Button { open(.answer) } label: {
                     HStack(spacing: 4) {
                         Image(systemName: iconsOnly ? "doc.text.magnifyingglass" : "chevron.right")
-                        if !iconsOnly { Text(title) }
+                            .font(.system(size: actionIconSize))
+                        if !iconsOnly { Text(title).font(GuiguiType.font(14)) }
                     }
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
@@ -311,8 +319,8 @@ struct GuiguiStarCard: View {
             if sources {
                 Button { open(.sources) } label: {
                     HStack(spacing: 5) {
-                        Image(systemName: "book")
-                        if !iconsOnly { Text("出处") }
+                        Image(systemName: "book").font(.system(size: actionIconSize))
+                        if !iconsOnly { Text("出处").font(GuiguiType.font(14)) }
                     }
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
@@ -320,7 +328,6 @@ struct GuiguiStarCard: View {
                 .accessibilityIdentifier("chat.citations")
             }
         }
-        .font(GuiguiKai.font(14))
         .buttonStyle(.plain)
     }
 
@@ -333,7 +340,7 @@ struct GuiguiStarCard: View {
         passage.append(GuiguiTopicClassifier.styled(String(sample[split...]), scheme: scheme))
         // One line limit keeps a long first sentence continuous with its explanation.
         return Text(passage)
-            .font(GuiguiKai.font(size))
+            .font(GuiguiType.font(size))
             .lineSpacing(compact ? 2 : 5)
             .lineLimit(lines)
     }
@@ -349,6 +356,7 @@ struct GuiguiStarDetail: View {
     let target: StarReading
     let reading: GuiguiStarPosition
     let openedTurnID: String
+    @ScaledMetric(relativeTo: .body) private var headingIconSize: CGFloat = 18
     @State private var offset: CGFloat = 0
     @State private var scrolled = false
     @State private var pageHeight: CGFloat = 0
@@ -388,15 +396,19 @@ struct GuiguiStarDetail: View {
                                     .accessibilityIdentifier("chat.answer." + message.id)
                                 if let detail = Self.detailText(message.detail, after: message.content) {
                                     VStack(alignment: .leading, spacing: 9) {
-                                        Label("详细推演", systemImage: "sparkle")
-                                            .font(GuiguiKai.font(17, emphasis: true)).foregroundStyle(ink.title)
+                                        Label {
+                                            Text("详细推演").font(GuiguiKai.font(17, emphasis: true))
+                                        } icon: {
+                                            Image(systemName: "sparkle").font(.system(size: headingIconSize, weight: .medium))
+                                        }
+                                        .foregroundStyle(ink.title)
                                         detail.accessibilityIdentifier("chat.detail.text")
                                     }
                                 }
                                 if !message.citations.isEmpty {
                                     sources(message.citations).id(StarReading.sources)
                                 }
-                                if canAsk { StarFollowups(turn: turn, onAsk: onAsk) }
+                                if canAsk { StarFollowups(turn: turn, onAsk: onAsk, inDetail: true) }
                             } else if pending {
                                 if store.sending, let progress = store.thinkingProgress {
                                     GuiguiThinkingCaption(progress: progress, startedAt: store.chat.startedAt)
@@ -408,7 +420,7 @@ struct GuiguiStarDetail: View {
                                         .accessibilityIdentifier("chat.partial")
                                 }
                             } else {
-                                Text("这条提问还没有回答。").foregroundStyle(.secondary)
+                                Text("这条提问还没有回答。").font(GuiguiType.text(.body)).foregroundStyle(.secondary)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -470,15 +482,20 @@ struct GuiguiStarDetail: View {
         VStack(alignment: .leading, spacing: 5) {
             ChatMessagePhotos(message: user, token: store.session?.token, viewportHeight: height)
             Text(verbatim: "问：" + user.content)
-                .font(GuiguiKai.font(16)).lineSpacing(4).textSelection(.enabled).foregroundStyle(ink.question)
+                .font(GuiguiType.font(16)).lineSpacing(4).textSelection(.enabled).foregroundStyle(ink.question)
             if let ref = turn.visibleReference {
                 let valid = store.accepts(ref)
                 let label = ref.label + (valid ? "" : " · 资料已更改")
                 if ref.isRipple {
-                    Text(label).font(.footnote).accessibilityIdentifier("chat.ripple.reading")
+                    Text(label).font(GuiguiType.text(.footnote)).accessibilityIdentifier("chat.ripple.reading")
                 } else {
                     Button { onShape(ref) } label: {
-                        Label(label, systemImage: "sparkles").font(.footnote).frame(minHeight: 44)
+                        Label {
+                            Text(label).font(GuiguiType.text(.footnote))
+                        } icon: {
+                            Image(systemName: "sparkles").font(.footnote)
+                        }
+                        .frame(minHeight: 44)
                     }.disabled(!valid).accessibilityIdentifier("chat.shape.open." + user.id)
                 }
             }
@@ -488,18 +505,23 @@ struct GuiguiStarDetail: View {
 
     private func sources(_ citations: [GuiguiCitation]) -> some View {
         VStack(alignment: .leading, spacing: 9) {
-            Label(citations.allSatisfy(\.isRule) ? "参考依据" : "典籍出处", systemImage: "book")
-                .font(GuiguiKai.font(17, emphasis: true)).foregroundStyle(ink.title)
+            Label {
+                Text(citations.allSatisfy(\.isRule) ? "参考依据" : "典籍出处")
+                    .font(GuiguiKai.font(17, emphasis: true))
+            } icon: {
+                Image(systemName: "book").font(.system(size: headingIconSize, weight: .medium))
+            }
+            .foregroundStyle(ink.title)
             ForEach(Array(citations.enumerated()), id: \.offset) { index, citation in
                 VStack(alignment: .leading, spacing: 7) {
                     Text(verbatim: citation.title + " · " + citation.chapter)
                         .font(GuiguiKai.font(16, emphasis: true))
                     if !citation.isRule, let quote = citation.quote, !quote.isEmpty {
-                        Text(verbatim: "「\(quote)」").lineSpacing(4)
+                        Text(verbatim: "「\(quote)」").font(GuiguiType.font(16)).lineSpacing(4)
                             .contextMenu { Button("复制原文") { UIPasteboard.general.string = quote } }
                     }
                 }
-                .textSelection(.enabled).font(GuiguiKai.font(16)).starInset(ink)
+                .textSelection(.enabled).starInset(ink)
                 .id("chat.star.citation.\(index)")
             }
         }

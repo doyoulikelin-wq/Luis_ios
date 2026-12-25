@@ -234,18 +234,21 @@ struct GuiguiBirthplaceEditor: View {
     @FocusState private var editingAddress: Bool
 
     var body: some View {
-        Section("出生地") {
+        Section {
             if form.birth_country == nil && !form.birthplace.isEmpty {
-                LabeledContent("已保存", value: form.birthplace)
+                LabeledContent("已保存") {
+                    Text(form.birthplace).foregroundStyle(GuiguiStyle.secondary)
+                }.font(GuiguiType.text(.body))
             }
             ForEach(BirthRegionLevel.allCases) { level in
                 selector(level)
             }
             HStack {
-                TextField("详细地址（选填）", text: Binding(
+                TextField(guiguiPrompt: "详细地址（选填）", text: Binding(
                     get: { form.birth_address ?? "" },
                     set: { value in form.updateBirthAddress(value); issue = nil }
                 ), axis: .vertical)
+                .font(GuiguiType.text(.body))
                 .focused($editingAddress)
                 .lineLimit(1...3)
                 .accessibilityIdentifier("profile.address")
@@ -253,25 +256,31 @@ struct GuiguiBirthplaceEditor: View {
                     editingAddress = false
                     Task { await confirm() }
                 }
+                .font(GuiguiType.text(.body))
                 .fixedSize()
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("profile.confirmLongitude")
                 .disabled(queryInFlight || !canConfirm)
             }
-            LabeledContent("出生时区", value: displayedZone)
-                .accessibilityIdentifier("profile.timezone")
-            LabeledContent("出生地经度", value: form.birth_longitude.map { String(format: "%.5f°", $0) } ?? "待匹配")
-                .accessibilityIdentifier("profile.longitude")
+            LabeledContent("出生时区") {
+                Text(displayedZone).foregroundStyle(GuiguiStyle.secondary)
+            }.font(GuiguiType.text(.body)).accessibilityIdentifier("profile.timezone")
+            LabeledContent("出生地经度") {
+                Text(form.birth_longitude.map { String(format: "%.5f°", $0) } ?? "待匹配")
+                    .foregroundStyle(GuiguiStyle.secondary)
+            }.font(GuiguiType.text(.body).monospacedDigit()).accessibilityIdentifier("profile.longitude")
             if let issue {
-                Text(issue).font(.footnote)
+                Text(issue).font(GuiguiType.text(.footnote))
                     .foregroundStyle(scheme == .dark ? Color.orange : Color(red: 0.59, green: 0.29, blue: 0.04))
             } else if form.birth_longitude == nil {
                 Text("选择出生地区可自动匹配。填写详细地址后，点「确认经度」查询。")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.secondary)
             } else if form.regionCenter?.longitude == form.birth_longitude && form.birth_address == nil {
                 Text("当前采用地区中心的近似经度。可填写详细地址，再确认经度。")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.secondary)
             }
+        } header: {
+            Text("出生地").font(GuiguiType.text(.footnote, emphasis: true))
         }
     }
 
@@ -293,21 +302,24 @@ struct GuiguiBirthplaceEditor: View {
 
     @ViewBuilder private func selector(_ level: BirthRegionLevel) -> some View {
         let value = form.selectedRegion(level).map(level.label) ?? "请选择"
-        let label = LabeledContent(level.title, value: value)
-            .contentShape(Rectangle())
         let enabled = switch level {
         case .country: true
         case .province: form.birth_country != nil
         case .city: form.birth_province != nil
         case .district: form.birth_city != nil
         }
+        let label = LabeledContent(level.title) {
+            Text(value).foregroundColor(enabled ? GuiguiStyle.secondary : nil)
+        }
+        .font(GuiguiType.text(.body))
+        .contentShape(Rectangle())
         Group {
             if form.birth_country == "CN" && level != .country {
                 Menu {
                     ForEach(form.regionOptions(level), id: \.self) { name in
-                        Button(name) { choose(level, name) }
+                        Button(name) { choose(level, name) }.font(GuiguiType.text(.body))
                     }
-                    Button("暂不填写") { choose(level, nil) }
+                    Button("暂不填写") { choose(level, nil) }.font(GuiguiType.text(.body))
                 } label: { label }
             } else {
                 NavigationLink {
@@ -352,17 +364,19 @@ private struct BirthRegionList: View {
     var body: some View {
         List {
             if search.isEmpty {
-                Button("暂不填写") { choose(nil); dismiss() }.foregroundStyle(.secondary)
+                Button("暂不填写") { choose(nil); dismiss() }
+                    .font(GuiguiType.text(.body)).foregroundStyle(GuiguiStyle.secondary)
             }
             ForEach(filtered, id: \.self) { value in
-                Button(level.label(value)) { choose(value); dismiss() }
+                Button(level.label(value)) { choose(value); dismiss() }.font(GuiguiType.text(.body))
             }
             if level != .country, !input.isEmpty, !options.contains(input) {
-                Button("使用“\(input)”") { choose(input); dismiss() }
+                Button("使用“\(input)”") { choose(input); dismiss() }.font(GuiguiType.text(.body))
             }
         }
-        .searchable(text: $search, prompt: level == .country ? "搜索国家或地区" : "搜索或输入地名")
-        .navigationTitle(level.title).navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $search, prompt: Text(level == .country ? "搜索国家或地区" : "搜索或输入地名")
+            .font(GuiguiType.text(.body)).foregroundColor(GuiguiStyle.secondary))
+        .guiguiInlineTitle(level.title)
     }
 
     private var input: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
