@@ -12,15 +12,19 @@ final class StarTopicTests: XCTestCase {
         XCTAssertEqual(GuiguiTopicClassifier.title(for: "那明天呢？", continuing: "今天工作运势好吗？"), "流日事业")
     }
 
+    private func reply(_ id: String, mode: String = "tianji") throws -> GuiguiMessage {
+        let json = """
+        {"id":"a\(id)","role":"assistant","content":"回答","answer_mode":"\(mode)","citations":[],"created_at":""}
+        """
+        return try JSONDecoder().decode(GuiguiMessage.self, from: Data(json.utf8))
+    }
+
     func testConsecutivePeriodChangesKeepTheSubjectUntilItChangesOrReturnsToChat() throws {
         var messages: [GuiguiMessage] = []
         func add(_ question: String, mode: String = "tianji") throws {
             let id = String(messages.count)
             messages.append(GuiguiMessage(pending: "u" + id, content: question))
-            let reply = """
-            {"id":"a\(id)","role":"assistant","content":"回答","answer_mode":"\(mode)","citations":[],"created_at":""}
-            """
-            messages.append(try JSONDecoder().decode(GuiguiMessage.self, from: Data(reply.utf8)))
+            messages.append(try reply(id, mode: mode))
         }
         try add("最近财运怎么样？")
         try add("那下个月呢？")
@@ -43,6 +47,69 @@ final class StarTopicTests: XCTestCase {
                                             "事业仕途", "流年事业", "今日运势", "流日推演",
                                             "流月走势", "流年总览", "日常闲叙", "随问随解",
                                             "双人合盘", "双人合盘", "事业仕途", "流年事业"])
+    }
+
+    func testPairDirectionsKeepTheOriginalSubjectWhileStreamingAndInHistory() throws {
+        let root = "甲方和乙方合盘，双方的四柱都给了。"
+        var messages = [GuiguiMessage(pending: "q", content: root), try reply("0")]
+        let followups = ["刚才这两个人，哪个方向是偏财，哪个方向是七杀？我有点绕。",
+                         "反过来呢？", "换个方向怎么算？", "那明年呢？",
+                         "甲方看乙方是偏财，还是乙方看甲方？", "反过来，乙看甲是什么十神？"]
+        for question in followups {
+            let id = String(messages.count)
+            messages.append(GuiguiMessage(pending: "q" + id, content: question))
+            let pending = GuiguiStarTurn.pair(messages, pendingReference: nil, startedAt: .now).last
+            XCTAssertEqual(pending?.topic, "双人合盘", question)
+            XCTAssertEqual(pending?.previousQuestion, root)
+            messages.append(try reply(id))
+        }
+        let history = GuiguiStarTurn.pair(messages, pendingReference: nil, startedAt: nil)
+        XCTAssertEqual(history.map(\.topic), Array(repeating: "双人合盘", count: followups.count + 1))
+    }
+
+    func testPairDirectionRequiresAnAdjacentPairAndAnActualComparison() throws {
+        let root = GuiguiMessage(pending: "q", content: "和朋友合个盘。")
+        let pair = [root, try reply("0")]
+        func topic(_ question: String, after prior: [GuiguiMessage]) throws -> String? {
+            let messages = prior + [GuiguiMessage(pending: "q1", content: question), try reply("1")]
+            return GuiguiStarTurn.pair(messages, pendingReference: nil, startedAt: nil).last?.topic
+        }
+        let comparison = "哪个方向是偏财，哪个是七杀？"
+        let compared = pair + [GuiguiMessage(pending: "qc", content: comparison), try reply("c")]
+        for question in [comparison, "刚才那两人，谁是对方的正印？", "甲看乙、乙看甲分别是什么十神？",
+                         "我看他和他看我，十神一样吗？", "乙看甲为什么是偏财？", "为什么甲看乙是七杀？",
+                         "反过来是偏财还是七杀？", "反过来是七杀还是偏财？",
+                         "乙看甲为什么是偏财？先看乙方这边。", "乙看甲为什么是偏财？只看乙方。"] {
+            for prior in [pair, compared] {
+                XCTAssertEqual(try topic(question, after: prior), "双人合盘", question)
+            }
+        }
+        for (question, expected) in [
+            ("偏财是什么？", "财势进退"), ("这两个人今年谁偏财运更好？", "流年财势"),
+            ("只看我的偏财和七杀。", "财势进退"), ("我看他的偏财运。", "财势进退"),
+            ("反过来是偏财运更好吗？", "财势进退"), ("换个人看他的收入。", "财势进退"),
+            ("换个方向看看工作。", "事业仕途"), ("我想问感情。", "情缘桃花"),
+            ("甲看乙是什么十神暂时不问了，先看看我的工作。", "事业仕途"),
+            ("甲看乙是七杀还是正官先不聊了，看看我今年的工作。", "流年事业"),
+            ("甲看乙是什么十神？另问我的工作。", "事业仕途"),
+            ("甲看乙是什么十神我懂了，换个问题，我今年工作怎么样？", "流年事业"),
+            ("甲看乙是什么十神？现在只想看我自己的财运。", "财势进退"),
+            ("甲看乙是什么十神？先看我的工作。", "事业仕途"),
+            ("不问谁是对方的偏财，只问我自己的收入。", "财势进退"),
+            ("“甲看乙是偏财”只是例句。解释一下偏财。", "财势进退")
+        ] {
+            for prior in [pair, compared] {
+                XCTAssertEqual(try topic(question, after: prior), expected, question)
+            }
+        }
+        let work = GuiguiMessage(pending: "q2", content: "工作呢？")
+        let gap = try JSONDecoder().decode(GuiguiMessage.self, from: Data("""
+        {"id":"gap","role":"system","content":"","citations":[],"created_at":""}
+        """.utf8))
+        for prior in [[], [root], [root, try reply("0", mode: "renli")], pair + [gap], pair + [work, try reply("2")]] {
+            XCTAssertEqual(try topic(comparison, after: prior), "财势进退")
+            XCTAssertEqual(try topic("反过来呢？", after: prior), "随问随解")
+        }
     }
 
     func testPairQuestionDoesNotAssumeRomanceOrAWorkReading() {

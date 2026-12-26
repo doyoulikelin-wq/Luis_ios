@@ -28,9 +28,39 @@ struct GuiguiStarTurn: Identifiable {
         return try? Date(stamp, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: stamp.contains(".")))
     }
 
-    private static let periodFollowup = try! NSRegularExpression(
-        pattern: #"^(那|那么)?(今天|明天|明日|这个?月|下个?月|本月|今年|明年|后年|下周|后天|之后|现在|然后)呢[?？。]?$"#
+    // Match once per question. Only a pair comparison or a short reversal
+    // needs to look up the preceding topic. 偏财运 alone keeps its own topic.
+    private static let followup: NSRegularExpression = {
+        let period = #"(?:那|那么)?(?:今天|明天|明日|这个?月|下个?月|本月|今年|明年|后年|下周|后天|之后|现在|然后)呢[?？。]?"#
+        let person = #"(?:甲方?|乙方?|我|他|她|谁|对方)"#
+        let view = #"从?\#(person)(?:看|对)\#(person)"#
+        let reverse = #"(?:反过来|换(?:一?个)?方向)"#
+        let direction = #"(?:\#(reverse)|哪[个一]方向|哪一方|谁是|\#(person)是\#(person)的|\#(view)(?:[和与、，,]\#(view))?)"#
+        let relation = #"(?:比肩|劫财|食神|伤官|正财|偏财|正官|七杀|正印|偏印)"#
+            + #"(?=$|[？?吗呢]|还是|[，,、](?:哪|谁|还是|那|反过来|\#(view)))"#
+        let reference = #"(?:(?:刚才|前面|上面|\#(reverse))[，,\s]*)?"#
+            + #"(?:(?:[这那]?两(?:个?人|位)|[我他她]们?俩|双方)里?[，,\s]*)?"#
+        let link = #"(?:来说)?[，,\s]*(?:分别|为什么|为何)?(?:是|为|算|对应)?(?:什么|哪个)?"#
+        let comparison = #"\#(reference)(?:为什么|为何)?\#(direction)\#(link)(?:十神|\#(relation))"#
+        let reversal = #"\#(reverse)(?:呢|怎么[算看])?[？?。]?\s*$"#
+        return try! NSRegularExpression(pattern: #"^(?:(?<period>\#(period))$|\s*那?(?:\#(reversal)|\#(comparison)))"#)
+    }()
+
+    // “只看乙方” narrows the comparison. “只看我的工作” introduces a subject of its own.
+    private static let topicChange = try! NSRegularExpression(
+        pattern: #"不[问聊谈看说算]了|换个(?:话题|问题)|(?:[另改先只]想?|想)[问看聊](?<request>[^，,。？！?!；;\n]+)"#
     )
+
+    private static func leavesPair(_ text: String, after comparison: NSRange) -> Bool {
+        let start = NSMaxRange(comparison)
+        let tail = NSRange(location: start, length: text.utf16.count - start)
+        for change in topicChange.matches(in: text, range: tail) {
+            guard let request = Range(change.range(withName: "request"), in: text) else { return true }
+            let topic = GuiguiTopicClassifier.title(for: String(text[request]))
+            if topic != "随问随解" && topic != "双人合盘" { return true }
+        }
+        return false
+    }
 
     static func pair(_ messages: [GuiguiMessage], pendingReference: GuiguiShapeContext?,
                      startedAt: Date?) -> [GuiguiStarTurn] {
@@ -38,6 +68,7 @@ struct GuiguiStarTurn: Identifiable {
         var turns: [GuiguiStarTurn] = []
         var index = 0
         while index < messages.count {
+            let firstIndex = index
             let first = messages[index]
             index += 1
             let question: GuiguiMessage?
@@ -60,12 +91,16 @@ struct GuiguiStarTurn: Identifiable {
             // An undated history row can look identical to a local question. Only the caller knows it is pending.
             let pending = startedAt != nil && index == messages.count && answer == nil
                 && first.created_at.isEmpty && first.image_id == nil && !first.hasShapeField
-            // A chain of time-only questions keeps its original subject until the topic changes.
+            // Carry the original question through successive comparisons and time-only follow-ups.
             var previousQuestion: String?
             if let prior = turns.last, let reply = prior.answer, reply.answerMode != .renli,
                let text = question?.content,
-               periodFollowup.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil {
-                previousQuestion = prior.previousQuestion ?? prior.question?.content
+               let match = followup.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) {
+                if match.range(withName: "period").location != NSNotFound ||
+                    (reply.answerMode == .tianji && firstIndex > 0 && messages[firstIndex - 1].role == "assistant"
+                        && prior.topic == "双人合盘" && !leavesPair(text, after: match.range)) {
+                    previousQuestion = prior.previousQuestion ?? prior.question?.content
+                }
             }
             turns.append(GuiguiStarTurn(id: first.id, question: question,
                                         previousQuestion: previousQuestion, answer: answer,
