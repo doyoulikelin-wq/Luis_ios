@@ -1,6 +1,6 @@
 # 癸癸 iPhone 应用
 
-当前工程为 1.0（22），支持 iOS 17 及以上。用 Xcode 26.3 打开 [Guigui.xcodeproj](Guigui.xcodeproj)，选择 `Guigui` 和 iPhone 模拟器。工程已生成，修改目标、版本号或资源配置时同步更新 [project.yml](project.yml) 和 Xcode 工程。开发设备如仅需本地实时活动，可用 `Guigui-LocalDevice` 方案。
+当前工程为 1.0（23），支持 iOS 17 及以上。用 Xcode 26.3 打开 [Guigui.xcodeproj](Guigui.xcodeproj)，选择 `Guigui` 和 iPhone 模拟器。工程已生成，修改目标、版本号或资源配置时同步更新 [project.yml](project.yml) 和 Xcode 工程。开发设备如仅需本地实时活动，可用 `Guigui-LocalDevice` 方案。
 
 [仓库更改日志](../README.md) · [后端与算法](https://github.com/doyoulikelin-wq/Luis_alg) · [原问道示例](../ios/README.md)
 
@@ -12,13 +12,15 @@
 
 **新建和切换对话**　在人理或天机点左上角「＋」开始新对话，保留当前模式。也可以从「对话记录」点「新对话」。底部的图片按钮仍用于添加附件。新建或切到另一段对话前，若有未发送的文字、图片、引用或待重试的问题，App 会先询问。取消可继续编辑，确认后清除未发送的内容，已保存的对话仍能从记录中打开。回答生成时，等它完成或先停止再新建。
 
-**人理空对话**　打开人理或新建一段人理对话时，癸癸在原位待机。点一下癸癸就能互动，动作结束后回到待机。
+**人理空对话**　新开人理对话时，癸癸的小气泡默认显示「今天过得怎么样？」。回访时，如果「癸癸眼中的我」有新的问候，气泡就改用这句问候。
+
+短问候放在癸癸身旁，空间不足时移到上方换行。使用辅助字号时可上下滚动查看问候、癸癸和每日简报。点一下癸癸就能互动，动作结束后回到待机。开始输入或听写时，问候气泡收起。
 
 **聊天中的癸癸**　最近一条回复左侧的小癸癸可以点按互动。下拉它或点「展开癸癸」看完整角色，上滑或点「返回对话」收起。翻看旧消息后，点「回到最新回答」回到底部。
 
 ### 癸癸眼中的我
 
-在人理聊出具体线索后，从相关回复下面的「癸癸眼中的我」查看猜想和自己的聊天原话。可确认、改写或不留。也可以随时从设置进入。留下印象或回答后，新对话的人理页会有回看入口。选择「接着聊」只打开原对话，由你决定下一句说什么。
+在人理聊出具体线索后，从相关回复下面的「癸癸眼中的我」查看猜想和自己的聊天原话。可确认、改写或不留。也可以随时从设置进入。留下印象或回答后，新对话的人理页会有回看入口。有可继续的对话时，点「接着聊上次的事」打开原对话，由你决定下一句说什么。
 
 按手机本地日期，首次主动打开时最多有两道小问题。一次只显示一道，每题三个选项下方都有「用自己的话说」输入框。答完可以再聊一题、跳过或今天先到这。点以往回答可以改写或忘掉。没有合适问题时只展示已有内容。与下方三日快问分开计数。
 
@@ -153,6 +155,8 @@ App、桌面小组件与实时活动共用[行楷·简](Shared/GuiguiType.swift)
 
 首次打开时，[主应用](App/GuiguiAppFonts.swift)通过 Core Text 向系统按需请求缺少的字重。下载期间或离线时可以先用系统字体阅读。联网后回到前台会重试，字体就绪后界面更新，主应用通知小组件和实时活动刷新。扩展每次绘制时独立检查可用字重。部分表情在 iOS 26.3.1 模拟器使用系统字体时也会显示为方框。
 
-按 [Apple 字体管理说明](https://developer.apple.com/documentation/technologyoverviews/managing-the-fonts-for-your-app)，工程只启用 Fonts 下的 Use Installed Fonts（`com.apple.developer.user-fonts` 中的 `app-usage`）。App 的 Debug 和 Release 使用 [Guigui.entitlements](Config/Guigui.entitlements)，LocalDevice 与 GuiguiIsland 扩展的所有配置使用 [Ripple.entitlements](Config/Ripple.entitlements)。Build 22 归档中的两个开发描述文件均未包含此权限。下次真机签名前需分别刷新主应用和扩展的描述文件，发行签名也需核对该权限。
+按 [Apple 字体管理说明](https://developer.apple.com/documentation/technologyoverviews/managing-the-fonts-for-your-app)，工程只启用 Fonts 下的 Use Installed Fonts（`com.apple.developer.user-fonts` 中的 `app-usage`）。App 的 Debug 和 Release 使用 [Guigui.entitlements](Config/Guigui.entitlements)，LocalDevice 与 GuiguiIsland 扩展的所有配置使用 [Ripple.entitlements](Config/Ripple.entitlements)。
+
+1.0（23）保留主应用和小组件的字体权限声明。原团队的主应用开发描述文件已包含 `app-usage`，GuiguiIsland 的开发描述文件仍缺此授权。真机安装前需取得扩展授权并验证两个目标的开发签名。两个目标的发行签名权限均待核实。
 
 应用和扩展均不打包 Apple 字体，也不再通过 `UIAppFonts` 注册旧字体。仓库保留四款旧题字字体及[旧星图样式](Shape/Resources/natal-sky-type.css)，[工程配置](project.yml)已将它们排除在构建资源外。原字体许可见[瘦金](Artwork/GuiguiShoujin-LICENSE.txt)、[墨宋与星图字库](Shape/Resources/natal-sky-type-LICENSE.txt)、[毛笔](Shape/Resources/GuiguiBrush-LICENSE.txt)和[旧行楷](Shape/Resources/GuiguiXingkai-LICENSE.txt)。旧文楷的两款字体及专属许可已一并移除。

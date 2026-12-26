@@ -1,6 +1,133 @@
 import XCTest
 @testable import Guigui
 
+final class GuiguiGreetingLayoutTests: XCTestCase {
+    func testShortThreeLineGreetingNarrowsOnlyWithoutGrowing() {
+        // 13 mini AX5, including padding. The measured three lines are 2.67pt
+        // shorter than three single lines plus the two requested gaps.
+        let full = CGSize(width: 328.3333, height: 215.3333)
+        for (natural, narrow): (CGFloat, CGFloat) in [(655, 279.6667), (653.3333, 278.3333)] {
+            func bubble(narrowHeight: CGFloat, hardBreak: Bool = false) -> CGSize {
+                let layout = GuiguiGreetingLayout(viewport: CGSize(width: 375, height: 342),
+                                                  hasBreak: hardBreak, actionWidth: 352)
+                return layout.placement { width in
+                    guard let width else { return CGSize(width: natural, height: 85.3333) }
+                    if width >= full.width { return full }
+                    return CGSize(width: min(width, narrow), height: narrowHeight)
+                }.bubble.size
+            }
+            XCTAssertEqual(bubble(narrowHeight: full.height), CGSize(width: narrow, height: full.height))
+            XCTAssertEqual(bubble(narrowHeight: full.height + 0.5), full)
+            XCTAssertEqual(bubble(narrowHeight: full.height, hardBreak: true), full)
+        }
+
+        // A longer greeting already fills three lines evenly at this width.
+        let wider = GuiguiGreetingLayout(viewport: CGSize(width: 402, height: 261),
+                                         hasBreak: false, actionWidth: 352)
+        let longer = wider.placement { width in
+            guard let width else { return CGSize(width: 717, height: 77) }
+            return CGSize(width: min(width, 340), height: 193)
+        }
+        XCTAssertEqual(longer.bubble.width, 340)
+    }
+
+    func testAccessibilityGreetingFitsBeforeScrollingAndFortuneRemainsReachable() {
+        // The three-line AX5 return greeting measured 193.5pt before padding.
+        // 261pt was available on SE, 342pt on mini, less with wrapped shortcuts.
+        for (height, first): (CGFloat, Bool) in [(261, false), (342, true), (310, false), (237, false), (215, false)] {
+            let viewport = CGSize(width: 375, height: height)
+            let layout = GuiguiGreetingLayout(viewport: viewport, hasBreak: false, actionWidth: 352)
+            let plan = layout.placement(fortuneHeight: 95.5) { width in
+                width == nil ? CGSize(width: 810, height: 85) : CGSize(width: 330, height: 215.5)
+            }
+            XCTAssertLessThanOrEqual(plan.bubble.maxY - 11, height)
+            // The 215pt viewport fits the words, but not all the padding and tail.
+            if height >= 233.5 { XCTAssertLessThanOrEqual(plan.bubble.maxY + 10, height) }
+            XCTAssertGreaterThan(plan.figure.minY, plan.bubble.maxY + 10)
+            XCTAssertEqual(plan.fortune.height, 95.5)
+            if first {
+                XCTAssertLessThanOrEqual(plan.fortune.maxY, plan.bubble.minY)
+            } else {
+                XCTAssertGreaterThanOrEqual(plan.fortune.minY, plan.figure.maxY)
+                XCTAssertEqual(plan.fortune.maxY, plan.size.height)
+            }
+            // The whole character can be tapped at the bottom of the scroll area.
+            XCTAssertGreaterThanOrEqual(plan.figure.height, 108)
+            XCTAssertGreaterThanOrEqual(plan.figure.minY, plan.size.height - height)
+        }
+    }
+
+    func testDefaultGreetingStaysCloseToHairButClearOfWideEffects() {
+        let viewport = CGSize(width: 375, height: 326)
+        func pose(_ clip: CGFloat) -> GuiguiGreetingLayout.Placement {
+            GuiguiGreetingLayout(viewport: viewport, hasBreak: false, actionWidth: clip)
+                .placement { _ in CGSize(width: 155, height: 43) }
+        }
+        let idle = pose(352)
+        // Clip 01 has at least 307 visible rows. At the temple it reaches 112px right of center.
+        let scale = idle.figure.height / 384
+        let tip = idle.bubble.minX - GuiguiGreetingLayout.tailReach
+        XCTAssertTrue(idle.beside)
+        XCTAssertGreaterThan(307 * scale, 180)
+        XCTAssertLessThan(tip - (idle.figure.midX + 112 * scale), 32)
+        XCTAssertLessThan(idle.figure.maxX, idle.bubble.minX)
+        for clip: CGFloat in [416, 672] {
+            let wide = pose(clip)
+            XCTAssertEqual(wide.bubble, idle.bubble)
+            XCTAssertLessThan(wide.figure.midX + clip * wide.figure.height / 768, tip)
+        }
+    }
+
+    func testShortGreetingFitsBesideCharacterEvenDuringWideActions() {
+        let area = CGSize(width: 390, height: 312)
+        for width: CGFloat in [79, 164] {
+            var idle: GuiguiGreetingLayout.Placement?
+            for clip: CGFloat in [352, 416, 672] {
+                let layout = GuiguiGreetingLayout(viewport: area, hasBreak: false, actionWidth: clip)
+                let plan = layout.placement { _ in CGSize(width: width, height: 43) }
+                XCTAssertTrue(plan.beside)
+                XCTAssertEqual(plan.bubble.width, width)
+                XCTAssertLessThanOrEqual(plan.bubble.maxX, area.width - 12)
+                let halfClip = plan.figure.height * clip / 768
+                XCTAssertGreaterThanOrEqual(plan.figure.midX - halfClip, 0)
+                XCTAssertLessThan(plan.figure.midX + halfClip, plan.bubble.minX)
+                if let idle {
+                    XCTAssertEqual(plan.bubble, idle.bubble)
+                    XCTAssertEqual(plan.figure.midX, idle.figure.midX, accuracy: 0.01)
+                } else { idle = plan }
+            }
+        }
+    }
+
+    func testGreetingWrapsWithoutCuttingTheLastLineOrCoveringTheCharacter() {
+        let area = CGSize(width: 320, height: 160)
+        let layout = GuiguiGreetingLayout(viewport: area, hasBreak: false, actionWidth: 352)
+        let balanced = layout.placement { width in
+            // A 26-point greeting with a slightly longer first clause.
+            guard let width else { return CGSize(width: 413, height: 52) }
+            return CGSize(width: width, height: width < 239 ? 118 : 85)
+        }
+        XCTAssertFalse(balanced.beside)
+        XCTAssertLessThan(balanced.bubble.width, 288)
+        XCTAssertEqual(balanced.bubble.height, 85)
+        let large = layout.placement { width in
+            guard let width else { return CGSize(width: 424, height: 72) }
+            return CGSize(width: width, height: width < 288 ? 220 : 170)
+        }
+        let paragraphs = GuiguiGreetingLayout(viewport: area, hasBreak: true, actionWidth: 352)
+            .placement { _ in CGSize(width: 101, height: 66) }
+        XCTAssertEqual(large.bubble.height, 170)
+        XCTAssertEqual(large.bubble.minX, 16)
+        for plan in [large, paragraphs] {
+            XCTAssertFalse(plan.beside)
+            XCTAssertLessThan(plan.bubble.maxY + 10, plan.figure.minY)
+            XCTAssertGreaterThan(plan.size.height, area.height)
+            XCTAssertLessThanOrEqual(plan.figure.maxY, plan.size.height)
+            XCTAssertGreaterThan(plan.figure.height, 100)
+        }
+    }
+}
+
 #if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
 import os
 
