@@ -157,6 +157,6 @@ App、桌面小组件与实时活动共用[行楷·简](Shared/GuiguiType.swift)
 
 按 [Apple 字体管理说明](https://developer.apple.com/documentation/technologyoverviews/managing-the-fonts-for-your-app)，工程只启用 Fonts 下的 Use Installed Fonts（`com.apple.developer.user-fonts` 中的 `app-usage`）。App 的 Debug 和 Release 使用 [Guigui.entitlements](Config/Guigui.entitlements)，LocalDevice 与 GuiguiIsland 扩展的所有配置使用 [Ripple.entitlements](Config/Ripple.entitlements)。
 
-1.0（23）保留主应用和小组件的字体权限声明。原团队的主应用开发描述文件已包含 `app-usage`，GuiguiIsland 的开发描述文件仍缺此授权。真机安装前需取得扩展授权并验证两个目标的开发签名。两个目标的发行签名权限均待核实。
+1.0（23）的主应用和小组件均已通过开发签名和发行签名验证。两个目标的字体权限都只申请了 `app-usage`，并保留原有的共享组。主应用同时保留推送权限。本次仅验证签名及其权限，未在真机上运行验证。
 
 应用和扩展均不打包 Apple 字体，也不再通过 `UIAppFonts` 注册旧字体。仓库保留四款旧题字字体及[旧星图样式](Shape/Resources/natal-sky-type.css)，[工程配置](project.yml)已将它们排除在构建资源外。原字体许可见[瘦金](Artwork/GuiguiShoujin-LICENSE.txt)、[墨宋与星图字库](Shape/Resources/natal-sky-type-LICENSE.txt)、[毛笔](Shape/Resources/GuiguiBrush-LICENSE.txt)和[旧行楷](Shape/Resources/GuiguiXingkai-LICENSE.txt)。旧文楷的两款字体及专属许可已一并移除。
