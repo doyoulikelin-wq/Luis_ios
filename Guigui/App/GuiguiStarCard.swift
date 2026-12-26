@@ -60,9 +60,16 @@ struct StarFollowups: View {
     let onAsk: (String) -> Void
     var inDetail = false
 
-    private var suggestions: [String] {
+    private func suggestions(for question: String) -> [String] {
         let topic = turn.topic
         if topic == "日常闲叙" { return [] }
+        if topic == "双人合盘" {
+            let request = turn.previousQuestion ?? question
+            let basics = ["合盘要哪些资料？", "合盘需要时辰吗？"]
+            let missing = ["没给", "缺少", "不清楚", "不明", "不知道", "不准"].contains(where: request.contains)
+            let options = missing || basics.contains(request) ? basics : ["合盘先看什么？", "合盘怎么看差异？"]
+            return options.map { $0 == question ? "合盘有哪些局限？" : $0 }
+        }
         if topic.contains("财") { return ["下个月财运如何？", "谈钱时要留意什么？"] }
         if topic.contains("情缘") { return ["近期桃花如何？", "相处要留意什么？"] }
         if topic.contains("事业") { return ["最近适合换工作吗？", "如何把握机会？"] }
@@ -84,8 +91,8 @@ struct StarFollowups: View {
     }
 
     var body: some View {
-        let options = suggestions
-        let question = turn.question?.content.trimmingCharacters(in: .whitespacesAndNewlines)
+        let question = turn.question?.content.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let options = suggestions(for: question)
         let layout = inDetail && typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(spacing: 8))
@@ -370,8 +377,20 @@ struct GuiguiStarDetail: View {
         var visible = detail
         // The server can reuse the opening paragraph as the brief. Keep any
         // same-line qualification and all later occurrences intact.
-        if let opening = detail.range(of: brief, options: [.anchored, .literal]) {
-            let rest = detail[opening.upperBound...]
+        var end = detail.range(of: brief, options: [.anchored, .literal])?.upperBound
+        if end == nil, !brief.isEmpty {
+            let first = detail.prefix { !$0.isNewline }
+            // Only the separator between two Han characters can differ. Compare all other bytes literally.
+            func key(_ text: String) -> String.UTF8View {
+                text.replacingOccurrences(of: #"(?<=\p{Unified_Ideograph})；(?=\p{Unified_Ideograph})"#,
+                                          with: "。", options: .regularExpression).utf8
+            }
+            if first.utf8.count == brief.utf8.count, key(String(first)).elementsEqual(key(brief)) {
+                end = first.endIndex
+            }
+        }
+        if let end {
+            let rest = detail[end...]
             if rest.isEmpty || rest.first?.isNewline == true {
                 visible = String(rest.drop(while: \.isNewline))
             }

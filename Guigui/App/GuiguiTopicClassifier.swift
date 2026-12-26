@@ -18,6 +18,8 @@ enum GuiguiTopicClassifier {
     private static let examContext = "学业|考运|考试|考研|考博|保研|考公|国考|省考|升学|招生|复试|留学|考证"
     private static let interviewExam = Rule("考运", examContext)
     private static let exams = examContext + "|上岸|读书|学习|论文|成绩"
+    private static let romance = "感情|恋爱|桃花|姻缘|婚姻|结婚|分手|复合|暧昧|暗恋|伴侣|相亲|正缘"
+    private static let pairRomance = romance + "|爱情|情侣|恋人|夫妻|[男女]朋友"
 
     // The order of both lists matters when a question mentions several dates or topics.
     private static let periods: [Rule] = [
@@ -50,7 +52,7 @@ enum GuiguiTopicClassifier {
             + #"|适合.{0,8}(?:聊|谈|签|动|约|开业|领证|搬家|见)"#),
         Rule("财势进退", #"财[运势星库]|赚钱|回款|涨薪|加薪|收入|偏财|正财|投资|理财|生意|报价|付款|分期|钱|发财|副业|客户|成单|谈单"#),
         Rule("事业仕途", #"事业|工作|职场|跳槽|升职|晋升|创业|项目|老板|领导|同事|求职|上班|离职|行业|发展|前途"#),
-        Rule("情缘桃花", #"感情|恋爱|桃花|姻缘|婚姻|结婚|分手|复合|暧昧|暗恋|伴侣|对象|合盘|相亲|正缘"#),
+        Rule("情缘桃花", romance + "|对象"),
         Rule("学业考运", exams),
         Rule("身心调养", #"健康|身体|睡眠|失眠|好睡|精力|疲惫|累|养生|饮食|作息|调理"#),
         Rule("心境安顿", #"静心|先缓缓|心浮|气躁|焦虑|内耗|烦躁|郁闷|难过|委屈|压力|迷茫|崩溃|静不下|emo|不开心|安慰|心情|情绪"#),
@@ -76,6 +78,19 @@ enum GuiguiTopicClassifier {
         // A time-only follow-up inherits its subject, never the previous time range.
         let period = periods.first(where: { $0.matches(text) })
         let subjectText = previous ?? text
+        // The other person and an unknown birth hour describe the pair, not the subject.
+        if subjectText.contains("盘") {
+            let request = subjectText
+                .replacingOccurrences(of: "合个盘", with: "合盘")
+                .replacingOccurrences(of: "合一下盘", with: "合盘")
+                .replacingOccurrences(
+                    of: #"结合盘|合盘先?不[问看谈算做]了|(?:不要|不用|不想|不|别)再?[问看谈算做是]?(?:合盘|\#(pairRomance))"#,
+                    with: "", options: .regularExpression)
+            if request.contains("合盘") {
+                guard request.range(of: pairRomance, options: .regularExpression) != nil else { return "双人合盘" }
+                return period.map { $0.label + "情缘" } ?? "情缘桃花"
+            }
+        }
         // 工作经历 can occur in an academic interview, 学习经历 in a job interview.
         if subjectText.contains("面试") {
             let exam = interviewExam.matches(subjectText)

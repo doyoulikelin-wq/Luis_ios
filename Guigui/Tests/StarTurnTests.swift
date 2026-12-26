@@ -132,6 +132,37 @@ final class StarTurnTests: XCTestCase {
     }
 
     @MainActor
+    func testStarDetailOnlyEquatesFullWidthStopsAndSemicolonsBetweenHanCharacters() throws {
+        let brief = "甲木见癸水，癸是正印。乙木见癸水，癸是偏印。"
+        let opening = "甲木见癸水，癸是正印；乙木见癸水，癸是偏印。"
+        for (summary, first) in [(brief, opening), (opening, brief)] {
+            let rest = "再看下一段。\n\n" + first
+            let original = first + "\r\n\r\n" + rest
+            let detail = try XCTUnwrap(GuiguiStarDetail.detailText(original, after: summary))
+            XCTAssertEqual(detail.text, rest)
+            XCTAssertEqual(detail.textForCopy, original)
+            XCTAssertNil(GuiguiStarDetail.detailText(first, after: summary))
+        }
+        for (summary, first) in [
+            (brief, opening.replacingOccurrences(of: "；", with: "？")),
+            (brief, opening.replacingOccurrences(of: "；", with: ";")),
+            (brief, opening.replacingOccurrences(of: "乙木", with: "甲木")),
+            (brief, opening.replacingOccurrences(of: "癸是", with: "癸不是")),
+            (brief, opening.replacingOccurrences(of: "正印", with: "印")),
+            (brief, opening + "还要看条件。"),
+            ("甲木。乙木。", "甲木；乙木；"),
+            ("先看甲。再看乙。", "先看甲；有时再看乙。"),
+            ("甲。乙", "甲； 乙"),
+            ("占比为3。5。", "占比为3；5。"),
+            ("数值3.5。再核。", "数值3.6；再核。"),
+            ("A。B", "A；B")
+        ] {
+            let original = first + "\n\n余文。"
+            XCTAssertEqual(GuiguiStarDetail.detailText(original, after: summary)?.text, original, first)
+        }
+    }
+
+    @MainActor
     func testStarDetailKeepsQualificationsAndNonidenticalOpenings() throws {
         let brief = "屏风可以放。"
         for original in [brief + "但过道太窄就先别放。\n\n量一下过道。",

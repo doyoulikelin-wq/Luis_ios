@@ -293,6 +293,9 @@ struct GuiguiChatComposer: View {
         let editingStarDraft = starChat && focused
         let inputFont = GuiguiType.text(.body)
         let lines = draftLineLimit
+        // Measure invisible newlines as one idle line, keeping the landing minimum and the original draft.
+        let restingBlank = expanded && !focused && !store.draft.isEmpty && store.chat.allowsQuickQuestions &&
+            photoTask == nil && !dictation.isActive && dictation.status == nil
         return HStack(alignment: .top, spacing: 0) {
             if !typeSize.isAccessibilitySize && !editingStarDraft { modeSign }
             TextField(prompt, text: $store.draft,
@@ -300,7 +303,7 @@ struct GuiguiChatComposer: View {
                 .font(inputFont)
                 .dynamicTypeSize(typeSize)
                 .focused($focused)
-                .lineLimit(1...lines)
+                .lineLimit(1...(restingBlank ? 1 : lines))
                 .disabled(dictation.isActive)
                 .foregroundStyle(palette.ink)
                 .tint(palette.tint)

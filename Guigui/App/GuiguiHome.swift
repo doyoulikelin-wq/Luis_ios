@@ -65,6 +65,7 @@ struct GuiguiHome: View {
     @State private var nearBottom = true
     @State private var favorableSeen: String?
     @ScaledMetric(relativeTo: .body) private var homeFieldHeight: CGFloat = 88
+    @ScaledMetric(relativeTo: .body) private var greetingLineHeight: CGFloat = 21
     @ScaledMetric(relativeTo: .subheadline) private var suggestionHeight: CGFloat = 44
     @State private var prompts: GuiguiQuickPrompts?
     @State private var askIsland = false
@@ -107,9 +108,8 @@ struct GuiguiHome: View {
         GeometryReader { geometry in
             let size = geometry.size
             let chat = store.chatStarted
-            let clearDraft = store.draftImages.isEmpty && photoTask == nil && !dictation.isActive
-                && store.shapeCandidate?.mode != "explicit" && store.draft.isEmpty
-            let fieldHeight = !focused && store.draft.isEmpty ? min(132, homeFieldHeight) : homeFieldHeight
+            let clearDraft = store.chat.allowsQuickQuestions && photoTask == nil && !dictation.isActive
+            let fieldHeight = !focused ? min(132, homeFieldHeight) : homeFieldHeight
             let inputHeight = min(size.height * 0.39, max(84, fieldHeight + (focused ? 26 : 0)))
             VStack(spacing: 0) {
                 chatToolbar(width: size.width)
@@ -207,54 +207,51 @@ struct GuiguiHome: View {
 
     private func landing(showSuggestions: Bool) -> some View {
         let welcome = showSuggestions && store.impressions.preview?.hasEntry == true ? store.impressions.preview : nil
-        return VStack(spacing: 0) {
-            GeometryReader { area in
-                let w = area.size.width
-                let h = area.size.height
-                let unit = min(24, (w - 34) / 17.2)
-                let fortuneHeight = unit * 3.6 + 24
-                let scrollFortune = showSuggestions && typeSize.isAccessibilitySize
-                let showFortune = store.dailyFortune != nil && (scrollFortune || h >= fortuneHeight + 155)
-                let top = showFortune && !scrollFortune ? fortuneHeight : 0
-                let room = max(0, h - top)
-                let scale = max(0, min(room / 384, min(300, w - 32) / 352, (w - 16) / character.centeredWidth))
-                let fortune = (showFortune ? store.dailyFortune : nil).map { reading in
-                    GuiguiFortuneHeader(reading: reading, unit: unit)
-                        .overlay { ChatInk.ivory.blendMode(.sourceAtop) }
-                        .compositingGroup()
-                        .frame(width: w, height: fortuneHeight - 16, alignment: .top).padding(.top, 16)
-                        .allowsHitTesting(false)
-                        .transition(reduceMotion ? .identity : .guiguiInkDispersion)
-                }
-                VStack(spacing: 0) {
-                    if !scrollFortune { fortune }
-                    if showSuggestions {
-                        ScrollView {
-                            GuiguiGreeting(greeting: welcome?.greeting, character: character,
-                                           viewport: CGSize(width: w, height: room)) {
-                                if scrollFortune { fortune }
-                            }
-                        }
-                        .scrollBounceBehavior(.basedOnSize)
-                        .frame(width: w, height: room)
-                    } else if room > 0 {
-                        GuiguiCharacterView(controller: character)
-                            .frame(width: 352, height: 384)
-                            .accessibilityIdentifier("guigui.character")
-                            .scaleEffect(scale)
-                            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: character.centeredWidth)
-                            .frame(width: w, height: room)
-                    }
-                }
-                .frame(width: w, height: h)
-            }
+        let rowHeight: CGFloat = typeSize.isAccessibilitySize ? 44 : min(68, max(44, suggestionHeight))
+        let controls = VStack(spacing: 0) {
             if let welcome { impressionWelcome(welcome) }
             if showSuggestions {
-                // Leave room for the full-size greeting. Wrapped shortcuts still grow with their text.
-                let rowHeight: CGFloat = typeSize.isAccessibilitySize ? 44 : min(68, max(44, suggestionHeight))
                 GuiguiQuickEntries(prompts: $prompts, star: false, rowHeight: rowHeight,
                                    onChart: openDayMaster)
                     .padding(.top, 5).padding(.horizontal, 20)
+            }
+        }
+        return GeometryReader { page in
+            // Measure above the composer, before the optional buttons take any space.
+            let anchor = GuiguiLandingAnchor(viewport: page.size, rowHeight: rowHeight,
+                                              lineHeight: greetingLineHeight, focused: focused)
+            let fortune = store.dailyFortune.map { reading in
+                GuiguiFortuneHeader(reading: reading, unit: anchor.unit)
+                    .overlay { ChatInk.ivory.blendMode(.sourceAtop) }
+                    .compositingGroup()
+                    .frame(width: page.size.width, height: anchor.fortuneHeight - 16, alignment: .top)
+                    .padding(.top, 16)
+                    .allowsHitTesting(false)
+                    .transition(reduceMotion ? .identity : .guiguiInkDispersion)
+            }
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if anchor.fortuneFirst {
+                            Color.clear.frame(height: anchor.fortuneHeight).overlay { fortune }
+                        }
+                        Color.clear.frame(height: anchor.readingHeight)
+                            .overlay(alignment: .bottom) {
+                                if showSuggestions {
+                                    GuiguiGreeting(greeting: welcome?.greeting, width: page.size.width)
+                                        .padding(.horizontal, 16).padding(.bottom, 14)
+                                }
+                            }
+                        GuiguiCharacterView(controller: character)
+                            .frame(width: anchor.figure.width, height: anchor.figure.height)
+                            .accessibilityIdentifier("guigui.character")
+                        if !anchor.fortuneFirst && !focused { fortune }
+                        if anchor.scrollControls { controls }
+                    }
+                    .frame(width: page.size.width)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                if !anchor.scrollControls { controls }
             }
         }
     }
@@ -738,44 +735,163 @@ struct GuiguiHome: View {
     }
 }
 
-private struct GuiguiGreeting<Fortune: View>: View {
+// A single neutral pose for every greeting, including a draft with no greeting.
+// Neither a late preview nor the current animation frame participates in this calculation.
+struct GuiguiLandingAnchor {
+    let unit: CGFloat
+    let fortuneHeight: CGFloat
+    let fortuneFirst: Bool
+    let readingHeight: CGFloat
+    let figure: CGRect
+    let scrollControls: Bool
+
+    init(viewport: CGSize, rowHeight: CGFloat, lineHeight: CGFloat, focused: Bool) {
+        let w = viewport.width
+        unit = min(24, max(0, w - 34) / 17.2)
+        fortuneHeight = unit * 3.6 + 24
+        // Three shortcuts, two half-point rules, top padding and the optional return row.
+        let controls = focused ? 0 : 3 * rowHeight + 6 + 44
+        // If even one line and the character cannot fit, scroll the shortcuts too.
+        let minimumFigure: CGFloat = 84
+        let insets = 2 * GuiguiGreetingLayout.verticalInset + 14 + max(6, lineHeight / 4)
+        scrollControls = !focused && viewport.height < controls + lineHeight + insets + minimumFigure + 8
+        let room = max(0, viewport.height - (scrollControls ? 0 : controls))
+        // Leave room for the entire 672 × 384 canvas, even on the first idle frame.
+        let cap = min(252, max(0, w - 16) * 384 / 672)
+        let rows: CGFloat = lineHeight > 40 ? 3 : 2
+        let reading = focused ? 0 : ceil(lineHeight * rows) + (rows - 1) * GuiguiGreetingLayout.lineSpacing + insets
+        fortuneFirst = room >= fortuneHeight + reading + (focused ? 155 : 108)
+        let top = fortuneFirst ? fortuneHeight : 0
+        let available = room - top
+        let height = min(cap, focused ? available : max(minimumFigure, available - reading - 8))
+        // The bubble scrolls first. Never put the tap centre behind the return row.
+        readingHeight = focused ? (available - height) / 2 : max(lineHeight + insets, available - height - 8)
+        let width = height * 352 / 384
+        figure = CGRect(x: (w - width) / 2, y: top + readingHeight, width: width, height: height)
+    }
+}
+
+private struct GuiguiGreeting: View {
     let greeting: String?
-    @ObservedObject var character: GuiguiCharacterController
-    let viewport: CGSize
-    @ViewBuilder let fortune: () -> Fortune
+    let width: CGFloat
+    @State private var firstHeight: CGFloat = 0
+    @State private var pairHeight: CGFloat = 0
+
+    private func paragraph(_ words: String) -> some View {
+        Text(verbatim: words)
+            .font(.body)
+            .foregroundStyle(ChatInk.greetingInk)
+            .lineSpacing(GuiguiGreetingLayout.lineSpacing)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.leading, GuiguiGreetingLayout.inset)
+            .padding(.trailing, words.last.map { "？！，。；：、".contains($0) } == true ? 12 : GuiguiGreetingLayout.inset)
+    }
+
+    private func balanced(_ words: String) -> some View {
+        GuiguiGreetingLayout(width: width, hasBreak: words.contains(where: \.isNewline)) {
+            paragraph(words).lineLimit(nil)
+        }
+    }
 
     var body: some View {
         let words = greeting ?? "今天过得怎么样？"
-        GuiguiGreetingLayout(viewport: viewport, hasBreak: words.contains(where: \.isNewline),
-                             actionWidth: character.centeredWidth) {
-            // Only the outline changes direction. Keep one text and one live character surface.
-            ForEach([true, false], id: \.self) { beside in
-                GreetingPaper(beside: beside)
-                    .fill(ChatInk.greetingPaper)
-                    .shadow(color: .black.opacity(0.09), radius: 8, y: 4)
-                    .allowsHitTesting(false).accessibilityHidden(true)
-            }
-            Text(verbatim: words)
-                .font(.body)
-                .foregroundStyle(ChatInk.greetingInk)
-                .lineSpacing(GuiguiGreetingLayout.lineSpacing)
-                .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, GuiguiGreetingLayout.inset)
-                .padding(.trailing, words.last.map { "？！，。；：、".contains($0) } == true ? 12 : GuiguiGreetingLayout.inset)
+        let identifier = greeting == nil ? "home.greeting" : "impression.greeting"
+        // Compare whole bubbles. Subtracting the insets from a snug 3× paper
+        // can round a 61/3 pt line down and select the 44 pt scroll fallback.
+        ViewThatFits(in: .vertical) {
+            balanced(words).accessibilityIdentifier(identifier)
                 .padding(.vertical, GuiguiGreetingLayout.verticalInset)
-                .allowsHitTesting(false)
-                .accessibilityIdentifier(greeting == nil ? "home.greeting" : "impression.greeting")
-            GuiguiCharacterView(controller: character)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityIdentifier("guigui.character")
-            fortune()
+            // Only the hidden height probe has a line limit. Keep the paper's
+            // insets outside the scroll view so the first and last lines stay clear.
+            let probe = paragraph(words).hidden().accessibilityHidden(true)
+            ViewThatFits(in: .vertical) {
+                probe.lineLimit(4)
+                probe.lineLimit(3)
+                probe.lineLimit(2)
+                probe.lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background {
+                // Measure the distance between consecutive lines in the actual font.
+                probe.lineLimit(1).onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { firstHeight = $0 }
+                probe.lineLimit(2).onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { pairHeight = $0 }
+            }
+            .overlay {
+                ScrollView {
+                    // Give a closing question its own line in long prose. Preserve
+                    // explicit line breaks and expose the unmodified text once.
+                    VStack(alignment: .leading, spacing: GuiguiGreetingLayout.lineSpacing) {
+                        if words.last == "？", !words.contains(where: \.isNewline),
+                           let end = words.dropLast().lastIndex(where: { "。！？".contains($0) }) {
+                            let start = words.index(after: end)
+                            balanced(String(words[..<start]))
+                            balanced(String(words[start...]))
+                        } else {
+                            balanced(words)
+                        }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isStaticText)
+                    .accessibilityLabel(Text(verbatim: words))
+                    .accessibilityIdentifier(identifier)
+                    .accessibilityHint("可上下滚动阅读完整问候")
+                    .overlay {
+                        GeometryReader { content in
+                            if let viewport = content.bounds(of: .scrollView(axis: .vertical)),
+                               let mark = GuiguiGreetingRows.marker(in: viewport, contentHeight: content.size.height) {
+                                Capsule().fill(ChatInk.greetingInk.opacity(0.67))
+                                    .frame(width: mark.width, height: mark.height)
+                                    .position(x: mark.midX, y: mark.midY)
+                            }
+                        }
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+                .scrollTargetBehavior(GuiguiGreetingRows(step: pairHeight - firstHeight))
+                .scrollIndicators(.hidden)
+                .id(words)
+                .accessibilityIdentifier("home.greeting.scroll")
+            }
+            .padding(.vertical, GuiguiGreetingLayout.verticalInset)
         }
+        .background {
+            GreetingPaper().fill(ChatInk.greetingPaper)
+                .shadow(color: .black.opacity(0.09), radius: 8, y: 4)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+        .frame(maxHeight: .infinity, alignment: .bottom)
+    }
+}
+
+struct GuiguiGreetingRows: ScrollTargetBehavior {
+    let step: CGFloat
+
+    // Viewport and marker are both in the text's coordinates. Stay inside
+    // the existing trailing inset and clamp the position during rubber-banding.
+    static func marker(in viewport: CGRect, contentHeight: CGFloat) -> CGRect? {
+        let extent = contentHeight - viewport.height
+        guard extent > 0.5, viewport.height > 4 else { return nil }
+        let track = viewport.height - 4
+        let length = min(36, max(16, track * viewport.height / contentHeight))
+        let fraction = min(1, max(0, viewport.minY / extent))
+        return CGRect(x: viewport.maxX - 6, y: viewport.minY + 2 + (track - length) * fraction,
+                      width: 3, height: length)
+    }
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        target.rect.origin.y = stop(at: target.rect.minY, extent: context.contentSize.height - context.containerSize.height)
+    }
+
+    func stop(at proposed: CGFloat, extent: CGFloat) -> CGFloat {
+        guard step > 0, extent > 0 else { return proposed }
+        // Distribute pixel rounding across the rows and keep the very end reachable.
+        let rows = max(1, (extent / step).rounded())
+        let row = min(rows, max(0, (proposed / extent * rows).rounded()))
+        return extent * row / rows
     }
 }
 
 private struct GreetingPaper: Shape {
-    let beside: Bool
-
     func path(in rect: CGRect) -> Path {
         let w = rect.width, h = rect.height
         guard w > 0, h > 0 else { return Path() }
@@ -785,18 +901,11 @@ private struct GreetingPaper: Shape {
         p.addLine(to: CGPoint(x: w - r, y: 0))
         p.addArc(center: CGPoint(x: w - r, y: r), radius: r, startAngle: .degrees(-90), endAngle: .zero, clockwise: false)
         p.addArc(center: CGPoint(x: w - r, y: h - r), radius: r, startAngle: .zero, endAngle: .degrees(90), clockwise: false)
-        if beside {
-            p.addLine(to: CGPoint(x: r, y: h))
-            p.addQuadCurve(to: CGPoint(x: -GuiguiGreetingLayout.tailReach, y: h + 9), control: CGPoint(x: 10, y: h + 10))
-            p.addQuadCurve(to: CGPoint(x: 8, y: h - 4), control: CGPoint(x: 5, y: h + 6))
-            p.addQuadCurve(to: CGPoint(x: 0, y: h - r), control: CGPoint(x: 0, y: h - 9))
-        } else {
-            let x = max(r + 8, w * 0.5)
-            p.addLine(to: CGPoint(x: x + 7, y: h))
-            p.addQuadCurve(to: CGPoint(x: x + 14, y: h + 10), control: CGPoint(x: x + 8, y: h + 6))
-            p.addQuadCurve(to: CGPoint(x: x - 8, y: h), control: CGPoint(x: x, y: h + 9))
-            p.addArc(center: CGPoint(x: r, y: h - r), radius: r, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
-        }
+        let x = w * 0.5
+        p.addLine(to: CGPoint(x: x + 7, y: h))
+        p.addQuadCurve(to: CGPoint(x: x + 14, y: h + 10), control: CGPoint(x: x + 8, y: h + 6))
+        p.addQuadCurve(to: CGPoint(x: x - 8, y: h), control: CGPoint(x: x, y: h + 9))
+        p.addArc(center: CGPoint(x: r, y: h - r), radius: r, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
         p.addArc(center: CGPoint(x: r, y: r), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
         p.closeSubpath()
         return p
@@ -808,33 +917,20 @@ struct GuiguiGreetingLayout: Layout {
     static let inset: CGFloat = 16
     static let verticalInset: CGFloat = 11
     static let lineSpacing: CGFloat = 3
-    static let tailReach: CGFloat = 9
-    let viewport: CGSize
+    let width: CGFloat
     let hasBreak: Bool
-    let actionWidth: CGFloat
 
-    struct Placement {
-        let size: CGSize
-        let bubble: CGRect
-        let figure: CGRect
-        let beside: Bool
-        let fortune: CGRect
-    }
-
-    func placement(fortuneHeight: CGFloat = 0, measure: (CGFloat?) -> CGSize) -> Placement {
-        let w = viewport.width
-        let limit = max(1, w - 32)
+    func bubbleSize(measure: (CGFloat?) -> CGSize) -> CGSize {
+        let limit = max(1, width - 32)
         let natural = measure(nil)
-        let beside = !hasBreak && w - natural.width - 32 >= w * 0.44 && natural.height <= 68
         var bubble = natural
         if natural.width > limit {
             bubble = measure(limit)
             if !hasBreak && natural.width < 2 * limit {
-                let lineHeight = natural.height - 2 * Self.verticalInset
+                let lineHeight = natural.height
                 // Multiline text can have a different baseline step than a single line.
                 // Round only the row count. The measured height must still match exactly.
-                let textHeight = bubble.height - 2 * Self.verticalInset
-                let rows = (textHeight + Self.lineSpacing) / (lineHeight + Self.lineSpacing)
+                let rows = (bubble.height + Self.lineSpacing) / (lineHeight + Self.lineSpacing)
                 if natural.width / 3 <= 4 * lineHeight && rows.rounded() == 3 {
                     let balanced = measure(min(limit, ceil(natural.width / 3 + lineHeight)))
                     if balanced.height == bubble.height && balanced.width < bubble.width { bubble = balanced }
@@ -846,62 +942,15 @@ struct GuiguiGreetingLayout: Layout {
             }
         }
 
-        // At accessibility sizes the fortune shares the scroll area. If it would
-        // cut into the greeting (8pt inset + 10pt tail), put it after the figure.
-        let room = viewport.height - fortuneHeight
-        let top = room >= bubble.height + 18 ? fortuneHeight : 0
-        let gap: CGFloat = beside ? 0 : bubble.height + 14
-        // Keep the figure above the fortune in view at the end of a short scroll.
-        let below = fortuneHeight > 0 && top == 0
-        let minFigure: CGFloat = below ? min(132, max(108, room - 16)) : 132
-        let height = max(room, gap + minFigure + 16)
-        // Beside the greeting, keep the full hit frame on screen and leave 12pt
-        // beyond the paper. The curved tip reaches into the clear space by her hair.
-        let reserved = beside ? bubble.width + 13 : 0
-        let figureHeight = min(252, min(w * 0.56, w - reserved) * 384 / 352, height - gap - 16)
-        let figureWidth = figureHeight * 352 / 384
-        let start = top + (height - gap - figureHeight) / 2
-        let center = (w - reserved) / 2
-        let clearance = Self.tailReach + 2
-        let x = beside ? min(w - bubble.width - 12, center + figureWidth / 2 + clearance) : (w - bubble.width) / 2
-        let y = beside ? top + max(8, height / 2 - bubble.height - 9) : start
-        // Keep the bubble and tap center still across a whole clip. A wide effect may
-        // extend past the 352-point hit surface, up to the full 672-point canvas.
-        let actionRoom = beside && actionWidth > 352 ? 2 * (x - center - clearance) : w - 16
-        let scale = min(figureWidth / 352, actionRoom / actionWidth)
-        let figure = CGRect(x: center - 176 * scale,
-                            y: start + gap + figureHeight / 2 - 192 * scale,
-                            width: 352 * scale, height: 384 * scale)
-        return Placement(size: CGSize(width: w, height: height + fortuneHeight),
-                         bubble: CGRect(origin: CGPoint(x: x, y: y), size: bubble),
-                         figure: figure, beside: beside,
-                         fortune: CGRect(x: 0, y: top > 0 ? 0 : height, width: w, height: fortuneHeight))
-    }
-
-    private func placement(_ subviews: Subviews) -> Placement {
-        let fortuneHeight = subviews.count > 4 ? subviews[4].sizeThatFits(.unspecified).height : 0
-        return placement(fortuneHeight: fortuneHeight) { width in
-            subviews[2].sizeThatFits(ProposedViewSize(width: width, height: nil))
-        }
+        return bubble
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        placement(subviews).size
+        bubbleSize { width in subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)) }
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let plan = placement(subviews)
-        let bubble = plan.bubble.offsetBy(dx: bounds.minX, dy: bounds.minY)
-        let size = ProposedViewSize(bubble.size)
-        subviews[0].place(at: bubble.origin, proposal: plan.beside ? size : .zero)
-        subviews[1].place(at: bubble.origin, proposal: plan.beside ? .zero : size)
-        subviews[2].place(at: bubble.origin, proposal: size)
-        subviews[3].place(at: CGPoint(x: bounds.minX + plan.figure.midX, y: bounds.minY + plan.figure.midY),
-                          anchor: .center, proposal: ProposedViewSize(plan.figure.size))
-        if subviews.count > 4 {
-            subviews[4].place(at: CGPoint(x: bounds.minX, y: bounds.minY + plan.fortune.minY),
-                              proposal: ProposedViewSize(plan.fortune.size))
-        }
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
@@ -947,7 +996,7 @@ struct GuiguiQuickEntries: View {
 
     private func entry(slot: Int, title: String, chart: Bool, asksTianji: Bool) -> some View {
         Button {
-            guard departing == nil, !store.sending, !store.loadingMessages, store.draft.isEmpty else { return }
+            guard departing == nil, !store.sending, !store.loadingMessages, store.chat.allowsQuickQuestions else { return }
             // Retain the tapped text through the send transition. The next list uses the new deck.
             if !chart { departing = prompts }
             if !chart || store.canReadBirth { prompts?.use(slot: slot, star: star) }

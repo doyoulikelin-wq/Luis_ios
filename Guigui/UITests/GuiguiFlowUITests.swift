@@ -1748,6 +1748,8 @@ final class GuiguiFlowUITests: XCTestCase {
         let topic = app.staticTexts["chat.star.topic"]
         var answers = Set<String>()
         for (question, title, suggestions) in [
+            ("和朋友合盘，对方没给生辰。", "双人合盘", ["合盘要哪些资料？", "合盘需要时辰吗？"]),
+            ("和同事合盘，双方的四柱都给了。", "双人合盘", ["合盘先看什么？", "合盘怎么看差异？"]),
             ("我想看看八字格局", "本命初览", ["日主有什么特点？", "喜用神怎么取？"]),
             ("入户门正对阳台，风水上需要装屏风吗？", "堪舆风水", ["风水上有什么依据？", "怎么调整？"]),
             ("不问办公室，想看卧室风水", "堪舆风水", ["风水上有什么依据？", "怎么调整？"]),
@@ -1767,6 +1769,11 @@ final class GuiguiFlowUITests: XCTestCase {
                 XCTAssertTrue(answers.insert(reply.identifier).inserted, "不同问题下点同名追问，要生成新的一轮")
                 let repeated = NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "chat.star.followup.", text)
                 XCTAssertFalse(app.buttons.matching(repeated).firstMatch.exists)
+                if title == "双人合盘" {
+                    XCTAssertEqual(topic.label, title)
+                    XCTAssertEqual(follow.label, "合盘有哪些局限？")
+                    XCTAssertEqual(app.buttons["chat.star.followup.\(1 - i)"].label, suggestions[1 - i])
+                }
                 if i == 0 {
                     tap(app.buttons["chat.zoom.expand"])
                     let reading = app.scrollViews["chat.star.reading"]
@@ -4198,8 +4205,67 @@ extension GuiguiFlowUITests {
         snapshot("印象-次日新题")
     }
 
+    func testBlankRenliDraftKeepsGreetingAndQuickQuestionWithoutErasingSpaces() {
+        launchStreamFixture(birthMode: "empty")
+        let greeting = app.staticTexts["home.greeting"]
+        let first = app.buttons["home.question.0"]
+        XCTAssertTrue(greeting.waitForExistence(timeout: 5))
+        let initial = app.buttons["guigui.character"].firstMatch.frame
+        editor.tap()
+        editor.typeText(" ")
+        XCTAssertFalse(app.buttons["chat.send"].isEnabled)
+        XCTAssertFalse(greeting.exists)
+        tap(app.buttons["home.history"])
+        tap(app.buttons["完成"])
+        XCTAssertTrue(greeting.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["guigui.character"].firstMatch.frame, initial)
+        XCTAssertEqual(editor.value as? String, " ")
+        let title = first.label
+        tap(first)
+        XCTAssertTrue(app.staticTexts["收到完整回答：" + title].waitForExistence(timeout: 8))
+        XCTAssertEqual(editor.value as? String, " ")
+    }
+
+    func testBlankLinesRestoreRenliLayoutAndRemainEditable() {
+        launchStreamFixture(birthMode: "empty")
+        let role = app.buttons["guigui.character"].firstMatch
+        let first = app.buttons["home.question.0"]
+        let second = app.buttons["home.question.1"]
+        let send = app.buttons["chat.send"]
+        waitUI("人理空态就绪", timeout: 6) { role.isHittable && first.isHittable && second.isHittable }
+        let originalRole = role.frame, originalQuestion = first.frame, originalSecond = second.frame
+        let originalInput = editor.frame, originalSend = send.frame
+        let blank = "　 \n "
+        paste(blank, into: editor)
+        XCTAssertFalse(send.isEnabled)
+        tap(app.buttons["home.history"])
+        tap(app.buttons["完成"])
+        waitUI("收键盘后快问和原角色可点", timeout: 6) { first.isHittable && second.isHittable && role.isHittable }
+        XCTAssertEqual(role.frame, originalRole)
+        XCTAssertEqual(first.frame, originalQuestion)
+        XCTAssertEqual(second.frame, originalSecond)
+        XCTAssertEqual(send.frame, originalSend)
+        // At AX5 the text bounds inset by 0.5 pt per edge when the placeholder disappears.
+        let input = editor.frame
+        XCTAssertEqual(input.minY, originalInput.minY, accuracy: 0.5)
+        XCTAssertEqual(input.maxY, originalInput.maxY, accuracy: 0.5)
+        XCTAssertEqual(editor.value as? String, blank)
+        editor.tap()
+        waitUI("重新编辑时保留空白和换行", timeout: 6) {
+            self.editor.frame.height > originalInput.height && self.matchesInput(self.editor, blank)
+        }
+    }
+
     func testImpressionsHomeKeepsThreeDayQuickQuestions() {
         launchStreamFixture(birthMode: "empty", impressions: true)
+        let role = app.buttons["guigui.character"].firstMatch
+        let greeting = app.staticTexts["home.greeting"]
+        XCTAssertTrue(greeting.waitForExistence(timeout: 5))
+        if greeting.frame.height <= 44 {
+            XCTAssertFalse(app.scrollViews["home.greeting.scroll"].exists)
+        }
+        let initial = role.frame
+        XCTAssertGreaterThan(initial.width, 44)
         openImpressionsFromSettings()
         tap(app.buttons["impression.choice.0"])
         XCTAssertTrue(app.buttons["impression.next"].waitForExistence(timeout: 5))
@@ -4210,6 +4276,11 @@ extension GuiguiFlowUITests {
         waitUI("人理空态入口与两条快问都可点", timeout: 6) {
             entry.isHittable && first.isHittable && second.isHittable
         }
+        let returned = role.frame
+        XCTAssertEqual(returned.midX, initial.midX, accuracy: 0.5)
+        XCTAssertEqual(returned.maxY, initial.maxY, accuracy: 0.5)
+        XCTAssertEqual(returned.width, initial.width, accuracy: 0.5)
+        XCTAssertEqual(returned.height, initial.height, accuracy: 0.5)
         XCTAssertFalse(entry.frame.intersects(first.frame))
         XCTAssertFalse(entry.frame.intersects(second.frame))
         XCTAssertEqual(first.label, "八字里的日主怎么看？")

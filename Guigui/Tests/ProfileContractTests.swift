@@ -978,6 +978,48 @@ final class SessionRenewalTests: XCTestCase {
         }
     }
 
+    func testStoppedQuickQuestionReplacesWhitespaceOnlyOnEdit() async throws {
+        try await withChat { store in
+            await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
+            let posted = self.expectation(description: "快问已发送")
+            SessionProtocol.delivery.withLock { $0 = .pending(posted) }
+            let question = "八字里的日主怎么看？"
+            store.draft = " "
+            let send = Task { await store.send(question: question) }
+            await self.fulfillment(of: [posted], timeout: 4)
+            XCTAssertEqual(store.draft, " ")
+            store.stopAnswer()
+            await send.value
+            XCTAssertTrue(store.canEditFailed)
+            XCTAssertEqual(store.draft, " ")
+            XCTAssertEqual(store.failedDraft, question)
+            store.editFailed()
+            XCTAssertEqual(store.draft, question)
+            XCTAssertNil(store.failedDraft)
+            XCTAssertEqual(try self.requestBodies().count, 1)
+        }
+    }
+
+    func testFailedEditProtectsReselectedReferenceAfterErasingPrefill() async throws {
+        let revision = SessionProtocol.revision
+        try await withChat(profile: .saved(revision)) { store in
+            await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))
+            let scope = try XCTUnwrap(store.shapeScope)
+            let chart = GuiguiShapeContext(mode: "explicit", profile_revision: revision, layer: "year",
+                observed_at: "2023-12-26T04:00:00Z", timezone: "Asia/Shanghai", screen: "map")
+            store.rememberShape(chart, scope: scope, explicit: true)
+            await store.send()
+            XCTAssertTrue(store.canEditFailed)
+            store.rememberShape(chart, scope: scope, explicit: true)
+            store.draft = "　\n"
+            XCTAssertFalse(store.canEditFailed)
+            store.editFailed()
+            XCTAssertEqual(store.shapeCandidate, chart)
+            XCTAssertEqual(store.draft, "　\n")
+            XCTAssertEqual(store.failedDraft, chart.prefill)
+        }
+    }
+
     func testEditingFailedTurnPreservesNewTextAndImage() async throws {
         try await withChat { store in
             await store.open(GuiguiConversation(id: "fixture", title: "聊天", created_at: "", updated_at: ""))

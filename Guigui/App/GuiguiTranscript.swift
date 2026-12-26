@@ -569,6 +569,7 @@ private struct StarParagraph: UIViewRepresentable {
         view.tintColor = UIColor(palette.tint)
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 6
+        style.lineBreakStrategy = .pushOut
         let content = NSMutableAttributedString(string: text, attributes: [
             .font: GuiguiType.uiFont(17),
             .foregroundColor: UIColor(palette.ink),

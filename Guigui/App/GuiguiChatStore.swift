@@ -386,8 +386,14 @@ final class GuiguiChatStore: ObservableObject {
         return reference
     }
 
+    var allowsQuickQuestions: Bool {
+        guard draftImages.isEmpty, shapeCandidate?.mode != "explicit" else { return false }
+        return draft.isEmpty || (displayMode == .renli && !chatStarted &&
+            draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+
     private var canResume: Bool {
-        displayMode == .renli && !chatStarted && draft.isEmpty && draftImages.isEmpty && shapeCandidate?.mode != "explicit"
+        displayMode == .renli && !chatStarted && allowsQuickQuestions
     }
 
     func resume(_ id: String, store: GuiguiStore) async {
@@ -404,6 +410,7 @@ final class GuiguiChatStore: ObservableObject {
         if current && attempt == nil && thread?.updated_at == conversation.updated_at,
            targetAnswer == nil || messages.contains(where: { $0.id == targetAnswer }) { return }
         // Keep the current reading mounted until the requested history can replace it.
+        let initialDraft = draft
         let request = UUID()
         historyRequest = request
         defer { if historyRequest == request { historyRequest = nil } }
@@ -411,7 +418,7 @@ final class GuiguiChatStore: ObservableObject {
             let result = try await GuiguiAPI.request(GuiguiAPI.Messages.self, "GET", ["conversations", conversation.id, "messages"], token: token)
             guard historyRequest == request, store.session?.token == token else { return }
             // A user can start typing or switch modes during a slow read from the home screen.
-            if resuming && !canResume { return }
+            if resuming && (!canResume || draft != initialDraft) { return }
             let loaded = result.messages.map { restored($0, conversation: conversation.id) }
             if current {
                 let changed = attempt?.referenceChanged == true
@@ -439,7 +446,8 @@ final class GuiguiChatStore: ObservableObject {
             } else {
                 shapeCandidate = historyReference(store: store)
             }
-            draft = ""; draftImages = []; failedDraft = nil; attempt = nil; turnIssue = nil; streaming.reset()
+            if !resuming { draft = ""; draftImages = [] }
+            failedDraft = nil; attempt = nil; turnIssue = nil; streaming.reset()
         } catch {
             if historyRequest == request, let text = store.scoped(error, token: token) {
                 if resuming, case GuiguiFailure.http(404, _, _) = error { store.impressions.clear() }
@@ -449,7 +457,10 @@ final class GuiguiChatStore: ObservableObject {
     }
 
     var canEditFailed: Bool {
-        failedDraft != nil && attempt != nil && !sending && !loadingMessages && draft.isEmpty && draftImages.isEmpty
+        guard failedDraft != nil, let attempt, !sending, !loadingMessages, draftImages.isEmpty,
+              draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        // A newly selected reference belongs to the next draft, even if its prefill was erased.
+        return shapeCandidate?.mode != "explicit" || (!attempt.referenceChanged && shapeCandidate == attempt.shape)
     }
 
     func editFailed(store: GuiguiStore) {

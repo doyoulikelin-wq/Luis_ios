@@ -14,7 +14,9 @@
 
 **人理空对话**　新开人理对话时，癸癸的小气泡默认显示「今天过得怎么样？」。回访时，如果「癸癸眼中的我」有新的问候，气泡就改用这句问候。
 
-短问候放在癸癸身旁，空间不足时移到上方换行。使用辅助字号时可上下滚动查看问候、癸癸和每日简报。点一下癸癸就能互动，动作结束后回到待机。开始输入或听写时，问候气泡收起。
+问候气泡在癸癸上方。屏幕可用空间和字号相同时，问候出现、消失或换行，癸癸的位置、大小和点按区域都保持不变。短问候的气泡随文字收窄，长问候按可用宽度换行。右侧出现细条时，在气泡内上下滑动就能读到末行。点一下癸癸可以互动，动作结束后回到待机。
+
+点进输入框或开始听写时，问候和快问收起。如果只输入了空格或换行，且没有附图或主动选择引用，收起键盘后问候和快问会回到原位。点快问只发送题目，重新点进输入框仍可编辑原有空白和换行。
 
 **聊天中的癸癸**　最近一条回复左侧的小癸癸可以点按互动。下拉它或点「展开癸癸」看完整角色，上滑或点「返回对话」收起。翻看旧消息后，点「回到最新回答」回到底部。
 
@@ -35,14 +37,16 @@
 ## 星空对话
 
 - **翻看问答**　每轮卡片有四字题签和时间。下滑看上一轮，上滑看下一轮。拖动右侧时间轴时，癸癸沿银弧移动，松手后停在选中的一轮。在已加载的最早一轮点「更早的问答」继续往前看，点「回到此刻」回到最新一轮。小屏上两个按钮并排时，可能分别显示为上箭头和下箭头。
-- **阅读与查证**　点卡片右上角放大，或点「详细推演」「展开全文」。放大后上下滑动只滚动本轮内容，缩小后仍停在这一轮。若详解第一段与简答逐字相同，页面只显示一次。长按详解选「复制全文」，复制的原文仍包含首段。点「出处」直达引文，长按古籍原句可复制。
-- **查看提问和追问**　回答下方的「你问」问笺保留原问题。点带时辰引用的问笺可读完整提问和时辰信息。点仍有效的星图引用可回看对应星图。点推荐的追问会直接发送。放大旧卡片后，若它带有仍有效的时辰引用，点卡片里的推荐追问会沿用当时的时辰。
+- **双人合盘**　问「想跟同事合个盘」时，题签显示「双人合盘」，可以追问先看什么、怎么看差异。提到时辰不清楚时，推荐追问会改为需要哪些资料、是否需要时辰。问「情侣合盘想看恋爱」时，题签显示「情缘桃花」。说「合盘先不看了，只看工作」，题签会跟着新问题切换。
+- **阅读与查证**　点卡片右上角放大，或点「详细推演」「展开全文」。放大后上下滑动只滚动本轮内容，缩小后仍停在这一轮。天机正文使用系统换行策略 `.pushOut`，有时末行仍较短，可滚动读完。点「出处」直达引文，长按古籍原句可复制。
+- **简答和详情**　只有详解的完整首段与简答相同，或仅在两个汉字之间的同一位置把「。」换成「；」或反向替换，才折叠这段重复内容。同段追加的条件、措辞有差异的首段和后文再次出现的原句都会保留。长按详解选「复制全文」，复制的是包含原首段和原标点的完整详情。
+- **查看提问和追问**　回答下方的「你问」问笺按空间预览问题。点问笺可展开阅读完整提问和时辰信息。若问笺带有仍有效的星图引用，点它会打开对应星图，放大卡片也能读到提问全文。点推荐的追问会直接发送。放大旧卡片后，若它带有仍有效的时辰引用，点卡片里的推荐追问会沿用当时的时辰。
 
 ## 对话输入
 
 在「设置 → 当前城市」搜索所在城市，点确认后生效。海外城市可用英文名搜索。选择跟随本机当前账号，可随时更换或清除，无需定位。聊天随问题发送国家或地区、省州和城市，出生地保留原值。可问「按当地时间列出明天十二时辰的宜忌和配饰建议」或「明后天的运势怎么样」，展开详情逐项查看。
 
-等待回答时可以看当前阶段和已用时间，也能写下一条。配套服务收到提问后，切到后台仍会继续生成。返回时如连接中断，App 用同一条消息接回结果。主动点停止会向服务端发送取消请求。
+等待回答时可以看当前阶段和已用时间，也能写下一条。配套服务收到提问后，切到后台仍会继续生成。返回时如连接中断，App 用同一条消息接回结果。主动点停止会向服务端发送取消请求。停止或失败后，点「重新编辑」可把原问题填回只有空格或换行的输入框。新写的正文、新添的图片和重新选定的引用都不会被覆盖。
 
 点麦克风开始中文听写，再点一次停止。识别结果追加到草稿，可编辑后再发送。点「取消」恢复听写前的文字。优先使用设备识别，仅在需要 Apple 联网识别时另行询问。癸癸服务只接收确认发送的文字。
 
@@ -124,7 +128,8 @@ xcodebuild -project Guigui.xcodeproj -scheme Guigui -configuration Debug \
 - 检查首次登录时，运行 `python3 -B UITests/stream_fixture.py --port 19737` 启动本机合成流夹具，将测试进程的 `GUIGUI_STREAM_TEST_PORT` 设为 `19737`。[GuiguiFlowUITests](UITests/GuiguiFlowUITests.swift) 中的 `testStarLongStreamSelectionAndCopy` 和 `testBirthWindowShowsSourceFieldsAndReturnsToSameChat` 分别覆盖天机和人理。每个用例都从未登录且已开启软键盘的隔离模拟器开始，已登录时会跳过登录页。
 - 每个用例启动时都会重置夹具场景。共用同一端口的服务时，请依次运行这两个用例。并行运行时，为每台模拟器单独启动一个服务进程，使用不同端口，并将各自的 `GUIGUI_STREAM_TEST_PORT` 设为对应端口。
 - 用 `testAnswerModeIsChosenForEachNewTurn` 检查人理简答、手动打开天机和旧回复兼容，用 `testManualSwitchDuringThinkingWinsOverLateModeAndDone` 检查手动选择和新草稿是否保留，用 `testStarFollowupUsesTheHourBeingRead` 检查旧卡片追问的时辰。
-- 在 [StarTurnTests](Tests/StarTurnTests.swift) 中，`testStarDetailSkipsOneWholeOpeningButCopiesTheOriginal` 核对重复首段和复制原文，`testStarDetailKeepsQualificationsAndNonidenticalOpenings` 核对同段条件和不同开头。
+- 用 [ImpressionTests](Tests/ImpressionTests.swift) 的 `GuiguiGreetingLayoutTests` 核对问候换行、滚动停点和角色点击区域。用 `testBlankRenliDraftKeepsGreetingAndQuickQuestionWithoutErasingSpaces` 和 `testBlankLinesRestoreRenliLayoutAndRemainEditable` 在常规及最大辅助字号下检查空白草稿、快问和重新编辑。
+- 用 [StarTopicTests](Tests/StarTopicTests.swift) 的 `testPairQuestionDoesNotAssumeRomanceOrAWorkReading` 核对合盘题签与换题。在 [StarTurnTests](Tests/StarTurnTests.swift) 中，`testStarDetailSkipsOneWholeOpeningButCopiesTheOriginal` 核对重复首段和复制原文，`testStarDetailOnlyEquatesFullWidthStopsAndSemicolonsBetweenHanCharacters` 核对汉字间的标点差异，`testStarDetailKeepsQualificationsAndNonidenticalOpenings` 核对同段条件和不同开头。
 - 用 `testRenliIdleAndTouchWithoutDailyProps` 检查人理空对话、点按、切回和重启后的界面，用 `testRealPlaybackThinkingEndingAndAvailableTapClips` 核对待机、触摸动作与播放结束后的状态。
 - 用 `testPullCompanionFromConversationAndReturn` 检查最新回复旁的小癸癸和展开后返回对话，用 `testStarCompanionAndQuestionFollowSelectedTurn` 检查天机银弧与问笺是否跟随轮次。
 - 用 `testChatNewProtectsTextPhotosAndHourDraft` 检查新建时的草稿保护，用 `testMemorySwitchProtectsDraftAndTargetsExactOlderAnswer` 检查从搜索结果回到旧回答。

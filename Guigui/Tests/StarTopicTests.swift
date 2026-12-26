@@ -34,10 +34,31 @@ final class StarTopicTests: XCTestCase {
         try add("明年呢？")
         try add("今天感觉运势不太好。", mode: "renli")
         try add("明天呢？")
+        try add("我和同事合个盘，想看工作上怎么配合。")
+        try add("明年呢？")
+        try add("只看我自己的工作。")
+        try add("明年呢？")
         let turns = GuiguiStarTurn.pair(messages, pendingReference: nil, startedAt: nil)
         XCTAssertEqual(turns.map(\.topic), ["财势进退", "流月财势", "财势进退", "流年财势",
                                             "事业仕途", "流年事业", "今日运势", "流日推演",
-                                            "流月走势", "流年总览", "日常闲叙", "随问随解"])
+                                            "流月走势", "流年总览", "日常闲叙", "随问随解",
+                                            "双人合盘", "双人合盘", "事业仕途", "流年事业"])
+    }
+
+    func testPairQuestionDoesNotAssumeRomanceOrAWorkReading() {
+        for text in ["我和朋友合盘，她没给我生辰。", "我和同事合盘，不要用我的档案。",
+                     "想跟同事合个盘", "我和朋友合一下盘，时辰不清楚。",
+                     "用本人的八字和对方合盘，时辰不清楚。", "朋友合盘看相处，不问感情。",
+                     "甲方和乙方合盘，双方的四柱都给了。", "时辰不明能合盘吗？", "和普通朋友合盘，别看爱情。"] {
+            XCTAssertEqual(GuiguiTopicClassifier.title(for: text), "双人合盘", text)
+        }
+        for (text, title) in [("情侣合盘想看恋爱", "情缘桃花"), ("和朋友合盘，看看今年的感情", "流年情缘"),
+                              ("情侣合个盘看恋爱", "情缘桃花"), ("先不合一下盘，只看我八字", "本命初览"),
+                              ("朋友相处怎么沟通？", "人际往来"), ("我跟同事怎么分工？", "事业仕途"),
+                              ("合盘先不看了，只看工作。", "事业仕途"), ("结合盘面看事业", "事业仕途"),
+                              ("不看合盘，看看我的八字", "本命初览"), ("这个时辰宜做什么？", "时辰解读")] {
+            XCTAssertEqual(GuiguiTopicClassifier.title(for: text), title, text)
+        }
     }
 
     func testAllStandardTitles() {
