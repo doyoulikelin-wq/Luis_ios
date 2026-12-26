@@ -172,6 +172,17 @@ struct BirthPickerDate: Equatable {
     }
 }
 
+extension View {
+    func guiguiBirthWheels(height: CGFloat) -> some View {
+        // The native selection band stays 32 pt tall. Leave room for four-digit
+        // years and leap months in the three narrow columns on a small phone.
+        pickerStyle(.wheel).labelsHidden()
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .frame(height: height).clipped()
+    }
+}
+
 struct GuiguiBirthDatePicker: View {
     @Binding var form: GuiguiProfile
     @State private var issue: String?
@@ -254,7 +265,7 @@ struct GuiguiBirthDatePicker: View {
                 }
             }.accessibilityIdentifier("profile.solarDay")
         }
-        .pickerStyle(.wheel).labelsHidden().frame(height: 168).clipped()
+        .guiguiBirthWheels(height: 168)
         .environment(\.locale, Locale(identifier: "zh_CN"))
         .environment(\.calendar, BirthPickerDate.civil)
         .environment(\.timeZone, BirthPickerDate.civil.timeZone)
@@ -286,7 +297,7 @@ struct GuiguiBirthDatePicker: View {
                 }
             }.accessibilityIdentifier("profile.lunarDay")
         }
-        .pickerStyle(.wheel).labelsHidden().frame(height: 168).clipped()
+        .guiguiBirthWheels(height: 168)
     }
 }
 
@@ -299,7 +310,7 @@ struct GuiguiBirthGenderPicker: View {
             Text("男").font(GuiguiType.text(.title3)).tag("male")
             Text("女").font(GuiguiType.text(.title3)).tag("female")
         }
-        .pickerStyle(.wheel).labelsHidden().frame(height: 116).clipped()
+        .guiguiBirthWheels(height: 116)
         .accessibilityIdentifier("profile.gender")
     }
 }

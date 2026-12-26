@@ -68,6 +68,13 @@ enum GuiguiAppFonts {
         }
     }
 
+    // The native segmented track stays 32 pt tall even at accessibility sizes.
+    // Keep the full standard subheadline range and leave room for the selected pill.
+    static func segmentFont(emphasis: Bool, compatibleWith traits: UITraitCollection? = nil) -> UIFont {
+        UIFontMetrics(forTextStyle: .subheadline).scaledFont(
+            for: GuiguiType.unscaledFont(15, emphasis: emphasis), maximumPointSize: 21, compatibleWith: traits)
+    }
+
     static func nativeControls(updateVisible: Bool) {
         let button: [NSAttributedString.Key: Any] = [.font: GuiguiType.uiFont(17)]
         UINavigationBar.appearance().standardAppearance = titled(UINavigationBarAppearance())
@@ -75,8 +82,8 @@ enum GuiguiAppFonts {
             .setTitleTextAttributes(button, for: .normal)
 
         let segmentFonts: [(UIControl.State, UIFont)] = [
-            (.normal, GuiguiType.uiFont(15, relativeTo: .subheadline)),
-            (.selected, GuiguiType.uiFont(15, emphasis: true, relativeTo: .subheadline))
+            (.normal, segmentFont(emphasis: false)),
+            (.selected, segmentFont(emphasis: true))
         ]
         for (state, font) in segmentFonts {
             UISegmentedControl.appearance().setTitleTextAttributes([.font: font], for: state)

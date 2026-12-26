@@ -78,10 +78,13 @@ enum GuiguiType {
         return .system(size: size, weight: emphasis ? .bold : .regular)
     }
 
-    static func uiFont(_ size: CGFloat, emphasis: Bool = false, relativeTo style: UIFont.TextStyle = .body) -> UIFont {
-        let base = name(emphasis: emphasis).flatMap { UIFont(name: $0, size: size) }
+    static func unscaledFont(_ size: CGFloat, emphasis: Bool) -> UIFont {
+        name(emphasis: emphasis).flatMap { UIFont(name: $0, size: size) }
             ?? .systemFont(ofSize: size, weight: emphasis ? .bold : .regular)
-        return UIFontMetrics(forTextStyle: style).scaledFont(for: base)
+    }
+
+    static func uiFont(_ size: CGFloat, emphasis: Bool = false, relativeTo style: UIFont.TextStyle = .body) -> UIFont {
+        UIFontMetrics(forTextStyle: style).scaledFont(for: unscaledFont(size, emphasis: emphasis))
     }
 
     private static let standardSize = UITraitCollection(preferredContentSizeCategory: .large)

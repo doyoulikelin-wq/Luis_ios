@@ -1,3 +1,4 @@
+import CoreText
 import Observation
 import SwiftUI
 import XCTest
@@ -18,6 +19,46 @@ final class GuiguiTypeTests: XCTestCase {
         XCTAssertGreaterThan(capped, 22)
         environment.dynamicTypeSize = .accessibility5
         XCTAssertGreaterThan(title.resolve(in: environment.fontResolutionContext).pointSize, capped)
+    }
+
+    @MainActor
+    func testSegmentTitlesGrowWithinTheNativeTrackInBothStates() {
+        let standardSizes: [UIContentSizeCategory] = [
+            .extraSmall, .small, .medium, .large, .extraLarge, .extraExtraLarge, .extraExtraExtraLarge
+        ]
+        let metrics = UIFontMetrics(forTextStyle: .subheadline)
+        for emphasis in [false, true] {
+            func title(_ category: UIContentSizeCategory) -> UIFont {
+                GuiguiAppFonts.segmentFont(emphasis: emphasis,
+                                           compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
+            }
+            let base = GuiguiType.unscaledFont(15, emphasis: emphasis)
+            for size in standardSizes {
+                let traits = UITraitCollection(preferredContentSizeCategory: size)
+                let uncapped = metrics.scaledFont(for: base, compatibleWith: traits)
+                XCTAssertEqual(title(size).pointSize, uncapped.pointSize, "\(size.rawValue), emphasis=\(emphasis)")
+            }
+            let normal = title(.large)
+            XCTAssertEqual(normal.pointSize, 15, accuracy: 0.1)
+            XCTAssertEqual(normal.fontName, base.fontName)
+            let enlarged = title(.extraExtraExtraLarge)
+            XCTAssertGreaterThan(enlarged.pointSize, normal.pointSize)
+            for size in [UIContentSizeCategory.accessibilityExtraLarge, .accessibilityExtraExtraExtraLarge] {
+                let font = title(size)
+                XCTAssertGreaterThanOrEqual(font.pointSize, enlarged.pointSize)
+                XCTAssertLessThanOrEqual(font.pointSize, 21)
+                // On the 375 pt SE the 32 pt track has a 2 pt inset on each edge.
+                // Test visible outlines, including fallback runs, not the font's leading.
+                let selectedHeight: CGFloat = 32 - 2 * 2
+                for label in ["登录", "注册", "公历", "农历", "全部", "使用中", "已停用", "待处理", "已处理"] {
+                    let text = NSAttributedString(string: label, attributes: [.font: font])
+                    let line = CTLineCreateWithAttributedString(text)
+                    let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+                    XCTAssertFalse(ink.isEmpty, label)
+                    XCTAssertLessThan(ink.height, selectedHeight, label)
+                }
+            }
+        }
     }
 
     @MainActor

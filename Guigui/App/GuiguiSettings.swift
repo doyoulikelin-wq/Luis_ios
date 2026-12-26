@@ -662,7 +662,7 @@ struct GuiguiProfileEditor: View {
                                     .font(GuiguiType.text(.title3).monospacedDigit()).tag($0)
                             }
                         }.accessibilityIdentifier("profile.minute")
-                    }.pickerStyle(.wheel).labelsHidden().frame(height: 106).clipped()
+                    }.guiguiBirthWheels(height: 106)
                 }
             } header: {
                 Text("出生时间").font(GuiguiType.text(.footnote, emphasis: true)).foregroundStyle(GuiguiStyle.secondary)

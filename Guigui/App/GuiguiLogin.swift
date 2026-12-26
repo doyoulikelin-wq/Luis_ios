@@ -55,6 +55,10 @@ struct GuiguiLogin: View {
                     .onChange(of: field) { _, next in
                         if next == .message { proxy.scrollTo("recovery.fields", anchor: .bottom) }
                     }
+                    .onChange(of: receipt || issue != nil) { _, visible in
+                        // No anchor: move only as far as needed to reveal new feedback.
+                        if visible { proxy.scrollTo("login.feedback") }
+                    }
                     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                         if field == .message { proxy.scrollTo("recovery.fields", anchor: .bottom) }
                     }
@@ -73,6 +77,9 @@ struct GuiguiLogin: View {
                     .fixedSize(horizontal: true, vertical: false)
                     .accessibilityIdentifier("login.hideKeyboard")
                 }
+                // Keep both four-character actions on one row above the keyboard.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                .lineLimit(1).minimumScaleFactor(0.75)
                 .padding(.horizontal, 25).padding(.vertical, 4).frame(maxWidth: 500)
             }
         }
@@ -82,7 +89,7 @@ struct GuiguiLogin: View {
 
     private var form: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 17) {
+            VStack(alignment: .leading, spacing: field == nil ? 17 : 10) {
                 HStack(spacing: 14) {
                     GuiguiCharacterView(controller: character).frame(width: 64, height: 75)
                     VStack(alignment: .leading, spacing: 4) {
@@ -140,7 +147,8 @@ struct GuiguiLogin: View {
                         }
                     }
                 }
-                .padding(18).background(GuiguiStyle.field, in: RoundedRectangle(cornerRadius: 16))
+                .padding(.horizontal, 18).padding(.vertical, field == nil ? 18 : 12)
+                .background(GuiguiStyle.field, in: RoundedRectangle(cornerRadius: 16))
                 .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(GuiguiStyle.line, lineWidth: 0.7).allowsHitTesting(false) }
                 .disabled(submitting || receipt)
                 .id("recovery.fields")
@@ -152,15 +160,19 @@ struct GuiguiLogin: View {
                         Image(systemName: "checkmark.circle").font(.subheadline)
                     }
                     .accessibilityIdentifier("recovery.receipt")
+                    .id("login.feedback")
+                } else if let issue {
+                    Text(issue).font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.errorText)
+                        .accessibilityIdentifier("login.error")
+                        .id("login.feedback")
                 }
-                if let issue { Text(issue).font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.errorText).accessibilityIdentifier("login.error") }
                 if field == nil { submitButton }
                 if mode == .login {
                     Button("忘记密码？") { switchMode(.recover) }
                         .font(GuiguiType.text(.subheadline)).foregroundStyle(GuiguiStyle.secondary)
                         .disabled(submitting).accessibilityIdentifier("login.recover")
                 }
-            }.padding(.horizontal, 25).padding(.vertical, 26).frame(maxWidth: 500)
+            }.padding(.horizontal, 25).padding(.vertical, field == nil ? 26 : 8).frame(maxWidth: 500)
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
