@@ -52,6 +52,25 @@ struct GuiguiPairInkWash: View {
     }
 }
 
+struct GuiguiPairStartStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.colorScheme) private var scheme
+
+    func makeBody(configuration: Configuration) -> some View {
+        let dark = scheme == .dark
+        let ink = enabled ? (configuration.isPressed ? 0.30 : 0.06) : 0.77
+        let lettering = enabled ? 1.0 : 0.24
+        configuration.label
+            .foregroundStyle(Color(white: dark ? 1 - lettering : lettering))
+            .background {
+                PairInk.start.resizable(capInsets: EdgeInsets(top: 11, leading: 0, bottom: 11, trailing: 0))
+                    .foregroundStyle(Color(white: dark ? 1 - ink : ink))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+}
+
 // Static, colourless brush impressions. Reuse the same fibres in light and dark
 // appearances and let the page supply its own ink colour.
 private enum PairInk {
@@ -93,6 +112,33 @@ private enum PairInk {
                            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                            provider: bytes, decode: nil, shouldInterpolate: true, intent: .defaultIntent)!
         return Image(decorative: mask, scale: 3).renderingMode(.template)
+    }
+
+    // A loaded heel, a quiet bed for the four characters, then a dry rising tip.
+    static let start = printImage(672, 112) { x, y in
+        let lift = smooth((x - 0.84) * 6.5)
+        let heel = smooth((0.16 - x) * 7)
+        let grain = noise(x * 630, y * 104)
+        let flow = y + 0.025 * sin(x * 7.2 - 0.35) + 0.058 * lift
+            + 0.007 * noise(x * 11, y * 3)
+        let hair = noise(x * 4, flow * 84)
+        let strand = noise(x * 5, flow * 23)
+        let pool = noise(x * 6, flow * 5)
+        let top = 0.077 + 0.024 * sin(x * 9) + 0.064 * heel + 0.063 * lift
+        let bottom = 0.923 - 0.016 * cos(x * 14) - 0.082 * heel - 0.12 * lift
+        let edge = min(flow - top, bottom - flow) + 0.014 * noise(x * 28)
+            + 0.008 * grain + 0.009 * strand
+        let left = 0.025 + 0.042 * (flow - 0.57) * (flow - 0.57)
+            + 0.021 * (0.5 - flow) + 0.009 * strand + 0.009 * hair
+        let right = 0.97 - 0.047 * flow + 0.015 * strand + 0.025 * hair + 0.012 * pool
+        let margin = min(edge, 6 * min(x - left, right - x) + 0.022 * grain)
+        let dry = max(lift, 1 - smooth(edge * 6), heel * 0.53)
+        let fibres = smooth(1.02 + dry * (hair * 0.76 + strand * 0.53 - 0.34 + grain * 0.15))
+        let ink = 0.829 + 0.068 * pool + 0.05 * hair + 0.03 * grain + 0.041 * strand
+        let bleed = smooth(0.64 + 7 * margin) * (0.13 - 0.10 * lift)
+        let sweep = smooth(0.52 + (23 - 18 * lift) * margin) * ink * fibres
+        let wisp = smooth(1 - abs(flow - bottom - 0.035) * 53) * smooth(hair + 0.36)
+        return (bleed + sweep + 0.56 * wisp) * smooth(min(x, 1 - x) * 90)
     }
 
     // Wind the brush clockwise. The first press carries a pool of ink. Near the

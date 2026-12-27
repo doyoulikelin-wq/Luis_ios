@@ -4724,6 +4724,130 @@ extension GuiguiFlowUITests {
         return number
     }
 
+    private func checkPairConversation(firstReply: XCUIElement) throws {
+        let feed = control("pair.followup.scroll"), toggle = control("pair.followup.toggle")
+        let input = control("pair.followup.input"), total = control("pair.total")
+        let change = app.buttons["pair.change"]
+        let question = "能举个周末安排的例子吗？"
+        let keyboard = app.keyboards.firstMatch, reading = control("pair.reading")
+        func keyboardOnScreen() -> Bool {
+            keyboard.exists && keyboard.frame.intersection(app.frame).height > 100
+        }
+        // Loading the calligraphy font can reflow the reading between turns.
+        // Check adjacent edges in the current layout, not a Y captured before typing.
+        func readingVisible() -> Bool {
+            guard total.exists, reading.exists, change.isHittable, toggle.isHittable else { return false }
+            let card = reading.frame, ring = total.frame, handle = toggle.frame, body = feed.frame
+            return !ring.isEmpty && body.height > 0 && ring.minY >= card.minY - 1
+                && ring.maxY <= min(card.maxY, handle.minY) + 1
+                && abs(card.maxY - handle.minY) <= 1 && abs(handle.maxY - body.minY) <= 1
+        }
+        func expanded(from before: CGRect) -> Bool {
+            guard !total.exists, !reading.exists || reading.frame.height == 0, toggle.isHittable else { return false }
+            let body = feed.frame
+            return abs(toggle.frame.maxY - body.minY) <= 1
+                && body.height > before.height + 44 && body.minY < before.minY - 44
+        }
+        func restoreReading() {
+            tap(toggle)
+            waitUI("收起后总分完整，解读、手柄和正文依次衔接", timeout: 6, readingVisible)
+            XCTAssertEqual(control("pair.result.0").label, "马雨霖")
+            XCTAssertEqual(control("pair.result.1").label, "我")
+        }
+        func expandFromText() -> CGRect {
+            let before = feed.frame
+            let from = feed.coordinate(withNormalizedOffset: CGVector(dx: 0.47, dy: 0.79))
+            from.press(forDuration: 0.06, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -feed.frame.height * 0.69)),
+                       withVelocity: .slow, thenHoldForDuration: 0.12)
+            waitUI("上滑收起上方合盘，问答可见高度增加", timeout: 6) {
+                expanded(from: before)
+            }
+            // Accessibility frames reach their destination before the ink and text finish moving.
+            Thread.sleep(forTimeInterval: 0.4)
+            return before
+        }
+        if !total.exists { restoreReading() }
+        XCTAssertTrue(readingVisible())
+        _ = expandFromText()
+        XCTAssertEqual(firstReply.label, "先让对方说完，再说你最在意的那件事。")
+        assertHidden(["向 AI 发送两组四柱和问题", "存入对话记录"])
+        snapshot("GX50-上滑阅读")
+        paste(question, into: input)
+        if !keyboardOnScreen() { input.tap() }
+        waitUI("软键盘已在屏内", timeout: 5, keyboardOnScreen)
+        restoreReading()
+        XCTAssertTrue(keyboardOnScreen())
+        XCTAssertEqual(input.value as? String, question)
+        snapshot("GX50-键盘中收起")
+        XCTAssertEqual(try assertTotal("pair.total"), 30)
+        let withKeyboard = feed.frame
+        tap(toggle)
+        waitUI("再次展开仍可发送原草稿", timeout: 6) {
+            expanded(from: withKeyboard) && self.app.buttons["pair.followup.send"].isHittable
+        }
+        XCTAssertEqual(input.value as? String, question)
+        XCTAssertTrue(keyboardOnScreen())
+        XCTAssertLessThanOrEqual(input.frame.maxY, keyboard.frame.minY + 1)
+        snapshot("GX50-键盘中重开")
+        tap(app.buttons["pair.followup.send"])
+        let answer = app.staticTexts.matching(NSPredicate(
+            format: "identifier == %@ AND label ENDSWITH %@", "pair.followup.answer", "给彼此留一点余地。")).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 10))
+        XCTAssertTrue(answer.label.hasPrefix("比如，甲方想趁周末去看展"))
+        waitUI("发送后键盘退出可视区", timeout: 5) { !keyboardOnScreen() }
+        let prompt = app.staticTexts[question]
+        func atStart() -> Bool {
+            guard prompt.exists, answer.exists else { return false }
+            let viewport = feed.frame, row = prompt.frame, top = answer.frame.minY
+            guard row.height > 0, row.minY >= viewport.minY - 1, row.maxY <= viewport.maxY + 1,
+                  row.maxY <= top + 1 else { return false }
+            let line = max(22, ceil(UIFont.preferredFont(forTextStyle: .body).lineHeight))
+            // At AX5 a two-line question can fill the compact reader on its own.
+            if row.height + 6 + line > viewport.height && readingVisible() {
+                // The divider, stack spacing and top inset occupy 12 pt before this question.
+                return row.minY <= viewport.minY + 13 && top <= row.maxY + 7
+            }
+            return top + line <= viewport.maxY
+        }
+        waitUI("问题和首行回答初始可读", timeout: 5, atStart)
+        snapshot("GX50-长答开头")
+        if !total.exists { restoreReading() }
+        waitUI("折叠时从完整问题开始，有空间时首行回答也须可读", timeout: 5, atStart)
+        snapshot("GX50-折叠长答")
+        let folded = expandFromText()
+        snapshot("GX50-长答上滑停稳")
+        XCTAssertTrue(atStart(), "首次上滑展开不能带走当前问题和首段回答")
+        for _ in 0..<18 {
+            if answer.frame.maxY <= feed.frame.maxY + 1 { break }
+            feed.swipeUp()
+        }
+        XCTAssertGreaterThan(answer.frame.maxY, feed.frame.minY)
+        XCTAssertLessThanOrEqual(answer.frame.maxY, feed.frame.maxY + 1)
+        XCTAssertLessThanOrEqual(feed.frame.maxY, input.frame.minY + 1)
+        signalFixture("pair/continued")
+        snapshot("GX50-长答末行")
+
+        // Return through the thread, without restoring the card via the handle.
+        let identity = control("pair.followup.identity")
+        func visibleIdentity() -> Bool {
+            guard identity.exists else { return false }
+            let row = identity.frame, viewport = feed.frame
+            return row.height > 0 && row.minY >= viewport.minY - 1 && row.maxY <= viewport.maxY + 1
+        }
+        for _ in 0..<18 {
+            if visibleIdentity() { break }
+            feed.swipeDown()
+        }
+        XCTAssertTrue(visibleIdentity())
+        XCTAssertTrue(expanded(from: folded))
+        let parties = identity.label.filter { !$0.isWhitespace && !"·：:，,".contains($0) }
+        XCTAssertEqual(parties, "甲方马雨霖乙方我")
+        XCTAssertEqual(firstReply.label, "先让对方说完，再说你最在意的那件事。")
+        snapshot("GX50-回到历史开头")
+        restoreReading()
+        XCTAssertEqual(try assertTotal("pair.total"), 30)
+    }
+
     func testPairIncompleteThenCompleteSwapAndRetryFollowup() throws {
         launchStreamFixture(birthMode: "known")
         signalFixture("pair/watch")
@@ -4758,6 +4882,8 @@ extension GuiguiFlowUITests {
         XCTAssertEqual(before, 30)
         XCTAssertEqual(control("pair.result.0").label, "我")
         XCTAssertEqual(control("pair.result.1").label, "马雨霖")
+        assertHidden(["向 AI 发送两组四柱和问题", "存入对话记录"])
+        XCTAssertTrue(control("pair.followup.toggle").isHittable)
         snapshot("GX49-自然融合")
         control("pair.total").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertEqual(try assertTotal("pair.total"), before)
@@ -4806,6 +4932,7 @@ extension GuiguiFlowUITests {
         XCTAssertFalse(control("pair.followup.error").exists)
         signalFixture("pair/retried")
         snapshot("GX49-重试成功")
+        try checkPairConversation(firstReply: success)
         tap(app.buttons["pair.change"])
         removeAddedPairRows("马雨霖", after: original, count: 1)
         tap(app.buttons["pair.home"])

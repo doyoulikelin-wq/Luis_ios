@@ -3,23 +3,34 @@ import SwiftUI
 struct GuiguiPairResult: View {
     let match: GuiguiPairMatch
     let total: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var readingHeight: CGFloat?
+    @State private var expanded = false
 
     var body: some View {
         GeometryReader { space in
             let height = space.size.height
-            // As the keyboard rises, give the conversation priority over the scrollable reading.
-            let reserved = max(170, min(270, height * (height < 490 ? 0.60 : 0.32)))
-            let gap: CGFloat = height < 490 ? 14 : 0
-            VStack(spacing: gap) {
+            // Short readings end at the ink washes. Long ones scroll above the question area.
+            let reserved: CGFloat = typeSize.isAccessibilitySize ? min(300, max(210, height * 0.46)) : 204
+            // Reclaim the top inset before clipping the 100 pt ring above a short keyboard viewport.
+            let limit = max(min(114, height * 0.42), height - reserved)
+            let topInset = min(10, max(0, limit - 104))
+            VStack(spacing: 0) {
                 ScrollView {
-                    GuiguiPairReadingBody(match: match, total: total, compact: height < 620)
+                    GuiguiPairReadingBody(match: match, total: total, compact: height < 620,
+                                          firstPageHeight: limit - topInset)
                         .padding(.horizontal, min(26, space.size.width * 0.06))
-                        .padding(.vertical, 10)
+                        .padding(.top, topInset)
+                        .padding(.bottom, 4)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { readingHeight = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(height: max(0, height - reserved - gap))
+                .frame(height: expanded ? 0 : min(readingHeight ?? limit, limit))
+                .clipped()
+                .allowsHitTesting(!expanded)
+                .accessibilityHidden(expanded)
                 .accessibilityIdentifier("pair.reading")
-                GuiguiPairFollowup(first: match.first, second: match.second)
+                GuiguiPairFollowup(first: match.first, second: match.second, expanded: $expanded)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -30,6 +41,8 @@ struct GuiguiPairReadingBody: View {
     let match: GuiguiPairMatch
     let total: Int
     let compact: Bool
+    var firstPageHeight: CGFloat = .infinity
+    @ScaledMetric(relativeTo: .body) private var nameLineHeight: CGFloat = 21
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var numeralSize: CGFloat = 42
@@ -70,9 +83,13 @@ struct GuiguiPairReadingBody: View {
     }
 
     private func participant(_ person: GuiguiPairPerson, seat: PairSeat) -> some View {
-        VStack(spacing: 6) {
+        // With the keyboard up, keep the two names together below the fold if even one line cannot fit.
+        let avatarBottom = (diameter + portrait) / 2
+        let deferNames = typeSize.isAccessibilitySize && firstPageHeight < avatarBottom + 6 + nameLineHeight
+        return VStack(spacing: 6) {
             GuiguiPairAvatar(person: person, seat: seat, size: portrait)
                 .padding(.top, (diameter - portrait) / 2)
+                .frame(minHeight: deferNames ? firstPageHeight : nil, alignment: .top)
             PairName(person: person, centered: true)
                 .font(GuiguiType.font(17, emphasis: true))
         }

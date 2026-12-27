@@ -279,10 +279,11 @@ enum GuiguiPairQuestion {
 struct GuiguiPairFollowup: View {
     let first: GuiguiPairPerson
     let second: GuiguiPairPerson
+    @Binding var expanded: Bool
     @EnvironmentObject private var store: GuiguiStore
 
     var body: some View {
-        PairExchange(first: first, second: second)
+        PairExchange(first: first, second: second, expanded: $expanded)
             .id([store.session?.username ?? "", first.id, second.id] + first.pillars + second.pillars)
     }
 }
@@ -290,8 +291,10 @@ struct GuiguiPairFollowup: View {
 private struct PairExchange: View {
     let first: GuiguiPairPerson
     let second: GuiguiPairPerson
+    @Binding var expanded: Bool
     @EnvironmentObject private var store: GuiguiStore
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var editing: Bool
     @State private var draft = ""
     @StateObject private var dialog = GuiguiPairDialog()
@@ -301,21 +304,56 @@ private struct PairExchange: View {
         scheme == .dark ? Color(red: 0.61, green: 0.82, blue: 0.75) : Color(red: 0.18, green: 0.37, blue: 0.32)
     }
 
-    private var notice: some View {
-        Text("向 AI 发送两组四柱和问题，存入对话记录")
-            .font(.caption)
-            .foregroundStyle(.primary.opacity(0.72))
-            .fixedSize(horizontal: false, vertical: true)
+    private func setExpanded(_ value: Bool) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+            expanded = value
+        }
+    }
+
+    private func slide(onHandle: Bool) -> some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .global).onEnded { drag in
+            let y = drag.translation.height
+            guard abs(y) > 24, abs(y) > abs(drag.translation.width) else { return }
+            // Dragging down inside a reply always reads earlier text.
+            if y < 0 && !expanded { setExpanded(true) }
+            if y > 0 && expanded && onHandle { setExpanded(false) }
+            if y > 0 && !expanded && !onHandle { editing = false }
+        }
+    }
+
+    private var handle: some View {
+        Button { setExpanded(!expanded) } label: {
+            HStack(spacing: 10) {
+                Rectangle().fill(ink.opacity(0.20)).frame(height: 0.5)
+                Text("问答")
+                    .font(GuiguiType.font(15, emphasis: true))
+                    .fixedSize()
+                Image(systemName: "chevron.up")
+                    .font(.system(size: 12, weight: .medium))
+                    .rotationEffect(.degrees(expanded ? 180 : 0))
+                Rectangle().fill(ink.opacity(0.20)).frame(height: 0.5)
+            }
+            .foregroundStyle(ink)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(expanded ? "收起问答" : "展开问答")
+        .accessibilityHint(expanded ? "也可以下拉此处查看解读" : "也可以上滑问答区")
+        .accessibilityIdentifier("pair.followup.toggle")
+        .highPriorityGesture(slide(onHandle: true))
     }
 
     var body: some View {
         GeometryReader { area in
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 0) {
+                handle
                 GeometryReader { viewport in
                     timeline(height: viewport.size.height)
                 }
-                if !typeSize.isAccessibilitySize { notice }
-                composer
+                .contentShape(Rectangle())
+                .simultaneousGesture(slide(onHandle: false), including: expanded ? .subviews : .all)
+                composer.padding(.top, 6)
             }
             .padding(.horizontal, area.size.width * 0.06)
             .padding(.bottom, 10)
@@ -324,17 +362,50 @@ private struct PairExchange: View {
         .onDisappear { dialog.cancel() }
     }
 
+    private func identity(height: CGFloat) -> some View {
+        let full = "甲方 · \(first.label)\(typeSize.isAccessibilitySize ? "\n" : "　")乙方 · \(second.label)"
+        let names = Text(verbatim: full)
+            .accessibilityIdentifier("pair.followup.identity")
+        let header = VStack(alignment: .leading, spacing: 8) {
+            names
+            if dialog.turns.isEmpty {
+                Text("请用甲方、乙方代称，别写姓名、住址或生日。")
+                    .font(.footnote).foregroundStyle(.primary.opacity(0.72))
+            }
+        }
+        return Group {
+            if typeSize.isAccessibilitySize && !expanded && dialog.turns.isEmpty {
+                ViewThatFits(in: .vertical) {
+                    header.fixedSize(horizontal: false, vertical: true)
+                    names.fixedSize(horizontal: false, vertical: true)
+                    ViewThatFits(in: .horizontal) {
+                        Text(verbatim: "甲·\(first.label) 乙·\(second.label)").fixedSize()
+                        if first.name.first != second.name.first {
+                            Text(verbatim: "甲·\(first.name.prefix(1))　乙·\(second.name.prefix(1))").fixedSize()
+                        }
+                        Text("上滑看全名")
+                    }
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, minHeight: height)
+                    .accessibilityLabel(Text(verbatim: full))
+                    .accessibilityIdentifier("pair.followup.identity")
+                }
+                .frame(maxWidth: .infinity, maxHeight: height, alignment: .topLeading)
+                .transition(.identity)
+            } else {
+                header.transition(.identity)
+            }
+        }
+        .font(.subheadline.weight(.medium))
+    }
+
     private func timeline(height: CGFloat) -> some View {
         ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("甲方 · \(first.label)\(typeSize.isAccessibilitySize ? "\n" : "　")乙方 · \(second.label)")
-                        .font(.subheadline.weight(.medium))
-                    Text("请用甲方、乙方代称，别写姓名、住址或生日。")
-                        .font(.footnote).foregroundStyle(.primary.opacity(0.72))
-                    if typeSize.isAccessibilitySize { notice }
+                    identity(height: height)
                     ForEach(dialog.turns) { turn in
-                        Divider()
+                        if turn.id != dialog.turns.first?.id { Divider() }
                         // The last turn needs room to align its first line at the
                         // top even when a short reply replaces a taller retry row.
                         VStack(alignment: .leading, spacing: 6) {
@@ -368,8 +439,11 @@ private struct PairExchange: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 4)
             }
+            // The first swipe belongs to the outer drag. The reader can still
+            // align new turns and failed replies while the timeline is compact.
+            .scrollDisabled(!expanded)
+            .scrollBounceBehavior(.always, axes: .vertical)
             .scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("pair.followup.scroll")
             .onChange(of: dialog.turns.last?.id) { _, id in
@@ -408,6 +482,8 @@ private struct PairExchange: View {
         .padding(.leading, 14)
         .padding(.trailing, 3)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
+        // Move the whole bar with the keyboard even if the first keystroke enables Send mid-animation.
+        .geometryGroup()
     }
 
     private func submit(_ turn: GuiguiPairDialog.Turn) {

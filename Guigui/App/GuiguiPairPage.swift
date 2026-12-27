@@ -258,10 +258,9 @@ struct GuiguiPairPage: View {
                         .font(GuiguiType.font(18, emphasis: true))
                         .padding(.vertical, 8)
                         .frame(maxWidth: .infinity, minHeight: 48)
-                        .foregroundStyle(ready ? colors.onPine : ChatInk.secondary)
-                        .background(ready ? colors.pine : ChatInk.bubble, in: Capsule())
                         .contentShape(Capsule())
                 }
+                .buttonStyle(GuiguiPairStartStyle())
                 .disabled(!ready)
                 .accessibilityIdentifier("pair.start")
             }

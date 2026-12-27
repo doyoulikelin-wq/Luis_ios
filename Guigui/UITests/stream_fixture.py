@@ -207,6 +207,32 @@ def hour_card(index):
 
 PAIR_QUESTION = "意见不同时，怎么把话说开？"
 PAIR_ANSWER = "先让对方说完，再说你最在意的那件事。"
+PAIR_NEXT = "能举个周末安排的例子吗？"
+PAIR_LONG_ANSWER = """比如，甲方想趁周末去看展，乙方刚忙完一周，只想睡个懒觉。最容易吵起来的那句话，可能是「怎么每回都得听你的」。
+
+先让两个人各说一件最舍不得放弃的事。
+
+甲方说：「这场展周日就结束了，我很想和你一起看。上午去还是下午去，我都可以。」
+
+乙方说：「我想有个不用设闹钟的早上。如果十点以前就得出门，我可能一路都在犯困。」
+
+听到这里，甲方就能接着问：「那我们下午去，早上都不安排事，行吗？」
+
+如果乙方怕下午人多，可以再问一句：「你担心排队，还是想留点时间准备下周的事？」
+
+这两种顾虑需要的安排不同。怕排队，就先看预约时段。要准备下周的事，就约好最晚几点回来。
+
+比如周六先吃午饭，下午两点见面。看完展一起散步 20 分钟，想回家的人可以先走。
+
+要是当天临时下雨，谁都不必为了守约硬撑。提前说一句「我今天有点儿累，咱们把散步留到下周吧」，对方也好调整打算。
+
+如果两个人都不想改计划，还可以各做各的。甲方去看展，乙方在家休息，晚上一起做顿饭。
+
+那天过完，记得问一句：「今天哪一段让你觉得挺舒服？」
+
+留意对方提到的是睡足了、一起出门，还是终于能提前知道安排。下回约时间，就从这里说起。
+
+给彼此留一点余地。"""
 
 
 class ChatFixture(BaseHTTPRequestHandler):
@@ -401,13 +427,17 @@ class ChatFixture(BaseHTTPRequestHandler):
         elif self.path == "/pair/watch":
             self.server.pair_posts = []
             self.json_reply(dict(ok=True))
-        elif self.path in ("/pair/local", "/pair/retried"):
+        elif self.path in ("/pair/local", "/pair/retried", "/pair/continued"):
             posts = self.server.pair_posts
             if self.path == "/pair/local":
                 ok = posts == [] and self.server.chat_count == 0
             else:
-                ok = (self.server.chat_count == 1 and len(posts) == 2 and posts[0] == posts[1]
-                      and posts[0][0].endswith("/conversations/fixture-1/messages"))
+                continued = self.path == "/pair/continued"
+                ok = (self.server.chat_count == 1 and len(posts) == (3 if continued else 2)
+                      and posts[0] == posts[1] and posts[0][0].endswith("/conversations/fixture-1/messages"))
+                if ok and continued:
+                    ok = (posts[2][0] == posts[0][0]
+                          and posts[2][1]["client_id"] != posts[0][1]["client_id"])
             self.json_reply(dict(ok=ok), 200 if ok else 409)
         elif self.path == "/impression-test/enable":
             self.server.impressions = ImpressionFixture()
@@ -539,7 +569,8 @@ class ChatFixture(BaseHTTPRequestHandler):
                 self.server.pair_posts.append((self.path, body))
                 text = body.get("content", "")
                 # Swapped seats: only the anonymous pillars, owner side and question may leave the device.
-                expected = ["合盘（不用账号档案，乙方是我）", "甲方：丙子 壬辰 戊子 壬子", "乙方：庚辰 戊子 甲寅 己巳", PAIR_QUESTION]
+                question = PAIR_NEXT if len(self.server.pair_posts) == 3 else PAIR_QUESTION
+                expected = ["合盘（不用账号档案，乙方是我）", "甲方：丙子 壬辰 戊子 壬子", "乙方：庚辰 戊子 甲寅 己巳", question]
                 if set(body) != {"content", "client_id"} or not body["client_id"] or text.splitlines() != expected:
                     return self.json_reply(dict(error=dict(code="context", message="合盘上下文不符合预期")), 400)
                 if len(self.server.pair_posts) == 1:
@@ -661,8 +692,9 @@ class ChatFixture(BaseHTTPRequestHandler):
                 self.server.active_cancel = f"{self.path}/{key}/cancel"
             event("start", {"client_id": key})
             if getattr(self.server, "pair_posts", None) is not None:
-                assistant.update(content=PAIR_ANSWER, citations=[], answer_mode="renli")
-                event("delta", {"text": PAIR_ANSWER, "answer_mode": "renli"})
+                answer = PAIR_LONG_ANSWER if content.endswith(PAIR_NEXT) else PAIR_ANSWER
+                assistant.update(content=answer, citations=[], answer_mode="renli")
+                event("delta", {"text": answer, "answer_mode": "renli"})
                 event("done", reply)
                 return
             if self.server.resume_mode:
