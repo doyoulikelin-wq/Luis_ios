@@ -205,6 +205,10 @@ def hour_card(index):
                 day="戊辰", pillar=("己未", "庚申")[index], settle=False, clarity=("清九成", "清四成")[index])
 
 
+PAIR_QUESTION = "意见不同时，怎么把话说开？"
+PAIR_ANSWER = "先让对方说完，再说你最在意的那件事。"
+
+
 class ChatFixture(BaseHTTPRequestHandler):
     # Requests in this fixture only use synthetic text and accounts.
     def log_message(self, *args):
@@ -358,6 +362,8 @@ class ChatFixture(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
             self.server.usage_choice = data["enabled"]
             return self.json_reply(dict(enabled=self.server.usage_choice))
+        if self.path.endswith("/profile") and getattr(self.server, "pair_posts", None) is not None:
+            self.server.pair_posts.append(("profile",))
         if self.server.birth_mode not in ("address", "editable", "legacy") or not self.path.endswith("/profile"):
             return self.json_reply({"error": {"code": "unavailable", "message": "测试档案只读"}}, 405)
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
@@ -385,12 +391,24 @@ class ChatFixture(BaseHTTPRequestHandler):
             self.server.usage_choice = None
             self.server.character_events = {}
             self.server.chat_count = 0
+            self.server.pair_posts = None
             self.server.suggestions.clear()
             self.server.daily_brief = None
             self.server.birth_mode = None
             self.server.saved_birth = None
             self.server.impressions = None
             self.json_reply(dict(ok=True))
+        elif self.path == "/pair/watch":
+            self.server.pair_posts = []
+            self.json_reply(dict(ok=True))
+        elif self.path in ("/pair/local", "/pair/retried"):
+            posts = self.server.pair_posts
+            if self.path == "/pair/local":
+                ok = posts == [] and self.server.chat_count == 0
+            else:
+                ok = (self.server.chat_count == 1 and len(posts) == 2 and posts[0] == posts[1]
+                      and posts[0][0].endswith("/conversations/fixture-1/messages"))
+            self.json_reply(dict(ok=ok), 200 if ok else 409)
         elif self.path == "/impression-test/enable":
             self.server.impressions = ImpressionFixture()
             self.json_reply(dict(ok=True))
@@ -438,8 +456,10 @@ class ChatFixture(BaseHTTPRequestHandler):
                     counts = self.server.character_events
                     counts[code] = counts.get(code, 0) + item["count"]
             self.json_reply(dict(ok=True))
-        elif self.path == "/companion/check":
-            expected = {"character.expand":2, "character.collapse":2, "character.tap":1}
+        elif self.path in ("/companion/check", "/companion/tap"):
+            expected = {"character.tap": 1}
+            if self.path == "/companion/check":
+                expected.update({"character.expand": 2, "character.collapse": 2})
             deadline = time.monotonic() + 4
             while self.server.character_events != expected and time.monotonic() < deadline:
                 time.sleep(0.05)
@@ -515,6 +535,15 @@ class ChatFixture(BaseHTTPRequestHandler):
         elif self.path.endswith("/analysis"):
             self.json_reply(dict(status="unavailable", citations=[]))
         elif self.path.endswith("/messages"):
+            if getattr(self.server, "pair_posts", None) is not None:
+                self.server.pair_posts.append((self.path, body))
+                text = body.get("content", "")
+                # Swapped seats: only the anonymous pillars, owner side and question may leave the device.
+                expected = ["合盘（不用账号档案，乙方是我）", "甲方：丙子 壬辰 戊子 壬子", "乙方：庚辰 戊子 甲寅 己巳", PAIR_QUESTION]
+                if set(body) != {"content", "client_id"} or not body["client_id"] or text.splitlines() != expected:
+                    return self.json_reply(dict(error=dict(code="context", message="合盘上下文不符合预期")), 400)
+                if len(self.server.pair_posts) == 1:
+                    return self.json_reply(dict(error=dict(code="busy", message="请稍后重试")), 503)
             self.answer(body)
         else:
             self.json_reply(dict(ok=True))
@@ -631,6 +660,11 @@ class ChatFixture(BaseHTTPRequestHandler):
             if self.server.resume_mode == "stop" or content in ("cancel", "cancel in chat", "stopthinking", RETRY_DESK):
                 self.server.active_cancel = f"{self.path}/{key}/cancel"
             event("start", {"client_id": key})
+            if getattr(self.server, "pair_posts", None) is not None:
+                assistant.update(content=PAIR_ANSWER, citations=[], answer_mode="renli")
+                event("delta", {"text": PAIR_ANSWER, "answer_mode": "renli"})
+                event("done", reply)
+                return
             if self.server.resume_mode:
                 if self.server.resume_mode in ("stop", "manual"):
                     event("delta", {"text": "已收到的前半段", "answer_mode": "renli"})

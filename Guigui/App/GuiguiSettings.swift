@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-private extension View {
+extension View {
     func guiguiListBackground() -> some View {
         self.scrollContentBackground(.hidden)
             .background(GuiguiStyle.stage.ignoresSafeArea())
@@ -48,6 +48,10 @@ struct GuiguiHistory: View {
             .guiguiListBackground()
             .navigationTitle("对话记录")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { dismiss() } label: { Image(systemName: "chevron.backward") }
+                        .accessibilityLabel("返回人理首页").accessibilityIdentifier("history.home")
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }.font(GuiguiType.text(.body, emphasis: true))
                 }
@@ -199,6 +203,10 @@ struct GuiguiSettings: View {
                 GuiguiWidgetGuide { showingWidgetGuide = false }
             }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { dismiss() } label: { Image(systemName: "chevron.backward") }
+                        .accessibilityLabel("返回人理首页").accessibilityIdentifier("settings.home")
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }.font(GuiguiType.text(.body, emphasis: true))
                 }
@@ -606,6 +614,66 @@ private struct GuiguiPassword: View {
     }
 }
 
+struct GuiguiBirthFields: View {
+    @Binding var form: GuiguiProfile
+    @Binding var locating: Bool
+    var timeOnly = false
+    var confirmDefaultTime = false
+
+    private func chooseTime(hour: Int? = nil, minute: Int? = nil) {
+        form.hour = hour ?? form.hour ?? 12
+        form.minute = minute ?? form.minute ?? 0
+    }
+
+    var body: some View {
+        if !timeOnly {
+            Section {
+                GuiguiBirthDatePicker(form: $form)
+            } header: {
+                Text("出生日期").font(GuiguiType.text(.footnote, emphasis: true)).foregroundStyle(GuiguiStyle.secondary)
+            }
+        }
+        Section {
+            Toggle("知道出生时辰", isOn: $form.hour_known)
+                .font(GuiguiType.text(.body))
+                .tint(GuiguiStyle.switchOn).accessibilityIdentifier("profile.hourKnown")
+                .onChange(of: form.hour_known) { _, known in
+                    if known && !confirmDefaultTime { chooseTime() }
+                }
+            if form.hour_known {
+                HStack {
+                    Picker("时", selection: Binding(get: { form.hour ?? 12 }, set: { chooseTime(hour: $0) })) {
+                        ForEach(0..<24, id: \.self) {
+                            Text(String(format: "%02d 时", $0))
+                                .font(GuiguiType.text(.title3).monospacedDigit()).tag($0)
+                        }
+                    }.accessibilityIdentifier("profile.hour")
+                    Picker("分", selection: Binding(get: { form.minute ?? 0 }, set: { chooseTime(minute: $0) })) {
+                        ForEach(0..<60, id: \.self) {
+                            Text(String(format: "%02d 分", $0))
+                                .font(GuiguiType.text(.title3).monospacedDigit()).tag($0)
+                        }
+                    }.accessibilityIdentifier("profile.minute")
+                }.guiguiBirthWheels(height: 106)
+                if confirmDefaultTime && form.hour == nil && form.minute == nil {
+                    Button("确认使用 12 时 00 分") { chooseTime() }
+                        .font(GuiguiType.text(.body)).accessibilityIdentifier("pair.editor.confirmTime")
+                }
+            }
+        } header: {
+            Text("出生时间").font(GuiguiType.text(.footnote, emphasis: true)).foregroundStyle(GuiguiStyle.secondary)
+        }
+        if !timeOnly {
+            Section {
+                GuiguiBirthGenderPicker(form: $form)
+            } header: {
+                Text("性别").font(GuiguiType.text(.footnote, emphasis: true)).foregroundStyle(GuiguiStyle.secondary)
+            }
+            GuiguiBirthplaceEditor(form: $form, queryInFlight: $locating)
+        }
+    }
+}
+
 struct GuiguiProfileEditor: View {
     @EnvironmentObject var store: GuiguiStore
     @Environment(\.dismiss) private var dismiss
@@ -615,7 +683,10 @@ struct GuiguiProfileEditor: View {
     @State private var confirmPartial = false
     @State private var locating = false
 
-    init(initial: GuiguiProfile?) {
+    private let onSaved: (() -> Void)?
+
+    init(initial: GuiguiProfile?, onSaved: (() -> Void)? = nil) {
+        self.onSaved = onSaved
         _form = State(initialValue: initial ?? GuiguiProfile(birth_timezone: nil, date_known: false))
     }
 
@@ -628,6 +699,7 @@ struct GuiguiProfileEditor: View {
                 try BirthPickerDate.validateForSave(form)
                 try await store.saveProfile(form)
                 GuiguiUsage.shared.record("birth.edit")
+                onSaved?()
                 dismiss()
             } catch is CancellationError { }
             catch { issue = error.localizedDescription }
@@ -636,43 +708,7 @@ struct GuiguiProfileEditor: View {
 
     var body: some View {
         Form {
-            Section {
-                GuiguiBirthDatePicker(form: $form)
-            } header: {
-                Text("出生日期").font(GuiguiType.text(.footnote, emphasis: true)).foregroundStyle(GuiguiStyle.secondary)
-            }
-            Section {
-                Toggle("知道出生时辰", isOn: $form.hour_known)
-                    .font(GuiguiType.text(.body))
-                    .tint(GuiguiStyle.switchOn).accessibilityIdentifier("profile.hourKnown")
-                    .onChange(of: form.hour_known) { _, known in
-                        if known { form.hour = form.hour ?? 12; form.minute = form.minute ?? 0 }
-                    }
-                if form.hour_known {
-                    HStack {
-                        Picker("时", selection: Binding(get: { form.hour ?? 12 }, set: { form.hour = $0 })) {
-                            ForEach(0..<24, id: \.self) {
-                                Text(String(format: "%02d 时", $0))
-                                    .font(GuiguiType.text(.title3).monospacedDigit()).tag($0)
-                            }
-                        }.accessibilityIdentifier("profile.hour")
-                        Picker("分", selection: Binding(get: { form.minute ?? 0 }, set: { form.minute = $0 })) {
-                            ForEach(0..<60, id: \.self) {
-                                Text(String(format: "%02d 分", $0))
-                                    .font(GuiguiType.text(.title3).monospacedDigit()).tag($0)
-                            }
-                        }.accessibilityIdentifier("profile.minute")
-                    }.guiguiBirthWheels(height: 106)
-                }
-            } header: {
-                Text("出生时间").font(GuiguiType.text(.footnote, emphasis: true)).foregroundStyle(GuiguiStyle.secondary)
-            }
-            Section {
-                GuiguiBirthGenderPicker(form: $form)
-            } header: {
-                Text("性别").font(GuiguiType.text(.footnote, emphasis: true)).foregroundStyle(GuiguiStyle.secondary)
-            }
-            GuiguiBirthplaceEditor(form: $form, queryInFlight: $locating)
+            GuiguiBirthFields(form: $form, locating: $locating)
             if !form.isComplete {
                 Section {
                     Text(form.incompleteNotice)
@@ -685,6 +721,12 @@ struct GuiguiProfileEditor: View {
         .interactiveDismissDisabled(busy)
         .guiguiInlineTitle("生辰资料")
         .toolbar {
+            if onSaved != nil {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                        .font(GuiguiType.text(.body)).disabled(busy).accessibilityIdentifier("pair.editor.cancel")
+                }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 Button {
                     if form.isComplete { save() } else { confirmPartial = true }
@@ -702,6 +744,20 @@ struct GuiguiProfileEditor: View {
         .alert("未能保存生辰资料", isPresented: Binding(get: { issue != nil }, set: { if !$0 { issue = nil } })) {
             Button("好", role: .cancel) {}
         } message: { Text(issue ?? "") }
+    }
+}
+
+extension GuiguiMemoryItem {
+    func archivePreview(conversationTitle: String) -> (summary: String, tianjiID: String?) {
+        let summary = renliSummary
+        // Search may return a full reply or a summary drawn from its detail.
+        // A hidden explanation links to the filtered conversation, not the detail.
+        if conversationTitle == "双人合盘", role == "assistant",
+           GuiguiPairQuestion.containsBreakdown(content) ||
+           (summary != content && GuiguiPairQuestion.containsBreakdown(summary)) {
+            return ("查看合盘对话", nil)
+        }
+        return (summary, answerMode == .tianji ? id : nil)
     }
 }
 
@@ -741,13 +797,14 @@ private struct GuiguiArchive: View {
                 if hits.isEmpty { Text("未找到匹配的记忆").font(GuiguiType.text(.body)).foregroundStyle(GuiguiStyle.secondary) }
                 ForEach(hits) { hit in
                     if let conversation = store.history.first(where: { $0.id == hit.conversation_id }) {
-                        let professional = hit.answerMode == .tianji
+                        let preview = hit.archivePreview(conversationTitle: conversation.title)
+                        let professional = preview.tianjiID != nil
                         let canOpen = store.chat.canOpenMemory(hit)
                         GuiguiChatDestinationButton(conversationID: conversation.id, needsConfirmation: needsConfirmation) {
-                            open(conversation, tianji: professional ? hit.id : nil)
+                            open(conversation, tianji: preview.tianjiID)
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text(verbatim: hit.renliSummary)
+                                Text(verbatim: preview.summary)
                                     .font(GuiguiType.text(.body))
                                     .lineLimit(professional ? nil : 3)
                                     .foregroundStyle(.primary)

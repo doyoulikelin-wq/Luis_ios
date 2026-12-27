@@ -132,7 +132,7 @@
     return s;
   }
 
-  function orbit(canvas) {
+  function orbit(canvas, active=true) {
     const ctx = canvas.getContext('2d');
     const quiet = matchMedia('(prefers-reduced-motion: reduce)');
     const {sin,cos} = Math;
@@ -201,7 +201,7 @@
     }
 
     function tick(now) {
-      if (document.hidden || quiet.matches) return;
+      if (!active || document.hidden || quiet.matches) return;
       const elapsed = now - last;
       if (elapsed >= 1000/30 - 1) {
         if (last) {
@@ -220,14 +220,18 @@
     function refresh() {
       cancelAnimationFrame(frame);
       last = 0;
-      if (document.hidden || !xyz) return;
+      if (!xyz || (active && document.hidden)) return;
       size();
-      if (!quiet.matches) frame = requestAnimationFrame(tick);
+      if (active && !quiet.matches) frame = requestAnimationFrame(tick);
     }
 
-    new ResizeObserver(size).observe(canvas);
-    document.addEventListener('visibilitychange', refresh);
-    quiet.addEventListener('change', refresh);
+    new ResizeObserver(() => {
+      // WKWebView may first lay out at zero size. Keep the first usable still until resume.
+      if (active || !(width > 8 && height > 8)) size();
+    }).observe(canvas);
+    const redraw = () => { if (active) refresh(); };
+    document.addEventListener('visibilitychange', redraw);
+    quiet.addEventListener('change', redraw);
     canvas.onpointerdown = e => {
       drag = {x:e.clientX, y:e.clientY, turn:xrot, tilt:yrot};
       canvas.setPointerCapture(e.pointerId);
@@ -246,7 +250,7 @@
       drag = null;
     };
     canvas.onlostpointercapture = () => { drag = null; };
-    return (data, sameOrbit=false) => {
+    const show = (data, sameOrbit=false) => {
       target=data.rank;
       if (!sameOrbit) {
         xyz=normalize(data.points);
@@ -255,6 +259,16 @@
       if (!sameOrbit || quiet.matches) strength=target;
       refresh();
     };
+    show.setActive = value => {
+      if (active === value) return;
+      active = value;
+      if (active) refresh();
+      else {
+        drag = null;
+        cancelAnimationFrame(frame);
+      }
+    };
+    return show;
   }
   globalThis.CoreRipple = {sample, widgetSchedule, orbit, settle, clarityText, turbidity, rankCycle, flowRate};
 })();

@@ -91,6 +91,7 @@ struct GuiguiApp: App {
                 Button("好") { store.error = nil }
             } message: { Text(store.error ?? "") }
             .modifier(GuiguiTypography())
+            .modifier(GuiguiLocalAppearance())
         }
     }
 }

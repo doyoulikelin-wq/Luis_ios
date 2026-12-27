@@ -190,9 +190,15 @@ final class GuiguiChatStore: ObservableObject {
         didSet { if draft != oldValue { isShapePrefill = false } }
     }
     @Published var draftImages: [Data] = []
+    // A local lookup never becomes a message, retry attempt or part of the server history.
+    @Published var pairInquiry: GuiguiPairConversation?
+    var pairPresented: Bool { pairInquiry?.presented == true }
     private var isShapePrefill = false
     private(set) var selection = UUID() {
-        didSet { starPosition = GuiguiStarPosition() }
+        didSet {
+            pairInquiry = nil
+            starPosition = GuiguiStarPosition()
+        }
     }
 
     @MainActor
@@ -419,7 +425,9 @@ final class GuiguiChatStore: ObservableObject {
             guard historyRequest == request, store.session?.token == token else { return }
             // A user can start typing or switch modes during a slow read from the home screen.
             if resuming && (!canResume || draft != initialDraft) { return }
-            let loaded = result.messages.map { restored($0, conversation: conversation.id) }
+            let loaded = GuiguiPairConversation.displayHistory(result.messages).map {
+                restored($0, conversation: conversation.id)
+            }
             if current {
                 let changed = attempt?.referenceChanged == true
                 if let attempt {
@@ -465,6 +473,7 @@ final class GuiguiChatStore: ObservableObject {
 
     func editFailed(store: GuiguiStore) {
         guard canEditFailed, let attempt else { return }
+        pairInquiry = nil
         messages.removeAll { $0.id == attempt.id }
         draft = attempt.text; draftImages = attempt.images; failedDraft = nil
         shapeCandidate = attempt.shape.flatMap { store.accepts($0) ? $0 : nil }
@@ -478,6 +487,19 @@ final class GuiguiChatStore: ObservableObject {
         inBackground = background
     }
 
+    func handlePair(_ text: String, people: [GuiguiPairPerson]) -> Bool {
+        let previous = pairInquiry.flatMap { $0.match(in: people) == nil ? nil : $0 }
+        guard var request = GuiguiPairConversation.resolve(text, people: people.map { ($0.id, $0.name) },
+                                                           previous: previous) else { return false }
+        if !draftImages.isEmpty || shapeCandidate?.mode == "explicit" {
+            if request.notice == nil { request.notice = "附件已保留。请先移除附件，再用两人的生辰合盘。" }
+        } else {
+            draft = ""
+        }
+        pairInquiry = request
+        return true
+    }
+
     func send(store: GuiguiStore, retrying: Bool = false, question: String? = nil,
               reference: GuiguiShapeContext? = nil) async {
         guard let token = store.session?.token, !sending, !loadingMessages else { return }
@@ -487,6 +509,7 @@ final class GuiguiChatStore: ObservableObject {
             let text = (question ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
             let images = question == nil ? draftImages : []
             guard !text.isEmpty || !images.isEmpty else { return }
+            if question == nil, !text.isEmpty, handlePair(text, people: store.pairLibrary.people) { return }
             guard images.count <= GuiguiMessage.maxImages else {
                 store.error = "每次最多发送 \(GuiguiMessage.maxImages) 张图片。"
                 return
@@ -509,6 +532,7 @@ final class GuiguiChatStore: ObservableObject {
             GuiguiUsage.shared.record("chat.send")
         }
         guard let attempt else { return }
+        pairInquiry = nil
         let content = attempt.content
         let target = selection
         let run = UUID()

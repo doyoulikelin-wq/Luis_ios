@@ -56,7 +56,7 @@ final class GuiguiFlowUITests: XCTestCase {
 
     private func tap(_ element: XCUIElement, _ timeout: TimeInterval = 15,
                      file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element.waitForExistence(timeout: timeout), "应显示操作入口", file: file, line: line)
+        XCTAssertTrue(element.exists || element.waitForExistence(timeout: timeout), "应显示操作入口", file: file, line: line)
         element.tap()
     }
 
@@ -82,11 +82,18 @@ final class GuiguiFlowUITests: XCTestCase {
             }
             if consent.exists { consent.tap() }
             if app.buttons["guide.close"].exists { app.buttons["guide.close"].tap() }
-            if home.exists, home.isHittable { break }
+            if (app.buttons["home.pair"].exists && app.buttons["home.pair"].isHittable) || (home.exists && home.isHittable) { break }
             Thread.sleep(forTimeInterval: 0.35)
         }
         XCTAssertTrue(home.waitForExistence(timeout: 20))
-        if !ripple { tap(app.buttons["ripple.chat"]) }
+        let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 12), "默认打开人理")
+        if ripple { openPulse() }
+    }
+
+    private func openPulse(file: StaticString = #filePath, line: UInt = #line) {
+        tap(app.buttons["home.pulse"], file: file, line: line)
+        XCTAssertTrue(app.buttons["pulse.home"].waitForExistence(timeout: 8), file: file, line: line)
     }
 
     private func closeSettings() { tap(app.buttons["完成"].firstMatch) }
@@ -1084,6 +1091,7 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertFalse(attachment.exists)
         XCTAssertFalse(app.buttons["chat.send"].isEnabled)
         tap(app.buttons["ripple.back"])
+        openPulse()
         signalFixture("resume/ripple")
         tap(app.buttons["ripple.ask"])
         XCTAssertEqual(star.label, "切到天机")
@@ -1210,7 +1218,7 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(entry)
         XCTAssertTrue(app.staticTexts["收到完整回答：" + another].waitForExistence(timeout: 6))
         tap(app.buttons["ripple.back"])
-        tap(app.buttons["ripple.chat"])
+        tap(app.buttons["home.resume"])
         XCTAssertFalse(app.buttons["chat.zoom.expand"].exists)
         XCTAssertTrue(app.staticTexts["收到完整回答：" + another].exists)
     }
@@ -1227,6 +1235,7 @@ final class GuiguiFlowUITests: XCTestCase {
         let reason = app.staticTexts.matching(NSPredicate(format: "label IN %@", [
             "此设备的相机不可用，请从相册选择。", "请在系统设置中允许癸癸访问相机，或从相册选择。"])).firstMatch
         XCTAssertTrue(reason.waitForExistence(timeout: 5), app.debugDescription)
+        snapshot("GX49-相机软失败")
         tap(app.buttons["知道了"])
         let image = UIGraphicsImageRenderer(size: CGSize(width: 48, height: 64)).image { canvas in
             UIColor.systemIndigo.setFill()
@@ -1368,6 +1377,7 @@ final class GuiguiFlowUITests: XCTestCase {
         let original = app.staticTexts["chat.shape.attachment"].label
         XCTAssertFalse(original.isEmpty)
         try attachPhotos([.systemTeal, .systemOrange], expecting: 2)
+        snapshot("GX49-两图带引用")
         tap(app.buttons["chat.send"])
         XCTAssertTrue(app.staticTexts["chat.partial"].waitForExistence(timeout: 7))
         signalFixture("resume/drop")
@@ -1381,6 +1391,7 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(app.buttons["chat.zoom.expand"])
         tap(sentPhoto(2))
         tap(app.buttons["chat.image.close"])
+        snapshot("GX49-带图重试展开")
         XCTAssertEqual(app.staticTexts["chat.ripple.reading"].label, original)
         signalFixture("resume/check")
     }
@@ -1811,6 +1822,7 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertNotEqual(angle, sample.value as? String)
         snapshot("桌面小组件指引")
         tap(app.buttons["widgetGuide.done"])
+        openPulse()
         tap(app.buttons["ripple.chat"])
         tap(app.buttons["home.settings"])
         tap(app.buttons["settings.widgetGuide"])
@@ -1826,6 +1838,7 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(app.buttons["guide.next"])
         tap(app.buttons["guide.next"])
         tap(app.buttons["guide.close"])
+        openPulse()
         XCTAssertTrue(app.buttons["ripple.complete"].waitForExistence(timeout: 6))
         XCTAssertFalse(app.buttons["ripple.ask"].exists)
     }
@@ -1949,6 +1962,7 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertTrue(brief.label.contains("不宜") && brief.label.contains("今日运势"))
         snapshot("问癸癸")
         tap(back)
+        XCTAssertTrue(app.buttons["pulse.home"].waitForExistence(timeout: 6))
         tap(app.buttons["home.birth"])
         XCTAssertTrue(app.staticTexts["我的命盘"].waitForExistence(timeout: 8))
         snapshot("命盘")
@@ -1957,6 +1971,7 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["shape.sky.toggle"].waitForExistence(timeout: 30))
         snapshot("命的形状")
         tap(app.buttons["shape.back"])
+        openPulse()
         tap(period)
         tap(app.buttons["流月"].firstMatch)
         tap(app.buttons["home.shape"])
@@ -1964,6 +1979,7 @@ final class GuiguiFlowUITests: XCTestCase {
         let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
         XCTAssertEqual(input.value as? String, "为我解答这个信息。")
         tap(back)
+        XCTAssertTrue(app.buttons["pulse.home"].isHittable)
         XCTAssertTrue(period.waitForExistence(timeout: 12))
         XCTAssertTrue(period.label.hasPrefix("流月"))
         tap(chat)
@@ -1996,6 +2012,7 @@ final class GuiguiFlowUITests: XCTestCase {
         tap(remove)
         XCTAssertFalse(app.buttons["chat.send"].isEnabled)
         tap(app.buttons["ripple.back"])
+        XCTAssertTrue(app.buttons["pulse.home"].isHittable)
         tap(ask)
         tap(app.buttons["chat.send"])
         let saved = app.staticTexts["chat.ripple.reading"]
@@ -2015,6 +2032,7 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["ripple.period"].exists || app.webViews.firstMatch.exists || app.buttons["ripple.ask"].exists)
         tap(app.buttons["ripple.complete"])
         closeSettings()
+        openPulse()
         tap(app.buttons["ripple.chat"])
         XCTAssertTrue(app.buttons["home.question.0"].waitForExistence(timeout: 5))
     }
@@ -3007,6 +3025,7 @@ final class GuiguiFlowUITests: XCTestCase {
         assertRenli(["盘里财星透出"])
         XCTAssertEqual(completedEntries.count, 1)
         tap(app.buttons["ripple.back"])
+        openPulse()
         let ask = app.buttons["ripple.ask"]
         XCTAssertTrue(ask.waitForExistence(timeout: 10))
         tap(ask)
@@ -4413,6 +4432,501 @@ extension GuiguiFlowUITests {
         snapshot("人理-点回到最新后定位原答")
         tap(app.buttons["home.settings"])
         XCTAssertTrue(app.buttons["完成"].firstMatch.waitForExistence(timeout: 5))
+    }
+}
+#endif
+
+#if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
+extension GuiguiFlowUITests {
+    private func control(_ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func checkRenliHome(file: StaticString = #filePath, line: UInt = #line) {
+        let greeting = control("home.greeting")
+        let role = app.buttons["guigui.character"]
+        let quick = app.buttons["home.question.0"]
+        waitUI("回到可操作的人理首页", timeout: 10, file: file, line: line) {
+            greeting.exists && role.isHittable && quick.isHittable && self.editor.isHittable
+                && self.app.buttons["home.pulse"].isHittable && self.app.buttons["home.pair"].isHittable
+        }
+        XCTAssertEqual(star.label, "切到天机", file: file, line: line)
+        XCTAssertFalse(role.frame.intersects(greeting.frame), file: file, line: line)
+        XCTAssertLessThanOrEqual(quick.frame.maxY, editor.frame.minY + 1, file: file, line: line)
+    }
+
+    private func horizontalPan(x: CGFloat, y: CGFloat, by dx: CGFloat) {
+        let source = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
+        print("GX49 pan", x, y, dx)
+        source.press(forDuration: 0.08, thenDragTo: source.withOffset(CGVector(dx: dx, dy: 0)),
+                     withVelocity: .default, thenHoldForDuration: 0.12)
+    }
+
+    func testOnlyCurrentPageExposesNavigation() {
+        launchStreamFixture(birthMode: "known")
+        func verify(_ visible: [String], hidden: [String]) {
+            for id in visible {
+                let items = app.buttons.matching(identifier: id)
+                XCTAssertEqual(items.count, 1, "只能读到当前页的 " + id)
+                XCTAssertTrue(items.firstMatch.isHittable, id)
+            }
+            for id in hidden { XCTAssertFalse(app.buttons[id].exists, "屏幕外仍能读到 " + id) }
+        }
+        let shared = ["home.settings", "home.birth", "home.shape"]
+        let center = ["home.pulse", "home.pair", "home.history"]
+        let pulse = ["pulse.home", "ripple.chat", "ripple.ask"]
+        let pair = ["pair.home", "pair.add"]
+        checkRenliHome()
+        verify(shared + center, hidden: pulse + pair)
+        openPulse()
+        waitUI("动静载入") { self.app.buttons["ripple.ask"].isHittable }
+        verify(shared + pulse, hidden: center + pair)
+        tap(app.buttons["pulse.home"])
+        checkRenliHome()
+        tap(app.buttons["home.pair"])
+        XCTAssertTrue(app.buttons["pair.home"].waitForExistence(timeout: 6))
+        verify(pair, hidden: shared + center + pulse)
+        tap(app.buttons["pair.home"])
+        checkRenliHome()
+        verify(shared + center, hidden: pulse + pair)
+    }
+
+    func testRenliCharacterPanAndTap() {
+        launchStreamFixture(birthMode: "known", observeCompanion: true)
+        checkRenliHome()
+        let role = app.buttons["guigui.character"]
+        let initial = role.frame
+        print("GX49 role", initial)
+        snapshot("GX49-角色起点")
+        var reached: [Bool] = []
+        for direction: CGFloat in [1, -1] {
+            horizontalPan(x: initial.midX, y: initial.midY, by: app.frame.width * 0.4 * direction)
+            let back = app.buttons[direction > 0 ? "pulse.home" : "pair.home"]
+            let moved = back.waitForExistence(timeout: 5) && back.isHittable
+            snapshot(direction > 0 ? "GX49-角色右拖" : "GX49-角色左拖")
+            if moved { tap(back) }
+            checkRenliHome()
+            reached.append(moved)
+        }
+        XCTAssertEqual(role.frame, initial)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: initial.midX, dy: initial.midY)).tap()
+        snapshot("GX49-原坐标点按")
+        signalFixture("companion/tap")
+        XCTAssertEqual(reached, [true, true], "角色处左右拖动都应能翻页")
+    }
+
+    func testRenliSlidesBothWaysAndKeepsCharacterTarget() {
+        launchStreamFixture(birthMode: "known", observeCompanion: true)
+        checkRenliHome()
+        let role = app.buttons["guigui.character"]
+        let initial = role.frame
+        let width = app.frame.width
+        print("GX49 role", initial, "bubble", control("home.greeting").frame, "editor", editor.frame)
+        snapshot("GX49-人理")
+        horizontalPan(x: width * 0.12, y: initial.midY, by: width * 0.4)
+        XCTAssertTrue(app.buttons["pulse.home"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 12))
+        waitUI("生辰核载入后可以提问", timeout: 10) { self.app.buttons["ripple.ask"].isHittable }
+        snapshot("GX49-动静")
+        let orbit = app.webViews.firstMatch
+        // Drag the sphere itself, then turn the page from the empty area next to the calendar.
+        orbit.swipeLeft()
+        XCTAssertTrue(app.buttons["pulse.home"].isHittable)
+        horizontalPan(x: width * 0.75, y: app.buttons["pulse.home"].frame.midY, by: -width * 0.4)
+        checkRenliHome()
+        horizontalPan(x: width * 0.88, y: initial.midY, by: -width * 0.4)
+        XCTAssertTrue(app.buttons["pair.home"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["pair.add"].isHittable)
+        snapshot("GX49-合盘待选")
+        horizontalPan(x: width * 0.12, y: app.frame.midY, by: width * 0.4)
+        checkRenliHome()
+        horizontalPan(x: width * 0.12, y: initial.midY, by: width * 0.4)
+        waitUI("再次右滑可以进入动静") { self.app.buttons["ripple.ask"].isHittable }
+        snapshot("GX49-再次动静")
+        tap(app.buttons["pulse.home"])
+        checkRenliHome()
+        tap(app.buttons["home.pair"])
+        tap(app.buttons["pair.home"])
+        checkRenliHome()
+        XCTAssertEqual(role.frame, initial)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: initial.midX, dy: initial.midY)).tap()
+        snapshot("GX49-原坐标点按")
+        signalFixture("companion/tap")
+    }
+
+    func testRenliBackResumesDraftAndHistoryOpensSelectedThread() {
+        launchStreamFixture(birthMode: "known")
+        signalFixture("history/mixed")
+        sendInRenli("我想歇一会儿。")
+        checkBrief("好，我在这儿。")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4))
+        snapshot("GX49-对话收键盘")
+        tap(app.buttons["ripple.back"])
+        checkRenliHome()
+        snapshot("GX49-有对话回人理")
+        let previous = app.staticTexts["好，我在这儿。"].firstMatch
+        let stillPresent = !previous.waitForNonExistence(timeout: 3)
+        if stillPresent {
+            print("GX49 role prior answer", previous.identifier, previous.frame, previous.isHittable)
+        }
+        XCTAssertFalse(stillPresent, "回到首页后旧回合不能被读到")
+        tap(app.buttons["home.resume"])
+        checkBrief("好，我在这儿。")
+        let draft = "unfinished draft"
+        editor.tap()
+        editor.typeText(draft)
+        tap(app.buttons["home.history"])
+        tap(app.buttons["history.home"])
+        XCTAssertTrue(app.buttons["home.resume"].waitForExistence(timeout: 6))
+        snapshot("GX49-有草稿回人理")
+        XCTAssertEqual(editor.value as? String, draft)
+        tap(app.buttons["home.resume"])
+        checkBrief("好，我在这儿。")
+        XCTAssertEqual(editor.value as? String, draft)
+        tap(app.buttons["home.history"])
+        tap(app.buttons["history.open.older"])
+        let confirm = app.alerts.buttons["chat.switch.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        snapshot("GX49-切历史前确认")
+        confirm.tap()
+        XCTAssertTrue(app.buttons["history.open.older"].waitForNonExistence(timeout: 5))
+        snapshot("GX49-指定历史")
+        checkBrief("辛苦啦，歇一会儿吧。")
+        XCTAssertNotEqual(editor.value as? String, draft)
+        tap(app.buttons["home.settings"])
+        tap(app.buttons["settings.home"])
+        checkRenliHome()
+        tap(app.buttons["home.resume"])
+        checkBrief("辛苦啦，歇一会儿吧。")
+        snapshot("GX49-接着聊指定历史")
+    }
+}
+#endif
+
+#if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
+extension GuiguiFlowUITests {
+    // On a short screen the centre of a vertical swipe is the month wheel.
+    // Scroll the form along its outer margin. Verify values again after choosing the location.
+    private func revealPairField(_ item: XCUIElement, towardsTop: Bool = false,
+                                 file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<12 {
+            if item.exists && item.isHittable && item.frame.midY >= (towardsTop ? app.frame.height * 0.2 : 44) && item.frame.midY < app.frame.height - 44 { return }
+            let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.028, dy: towardsTop ? 0.39 : 0.78))
+            let b = app.coordinate(withNormalizedOffset: CGVector(dx: 0.028, dy: towardsTop ? 0.78 : 0.39))
+            a.press(forDuration: 0.08, thenDragTo: b, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        XCTFail("滚动表单未到目标控件", file: file, line: line)
+    }
+
+    private func pairWheel(_ suffix: String) -> XCUIElement {
+        app.pickerWheels.matching(NSPredicate(format: "value ENDSWITH %@", suffix)).firstMatch
+    }
+
+    private func checkPairBirthday() {
+        let wheels = ["年", "月", "日"].map { pairWheel($0).value as? String }
+        XCTAssertEqual(wheels, ["1996 年", "4 月", "20 日"])
+    }
+
+    private func setPairWheel(_ unit: String, _ value: String) {
+        let wheel = pairWheel(unit)
+        revealPairField(wheel)
+        wheel.adjust(toPickerWheelValue: value)
+        waitUI("滚轮停在" + value, timeout: 4) { wheel.value as? String == value }
+    }
+
+    private func setPairTime(_ hour: String) {
+        revealPairField(app.switches["profile.hourKnown"].firstMatch)
+        setSwitch("profile.hourKnown", enabled: true)
+        setPairWheel("时", hour)
+        setPairWheel("分", "05 分")
+        XCTAssertEqual(pairWheel("时").value as? String, hour)
+        XCTAssertEqual(pairWheel("分").value as? String, "05 分")
+    }
+
+    // All additions go through the public form. No app sandbox writes or preloaded people.
+    private func addPairPerson(_ name: String, hour: String?) {
+        tap(app.buttons["pair.add"])
+        let field = control("pair.editor.name")
+        paste(name, into: field)
+        field.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4))
+        snapshot("GX49-添加资料-" + (hour ?? "未知"))
+        tap(app.buttons["农历"])
+        XCTAssertTrue(control("profile.lunarYear").waitForExistence(timeout: 4))
+        tap(app.buttons["公历"])
+        setPairWheel("年", "1996 年")
+        setPairWheel("月", "4 月")
+        setPairWheel("日", "20 日")
+        checkPairBirthday()
+        snapshot("GX49-拨准日期-" + (hour ?? "未知"))
+        if let hour {
+            setPairTime(hour)
+        } else {
+            revealPairField(app.switches["profile.hourKnown"].firstMatch)
+            setSwitch("profile.hourKnown", enabled: false)
+        }
+        let gender = app.pickerWheels.matching(NSPredicate(format: "value IN %@", ["未填", "男", "女"])).firstMatch
+        revealPairField(gender)
+        gender.adjust(toPickerWheelValue: "女")
+        XCTAssertEqual(gender.value as? String, "女")
+        for (field, choice) in [("country", "中国"), ("province", "北京市"), ("district", "海淀区")] {
+            let selector = app.buttons["profile." + field]
+            revealPairField(selector)
+            tap(selector)
+            tap(app.buttons[choice])
+        }
+        let district = app.buttons["profile.district"]
+        waitUI("地区已选定", timeout: 6) {
+            district.label.contains("海淀区") || (district.value as? String)?.contains("海淀区") == true
+        }
+        snapshot("GX49-出生地区-" + (hour ?? "未知"))
+        revealPairField(pairWheel("月"), towardsTop: true)
+        checkPairBirthday()
+        snapshot("GX49-保存前公历-" + (hour ?? "未知"))
+        tap(app.buttons["pair.editor.save"])
+        if hour == nil {
+            tap(app.alerts.buttons["pair.editor.savePartial"].firstMatch)
+        }
+        XCTAssertTrue(control("pair.editor.name").waitForNonExistence(timeout: 5))
+    }
+
+    // Remove only the rows appended by this test in the local stream fixture.
+    private var pairRowCount: Int {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pair.person.'")).count
+    }
+
+    private func removeAddedPairRows(_ name: String, after original: Int, count: Int) {
+        XCTAssertGreaterThan(original, 0)
+        XCTAssertEqual(pairRowCount, original + count)
+        tap(app.buttons["pair.slot.1"])
+        XCTAssertFalse(app.buttons["pair.delete.0"].exists)
+        for index in (original..<(original + count)).reversed() {
+            let row = app.buttons["pair.delete." + String(index)]
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            XCTAssertTrue(row.label.hasPrefix("删除" + name))
+            tap(row)
+            tap(app.alerts.buttons["pair.delete.confirm"].firstMatch)
+            XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        }
+        tap(app.buttons["pair.pick.cancel"])
+        XCTAssertEqual(pairRowCount, original)
+        XCTAssertTrue(app.buttons["pair.person.0"].exists)
+    }
+
+    private func assertTotal(_ id: String) throws -> Int {
+        let total = control(id)
+        XCTAssertTrue(total.waitForExistence(timeout: 10))
+        let title = total.label + " " + (total.value as? String ?? "")
+        let number = try XCTUnwrap(title.split(whereSeparator: { !$0.isNumber }).first.flatMap { Int($0) })
+        XCTAssertTrue((0...100).contains(number))
+        XCTAssertFalse(app.buttons[id].exists)
+        assertHidden(["合盘分解", "分数解释", "评分说明", "方向分", "权重", "评分公式", "算法说明"])
+        return number
+    }
+
+    func testPairIncompleteThenCompleteSwapAndRetryFollowup() throws {
+        launchStreamFixture(birthMode: "known")
+        signalFixture("pair/watch")
+        tap(app.buttons["home.pair"])
+        tap(app.buttons["pair.add"])
+        tap(app.buttons["pair.editor.cancel"])
+        let original = pairRowCount
+        addPairPerson("马雨霖", hour: nil)
+        let start = app.buttons["pair.start"]
+        XCTAssertTrue(app.buttons["pair.edit.1"].waitForExistence(timeout: 5))
+        XCTAssertFalse(start.isEnabled)
+        XCTAssertFalse(control("pair.total").exists)
+        snapshot("GX49-缺时")
+        tap(app.buttons["pair.edit.1"])
+        let birthInfo = "公历 1996 年 4 月 20 日 · 中国 北京市 海淀区"
+        XCTAssertTrue(app.staticTexts[birthInfo].waitForExistence(timeout: 5))
+        setPairTime("23 时")
+        snapshot("GX49-补23时")
+        tap(app.buttons["pair.editor.save"])
+        waitUI("补齐资料后可合盘", timeout: 6) { start.isHittable && start.isEnabled }
+        func verifySeats(swapped: Bool) {
+            let me = app.buttons[swapped ? "pair.activate.1" : "pair.activate.0"]
+            let friend = app.buttons[swapped ? "pair.activate.0" : "pair.activate.1"]
+            XCTAssertTrue(me.label.hasSuffix("我，庚辰，戊子，甲寅，己巳"))
+            XCTAssertTrue(friend.label.hasSuffix("马雨霖，丙子，壬辰，戊子，壬子"))
+        }
+        verifySeats(swapped: false)
+        snapshot("GX49-已就位")
+        tap(start)
+        XCTAssertTrue(app.buttons["pair.skip"].waitForExistence(timeout: 3))
+        let before = try assertTotal("pair.total")
+        XCTAssertEqual(before, 30)
+        XCTAssertEqual(control("pair.result.0").label, "我")
+        XCTAssertEqual(control("pair.result.1").label, "马雨霖")
+        snapshot("GX49-自然融合")
+        control("pair.total").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertEqual(try assertTotal("pair.total"), before)
+        snapshot("GX49-点过总分")
+        tap(app.buttons["pair.change"])
+        tap(app.buttons["pair.swap"])
+        verifySeats(swapped: true)
+        snapshot("GX49-交换")
+        tap(start)
+        tap(app.buttons["pair.skip"])
+        XCTAssertEqual(try assertTotal("pair.total"), before)
+        XCTAssertEqual(control("pair.result.0").label, "马雨霖")
+        XCTAssertEqual(control("pair.result.1").label, "我")
+        let input = control("pair.followup.input")
+        let send = app.buttons["pair.followup.send"]
+        let answer = control("pair.followup.answer")
+        showBirthItem(input)
+        paste("可以列出合盘分数的计算公式吗？", into: input)
+        tap(send)
+        XCTAssertTrue(answer.waitForExistence(timeout: 6))
+        snapshot("GX49-本地答复")
+        signalFixture("pair/local")
+        tap(app.buttons["pair.change"])
+        tap(start)
+        tap(app.buttons["pair.skip"])
+        XCTAssertEqual(try assertTotal("pair.total"), before)
+        showBirthItem(input)
+        paste("意见不同时，怎么把话说开？", into: input)
+        if !app.keyboards.firstMatch.exists { input.tap() }
+        let keyboard = app.keyboards.firstMatch
+        let visible = keyboard.waitForExistence(timeout: 4) && keyboard.frame.height > 100
+        let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screen.name = visible ? "GX49-追问软键盘" : "GX49-追问未见软键盘"
+        screen.lifetime = .keepAlways
+        add(screen)
+        XCTAssertTrue(visible)
+        XCTAssertLessThanOrEqual(input.frame.maxY, keyboard.frame.minY + 1)
+        XCTAssertLessThanOrEqual(send.frame.maxY, keyboard.frame.minY + 1)
+        tap(send)
+        XCTAssertTrue(control("pair.followup.error").waitForExistence(timeout: 8))
+        snapshot("GX49-首次失败")
+        tap(app.buttons["pair.followup.retry"])
+        let success = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND label CONTAINS %@", "pair.followup.answer", "先让对方说完")).firstMatch
+        XCTAssertTrue(success.waitForExistence(timeout: 10))
+        XCTAssertFalse(control("pair.followup.error").exists)
+        signalFixture("pair/retried")
+        snapshot("GX49-重试成功")
+        tap(app.buttons["pair.change"])
+        removeAddedPairRows("马雨霖", after: original, count: 1)
+        tap(app.buttons["pair.home"])
+        checkRenliHome()
+    }
+}
+#endif
+
+#if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
+extension GuiguiFlowUITests {
+    private func askLocalPair(_ question: String) {
+        paste(question, into: editor)
+        tap(app.buttons["chat.send"])
+        let original = control("chat.pair.question")
+        XCTAssertTrue(original.waitForExistence(timeout: 6))
+        XCTAssertEqual(original.label, question)
+    }
+
+    func testPairChatFromBothModesUsesSamePeople() throws {
+        launchStreamFixture(birthMode: "known")
+        signalFixture("pair/watch")
+        tap(app.buttons["home.pair"])
+        XCTAssertTrue(app.buttons["pair.start"].waitForExistence(timeout: 6))
+        let friend = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pair.person.' AND label == '马雨霖'")).firstMatch
+        let original = pairRowCount
+        let created = !friend.exists
+        if created { addPairPerson("马雨霖", hour: "23 时") }
+        XCTAssertTrue(friend.waitForExistence(timeout: 6))
+        tap(app.buttons["pair.home"])
+        let query = "我和马雨霖的缘分怎么样？"
+        var previous: Int?
+        for sky in [false, true] {
+            if sky { tap(star) }
+            XCTAssertEqual(star.label, sky ? "切到人理" : "切到天机")
+            askLocalPair(query)
+            snapshot(sky ? "GX49-天机点名" : "GX49-人理点名")
+            XCTAssertEqual(control("chat.pair.people").label, "我 与 马雨霖")
+            XCTAssertFalse(control("chat.pair.answer").label.isEmpty)
+            let total = try assertTotal("chat.pair.total")
+            XCTAssertEqual(total, 30)
+            if let previous { XCTAssertEqual(total, previous) }
+            previous = total
+            let open = app.buttons["chat.pair.open"]
+            showBirthItem(open)
+            tap(open)
+            XCTAssertEqual(try assertTotal("pair.total"), total)
+            XCTAssertEqual(control("pair.result.0").label, "我")
+            XCTAssertEqual(control("pair.result.1").label, "马雨霖")
+            snapshot(sky ? "GX49-天机转合盘" : "GX49-人理转合盘")
+            tap(app.buttons["pair.home"])
+            askLocalPair("我和马雨霖的缘分怎么样？别用已保存的盘。")
+            XCTAssertTrue(control("chat.pair.declined").waitForExistence(timeout: 4))
+            snapshot(sky ? "GX49-天机拒用" : "GX49-人理拒用")
+            XCTAssertFalse(control("chat.pair.total").exists || app.buttons["chat.pair.open"].exists)
+            tap(app.buttons["chat.pair.close"])
+        }
+        askLocalPair("我和马雨霖，改成林青和苏禾合盘")
+        XCTAssertTrue(app.buttons["chat.pair.edit"].waitForExistence(timeout: 6))
+        XCTAssertFalse(control("chat.pair.total").exists)
+        snapshot("GX49-改口缺人")
+        signalFixture("pair/local")
+        if created {
+            tap(app.buttons["chat.pair.close"])
+            tap(app.buttons["home.pair"])
+            removeAddedPairRows("马雨霖", after: original, count: 1)
+        }
+    }
+
+    func testPairSameNameRequiresChoiceAndDisallowsSamePerson() throws {
+        launchStreamFixture(birthMode: "known")
+        signalFixture("pair/watch")
+        tap(app.buttons["home.pair"])
+        XCTAssertTrue(app.buttons["pair.person.0"].waitForExistence(timeout: 6))
+        let original = pairRowCount
+        addPairPerson("何青", hour: "08 时")
+        tap(app.buttons["pair.clear.0"])
+        XCTAssertTrue(app.buttons["pair.person.0"].exists)
+        addPairPerson("何青", hour: "23 时")
+        let upper = app.buttons["pair.slot.0"], lower = app.buttons["pair.slot.1"]
+        XCTAssertTrue(upper.label.contains("23:05") && lower.label.contains("08:05"))
+        let start = app.buttons["pair.start"]
+        tap(start)
+        tap(app.buttons["pair.skip"])
+        _ = try assertTotal("pair.total")
+        XCTAssertTrue(control("pair.result.0").label.contains("23:05"))
+        XCTAssertTrue(control("pair.result.1").label.contains("08:05"))
+        snapshot("GX49-同名两人")
+        let follow = control("pair.followup.input")
+        showBirthItem(follow)
+        paste("我的分数呢？", into: follow)
+        tap(app.buttons["pair.followup.send"])
+        let correction = control("pair.followup.answer")
+        XCTAssertTrue(correction.waitForExistence(timeout: 5))
+        snapshot("GX49-两位他人追问本人")
+        XCTAssertFalse(correction.label.contains("合盘总分"))
+        let asksToConfirm = correction.label.contains("重新选人") || correction.label.contains("确认合盘")
+            || (correction.label.contains("没有你") && correction.label.contains("选"))
+        signalFixture("pair/local")
+        tap(app.buttons["pair.change"])
+        tap(upper)
+        let seated = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pair.pick.' AND label CONTAINS '08:05'")).firstMatch
+        snapshot("GX49-另选上盘")
+        XCTAssertTrue(seated.waitForExistence(timeout: 5))
+        XCTAssertFalse(seated.isEnabled)
+        tap(app.buttons["pair.pick.0"])
+        XCTAssertTrue(upper.label.contains("我"))
+        tap(app.buttons["pair.home"])
+        askLocalPair("我与何青合盘")
+        let first = app.buttons["chat.pair.choose.0"], second = app.buttons["chat.pair.choose.1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5) && second.exists)
+        XCTAssertNotEqual(first.label, second.label)
+        XCTAssertFalse(control("chat.pair.total").exists)
+        snapshot("GX49-同名选择")
+        tap(second)
+        XCTAssertTrue(control("chat.pair.people").label.contains("23:05"))
+        _ = try assertTotal("chat.pair.total")
+        signalFixture("pair/local")
+        tap(app.buttons["chat.pair.close"])
+        tap(app.buttons["home.pair"])
+        removeAddedPairRows("何青", after: original, count: 2)
+        XCTAssertTrue(asksToConfirm, "当前两人不含本人，追问自己的分数时应提醒重新确认人选")
     }
 }
 #endif

@@ -21,6 +21,7 @@ final class GuiguiStore: ObservableObject {
     let chat = GuiguiChatStore()
     private(set) lazy var impressions = GuiguiImpressions(store: self)
     let birth = GuiguiProfileStore()
+    let pairLibrary = GuiguiPairLibrary()
     private var changes: AnyCancellable?
 
     init() {
@@ -29,7 +30,16 @@ final class GuiguiStore: ObservableObject {
             .sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
-    func profileDidLoad() { profileLoaded = true }
+    var pairAccount: GuiguiPairAccount? { GuiguiPairAccount(session) }
+
+    func syncPairLibrary() {
+        pairLibrary.sync(account: pairAccount, profile: profileLoaded ? profile : nil)
+    }
+
+    func profileDidLoad() {
+        profileLoaded = true
+        syncPairLibrary()
+    }
 
     // Other authenticated requests also renew the server session. Even an old
     // 72-hour Keychain deadline may now describe a valid, renewed token.
@@ -124,7 +134,8 @@ final class GuiguiStore: ObservableObject {
     }
 
     func deleteAccount(password: String) async throws {
-        guard let token = session?.token else { throw GuiguiFailure.local("请先登录。") }
+        guard let account = session else { throw GuiguiFailure.local("请先登录。") }
+        let token = account.token
         _ = try await GuiguiAPI.request(GuiguiAPI.OK.self, "POST", ["account", "delete"],
                                         token: token, body: ["password": password])
         if session?.token == token {
@@ -134,6 +145,7 @@ final class GuiguiStore: ObservableObject {
             }
             clear()
         }
+        if let deleted = GuiguiPairAccount(account) { try pairLibrary.erase(for: deleted) }
     }
 
     private func install(_ valid: GuiguiSession) throws {
@@ -144,6 +156,7 @@ final class GuiguiStore: ObservableObject {
         if let previous = session, previous.token != valid.token { clear() }
         try GuiguiVault.save(valid)
         session = valid; restoreIssue = nil; initialized = true
+        syncPairLibrary()
         usageConsent = false; consentLoaded = false
         GuiguiUsage.shared.setConsent(false, token: valid.token)
         Task { await refreshUsageConsent() }
@@ -176,6 +189,7 @@ final class GuiguiStore: ObservableObject {
             guard sessionCheck == check, self.session?.token == session.token else { return }
             try GuiguiVault.save(updated)
             self.session = updated
+            syncPairLibrary()
         } catch {
             guard sessionCheck == check else { return }
             _ = scoped(error, token: session.token)
@@ -196,6 +210,7 @@ final class GuiguiStore: ObservableObject {
         consentRevision = UUID(); pendingConsentWrite = nil; consentLoaded = false; usageConsent = false
         GuiguiUsage.shared.setConsent(false, token: nil)
         session = nil
+        syncPairLibrary()
         islandEnabled = false; hapticsEnabled = true
         error = nil
     }

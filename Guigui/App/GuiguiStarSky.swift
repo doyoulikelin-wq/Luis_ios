@@ -3,7 +3,7 @@ import SwiftUI
 // The landscape stays full-screen behind the safe areas and the keyboard.
 struct InkChatBackdrop: View {
     let star: Bool
-    @EnvironmentObject private var store: GuiguiStore
+    let landing: Bool
     @Environment(\.colorScheme) private var scheme
 
     private var asset: String {
@@ -12,7 +12,6 @@ struct InkChatBackdrop: View {
     }
 
     var body: some View {
-        let landing = !star && !store.chatStarted
         let image = Image(decorative: asset)
         Canvas { context, size in
             let w = size.width, h = size.height

@@ -6,7 +6,7 @@
 
 ## 人理与天机
 
-在水墨首页点底部「癸癸」进入人理。可以聊日常、说心事，也可以请癸癸帮忙写作或翻译。点「对话记录」右边的圆星切到天机，再点一次回到人理。人理和天机各有一套昼夜水墨背景，随系统外观切换。两种视图共用同一段对话、草稿、图片和引用。
+登录后先到人理。在首页向右滑或点「生辰核」看动静，向左滑或点「合盘」选两个人。相邻页面只在进入后开放顶部操作。在人理可以聊日常、说心事，也可以请癸癸帮忙写作或翻译。点「对话记录」右边的圆星切到天机，再点一次回到人理。应用按设备当地时间切换昼夜水墨，早上 7 点起用日间配色，晚上 7 点起用夜间配色。两种视图共用同一段对话、草稿、图片和引用。
 
 **人理先看简答**　问「最近财运怎么样？」或追问「那下个月呢？」，简答会留在人理。点这条回复下方的「详细推演」才进入天机对应的那一轮。回答还在生成时也能打开，主动切回人理后仍会继续生成。想回看旧回答，可以在「设置 → 全部记忆」搜索，点带「详细推演」的结果直达原轮次，无需再问一次。
 
@@ -34,10 +34,18 @@
 
 本机按账号保存进度。第一次点题或查看日主当天算第 1 天，第 4 天按手机当地日期重置。期间再点其他题不延后重置。题库用完会从头接着选，跳过当前显示的三题。
 
+## 双人合盘
+
+在合盘页点右上角「＋」添加人物。本人资料来自个人档案，其他人的资料按当前账号保存在这台设备上。同名时核对区分标记再选。分别选好上盘和下盘，缺时辰先点「补时辰」，选定两位不同且资料完整的人后点「开始合盘」。
+
+两人的头像之间显示一个总分。分数仅供查看，点按不会展开。下方可以读相处小结、建议和避免事项。点「更换人选」可重新组合。选人和计算在本机完成。
+
+在人理或天机里说出想合盘的两个人，也可按提示选择或补资料，再点「查看这份合盘」。在结果页向 AI 追问时，用甲方和乙方代称，避免写入姓名、住址和生日。主动发送后，发往服务的提问包含两组四柱和问题，并存入对话记录。若选了两位他人又想问自己，先回到合盘页重新选人。
+
 ## 星空对话
 
 - **翻看问答**　每轮卡片有四字题签和时间。下滑看上一轮，上滑看下一轮。拖动右侧时间轴时，癸癸沿银弧移动，松手后停在选中的一轮。在已加载的最早一轮点「更早的问答」继续往前看，点「回到此刻」回到最新一轮。小屏上两个按钮并排时，可能分别显示为上箭头和下箭头。
-- **双人合盘**　问「想跟同事合个盘」时，题签显示「双人合盘」，可以追问先看什么、怎么看差异。提到时辰不清楚时，推荐追问会改为需要哪些资料、是否需要时辰。问「情侣合盘想看恋爱」时，题签显示「情缘桃花」。说「合盘先不看了，只看工作」，题签会跟着新问题切换。
+- **合盘追问**　打开[双人合盘](#双人合盘)可核对人选。翻阅已有星空对话时，紧接双人合盘比较双方十神、反过来问另一方，题签沿用「双人合盘」。明确换到个人财运或工作时，题签跟随新问题。
 - **阅读与查证**　点卡片右上角放大，或点「详细推演」「展开全文」。放大后上下滑动只滚动本轮内容，缩小后仍停在这一轮。天机正文使用系统换行策略 `.pushOut`，有时末行仍较短，可滚动读完。点「出处」直达引文，长按古籍原句可复制。
 - **简答和详情**　只有详解的完整首段与简答相同，或仅在两个汉字之间的同一位置把「。」换成「；」或反向替换，才折叠这段重复内容。同段追加的条件、措辞有差异的首段和后文再次出现的原句都会保留。长按详解选「复制全文」，复制的是包含原首段和原标点的完整详情。
 - **查看提问和追问**　回答下方的「你问」问笺按空间预览问题。点问笺可展开阅读完整提问和时辰信息。若问笺带有仍有效的星图引用，点它会打开对应星图，放大卡片也能读到提问全文。点推荐的追问会直接发送。放大旧卡片后，若它带有仍有效的时辰引用，点卡片里的推荐追问会沿用当时的时辰。
@@ -61,6 +69,9 @@
 | 要查什么 | 从这里开始 |
 | --- | --- |
 | 登录与首页 | [应用入口](App/GuiguiApp.swift) · [登录](App/GuiguiLogin.swift) · [首页](App/GuiguiHome.swift) · [会话](App/GuiguiStore.swift) · [钥匙串](App/GuiguiSession.swift) |
+| 三页切换与外观 | [滑动分页](App/GuiguiInkPager.swift) · [昼夜切换](App/GuiguiLocalAppearance.swift) · [动静](App/GuiguiRipplePreview.swift) |
+| 人物与合盘 | [人物资料](App/GuiguiPairLibrary.swift) · [选人](App/GuiguiPairPage.swift) · [总分](App/GuiguiPairScore.swift) · [水墨绘制](App/GuiguiPairInk.swift) · [结果](App/GuiguiPairResult.swift) |
+| 合盘对话 | [聊天选人](App/GuiguiPairConversation.swift) · [相处建议](App/GuiguiPairAdvice.swift) · [追问与重试](App/GuiguiPairFollowup.swift) |
 | 聊天与媒体 | [输入](App/GuiguiChatComposer.swift) · [听写](App/GuiguiDictation.swift) · [图片](App/GuiguiChatMedia.swift) · [消息和出处](App/GuiguiTranscript.swift) |
 | 人理待机与最近回复 | [待机和点按互动](Character/GuiguiCharacter.swift) · [最近回复左侧的角色](App/GuiguiTranscript.swift) · [新建对话与展开角色](App/GuiguiHome.swift) |
 | 星空切换与阅读 | [模式切换](App/GuiguiHome.swift) · [星轨、时间轴与阅读位置](App/GuiguiStarTrackStage.swift) · [问答配对](App/GuiguiStarTurn.swift) · [卡片、长文与出处](App/GuiguiStarCard.swift) |
@@ -86,7 +97,7 @@
 
 ## 问清与动静
 
-登录后打开水墨首页。资料齐全时，成数下方的「问癸癸」附上这一刻的流日、流时、动静与成数。输入框保留手写草稿，空白时给出可改的问题。点发送才提交。移除标签会一并清掉自动填入且尚未编辑的问题，手写内容保留。底部「癸癸」进入人理。
+从人理首页向右滑进入生辰核。资料齐全时，成数下方的「问癸癸」附上这一刻的流日、流时、动静与成数。输入框保留手写草稿，空白时给出可改的问题。点发送才提交。移除标签会一并清掉自动填入且尚未编辑的问题，手写内容保留。点左上角返回，或向左滑回人理。
 
 [显示取样](Shape/Resources/core-ripple.html)把同一次取样的时间交给[首页](App/GuiguiRipplePreview.swift)，由[对话](App/GuiguiChatStore.swift)发送一次。历史保留原标签，下一轮是否沿用结论由[后端](https://github.com/doyoulikelin-wq/Luis_alg/blob/main/shape/README.md#清浊与宜动宜静)判断。
 
@@ -129,6 +140,8 @@ xcodebuild -project Guigui.xcodeproj -scheme Guigui -configuration Debug \
 - 每个用例启动时都会重置夹具场景。共用同一端口的服务时，请依次运行这两个用例。并行运行时，为每台模拟器单独启动一个服务进程，使用不同端口，并将各自的 `GUIGUI_STREAM_TEST_PORT` 设为对应端口。
 - 用 `testAnswerModeIsChosenForEachNewTurn` 检查人理简答、手动打开天机和旧回复兼容，用 `testManualSwitchDuringThinkingWinsOverLateModeAndDone` 检查手动选择和新草稿是否保留，用 `testStarFollowupUsesTheHourBeingRead` 检查旧卡片追问的时辰。
 - 用 [ImpressionTests](Tests/ImpressionTests.swift) 的 `GuiguiGreetingLayoutTests` 核对问候换行、滚动停点和角色点击区域。用 `testBlankRenliDraftKeepsGreetingAndQuickQuestionWithoutErasingSpaces` 和 `testBlankLinesRestoreRenliLayoutAndRemainEditable` 在常规及最大辅助字号下检查空白草稿、快问和重新编辑。
+- 用 [人物资料测试](Tests/GuiguiPairLibraryTests.swift)、[合盘选人测试](Tests/GuiguiPairConversationTests.swift)和[追问测试](Tests/GuiguiPairAdviceTests.swift)核对账号隔离、同名消歧、换人及提问范围。用[总分测试](Tests/GuiguiPairScoreTests.swift)核对本地结果。
+- 在独立模拟器上使用上面的合成流夹具，依次运行 `testOnlyCurrentPageExposesNavigation`、`testRenliSlidesBothWaysAndKeepsCharacterTarget` 和 `testWaterGuideAndWidgetReplay`，检查当前页按钮唯一、横滑后角色可点及引导可回放。再用 `testPairIncompleteThenCompleteSwapAndRetryFollowup` 检查补时辰、交换人选和重试。
 - 用 [StarTopicTests](Tests/StarTopicTests.swift) 的 `testPairQuestionDoesNotAssumeRomanceOrAWorkReading` 核对合盘题签与换题。在 [StarTurnTests](Tests/StarTurnTests.swift) 中，`testStarDetailSkipsOneWholeOpeningButCopiesTheOriginal` 核对重复首段和复制原文，`testStarDetailOnlyEquatesFullWidthStopsAndSemicolonsBetweenHanCharacters` 核对汉字间的标点差异，`testStarDetailKeepsQualificationsAndNonidenticalOpenings` 核对同段条件和不同开头。
 - 用 `testRenliIdleAndTouchWithoutDailyProps` 检查人理空对话、点按、切回和重启后的界面，用 `testRealPlaybackThinkingEndingAndAvailableTapClips` 核对待机、触摸动作与播放结束后的状态。
 - 用 `testPullCompanionFromConversationAndReturn` 检查最新回复旁的小癸癸和展开后返回对话，用 `testStarCompanionAndQuestionFollowSelectedTurn` 检查天机银弧与问笺是否跟随轮次。

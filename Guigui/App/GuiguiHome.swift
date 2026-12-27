@@ -5,9 +5,22 @@ private enum GuiguiSheet: String, Identifiable {
     var id: Self { self }
 }
 
+// Reopening the selected thread does not change store.selection.
+private struct ResumeCurrentThreadKey: EnvironmentKey {
+    static let defaultValue: (() -> Void)? = nil
+}
+
+private extension EnvironmentValues {
+    var resumeCurrentThread: (() -> Void)? {
+        get { self[ResumeCurrentThreadKey.self] }
+        set { self[ResumeCurrentThreadKey.self] = newValue }
+    }
+}
+
 // Present from the visible button so each sheet keeps its place on cancellation.
 struct GuiguiChatDestinationButton<Content: View>: View {
     @EnvironmentObject private var store: GuiguiStore
+    @Environment(\.resumeCurrentThread) private var resumeCurrentThread
     var conversationID: String? = nil
     let needsConfirmation: () -> Bool
     let action: () -> Void
@@ -20,6 +33,7 @@ struct GuiguiChatDestinationButton<Content: View>: View {
             if (isNew || conversationID != store.thread?.id) && needsConfirmation() {
                 confirming = true
             } else {
+                if !isNew && conversationID == store.thread?.id { resumeCurrentThread?() }
                 action()
             }
         } label: { label() }
@@ -53,7 +67,13 @@ struct GuiguiHome: View {
     @State private var shapeRestoration: GuiguiShapeContext?
     @State private var focusAfterShape = false
     @State private var rippleSelection = 2
-    @State private var inCompanion = false
+    @State private var page: GuiguiHomePage = .renli
+    @State private var pairOpening: GuiguiPairMatch?
+    @State private var pairBusy = false
+    // Returning home hides this transcript without replacing the active conversation.
+    @State private var showingLanding = false
+    @State private var historyOrigin: UUID?
+    @State private var explainingRipple = false
     private var starChat: Bool { store.chat.displayMode == .tianji }
     private var starPosition: GuiguiStarPosition { store.chat.starPosition }
     @State private var upgradeGuide = false
@@ -83,7 +103,7 @@ struct GuiguiHome: View {
     }
 
     private var canExpand: Bool {
-        store.chatStarted && !starChat && !store.sending && store.chat.renliProgress == nil
+        store.chatStarted && !showingLanding && !starChat && !store.sending && store.chat.renliProgress == nil
     }
 
     private var hasUnsentContent: Bool {
@@ -107,22 +127,25 @@ struct GuiguiHome: View {
     private var companion: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let chat = store.chatStarted
+            let chat = store.chatStarted && !showingLanding
             let clearDraft = store.chat.allowsQuickQuestions && photoTask == nil && !dictation.isActive
             let fieldHeight = !focused ? min(132, homeFieldHeight) : homeFieldHeight
             let inputHeight = min(size.height * 0.39, max(84, fieldHeight + (focused ? 26 : 0)))
             VStack(spacing: 0) {
                 chatToolbar(width: size.width)
+                    .guiguiPageControls(active: readablePage == .renli)
                     .frame(height: Self.toolbarHeight, alignment: .top)
                     .zIndex(1)
                 ZStack {
                     // Keep the transcript mounted when switching modes or expanding the character.
                     VStack(spacing: 0) {
                         ZStack {
-                            if starChat || !chat {
+                            // Preload only an empty star stage. A hidden answer can expose selectable UIKit text.
+                            if starChat || !store.chatStarted {
                                 GuiguiStarTrackStage(reading: starPosition, focused: $focused, prompts: $prompts,
                                     canSuggest: starChat && clearDraft, onChart: openDayMaster, onShape: restoreShape)
                                     .id(store.selection)
+                                    .guiguiPageSwipeExcluded(starChat)
                                     .opacity(starChat ? 1 : 0)
                                     .zIndex(starChat ? 1 : 0)
                                     .disabled(!starChat)
@@ -130,19 +153,23 @@ struct GuiguiHome: View {
                                     .accessibilityHidden(!starChat)
                                     .transition(.identity)
                             }
-                            if chat {
+                            if store.chatStarted {
                                 renliMessages(width: size.width)
-                                    .opacity(starChat ? 0 : 1)
-                                    .allowsHitTesting(!starChat)
-                                    .accessibilityHidden(starChat)
-                            } else if !starChat {
-                                landing(showSuggestions: clearDraft && !focused && dictation.status == nil)
+                                    .opacity(chat && !starChat ? 1 : 0)
+                                    .allowsHitTesting(chat && !starChat)
+                                    .disabled(!chat || starChat)
+                                    .accessibilityElement(children: chat && !starChat ? .contain : .ignore)
+                                    .accessibilityHidden(!chat || starChat)
+                            }
+                            if !chat && !starChat {
+                                landing(showSuggestions: clearDraft && !focused && dictation.status == nil && store.failedDraft == nil)
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         GuiguiChatComposer(expanded: !chat && !starChat, homeHeight: inputHeight,
                                           compactHeight: size.height < 424, focused: $focused, dictation: dictation, photoTask: $photoTask,
                                           starPosition: starChat ? starPosition : nil)
+                            .guiguiPageSwipeExcluded()
                             .onChange(of: sheet) { _, value in if value != nil { dictation.stop() } }
                             .onChange(of: showingShape) { _, value in if value { dictation.stop() } }
                             .onChange(of: companionExpanded) { _, value in if value { dictation.stop() } }
@@ -159,7 +186,7 @@ struct GuiguiHome: View {
             }
             .frame(width: size.width, height: size.height, alignment: .top)
             .background {
-                InkChatBackdrop(star: starChat)
+                InkChatBackdrop(star: starChat, landing: !starChat && !chat)
                     .ignoresSafeArea()
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
@@ -171,13 +198,14 @@ struct GuiguiHome: View {
 
     private func renliMessages(width: CGFloat) -> some View {
         VStack(spacing: 0) {
-            GuiguiTranscript(onShape: restoreShape, onImpressions: openImpressions, covered: starChat,
+            GuiguiTranscript(onShape: restoreShape, onImpressions: openImpressions, covered: starChat || showingLanding,
                              followsBottom: $followsBottom, nearBottom: $nearBottom)
                 .environment(\.renliExpand, canExpand ? { setCompanionExpanded(true) } : nil)
-            if !starChat, let progress = store.chat.renliProgress {
+            if !starChat, !showingLanding, let progress = store.chat.renliProgress {
                 HStack(spacing: 8) {
                     GuiguiCharacterView(controller: character)
                         .frame(width: 60, height: 66)
+                        .guiguiPageSwipeExcluded()
                         .accessibilityIdentifier("guigui.character")
                     GuiguiThinkingCaption(progress: progress, startedAt: store.chat.startedAt)
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -205,8 +233,45 @@ struct GuiguiHome: View {
         }
     }
 
+    private var pageLinks: some View {
+        HStack(spacing: 4) {
+            Button { visit(.pulse) } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "chevron.left").font(.system(size: 11))
+                    Text("生辰核")
+                }.frame(width: 82, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("home.pulse")
+            if store.chatStarted {
+                Button { showingLanding = false } label: {
+                    Text("接着聊").frame(width: 76, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("home.resume")
+            } else {
+                HStack(spacing: 5) {
+                    Circle().frame(width: 4, height: 4).opacity(0.4)
+                    Capsule().frame(width: 12, height: 4)
+                    Circle().frame(width: 4, height: 4).opacity(0.4)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("人理首页，第二页，共三页")
+                .accessibilityIdentifier("home.renli")
+            }
+            Button { visit(.pair) } label: {
+                HStack(spacing: 5) {
+                    Text("合盘")
+                    Image(systemName: "chevron.right").font(.system(size: 11))
+                }.frame(width: 82, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("home.pair")
+        }
+        .font(GuiguiType.fixed(15))
+        .foregroundStyle(ChatInk.ivory.opacity(0.8))
+        .buttonStyle(ChatToolPress())
+    }
+
     private func landing(showSuggestions: Bool) -> some View {
-        let welcome = showSuggestions && store.impressions.preview?.hasEntry == true ? store.impressions.preview : nil
+        let welcome = showSuggestions && !store.chatStarted && store.impressions.preview?.hasEntry == true ? store.impressions.preview : nil
         let rowHeight: CGFloat = typeSize.isAccessibilitySize ? 44 : min(68, max(44, suggestionHeight))
         let controls = VStack(spacing: 0) {
             if let welcome { impressionWelcome(welcome) }
@@ -214,6 +279,7 @@ struct GuiguiHome: View {
                 GuiguiQuickEntries(prompts: $prompts, star: false, rowHeight: rowHeight,
                                    onChart: openDayMaster)
                     .padding(.top, 5).padding(.horizontal, 20)
+                    .disabled(store.sending || store.loadingMessages)
             }
         }
         return GeometryReader { page in
@@ -237,7 +303,7 @@ struct GuiguiHome: View {
                         }
                         Color.clear.frame(height: anchor.readingHeight)
                             .overlay(alignment: .bottom) {
-                                if showSuggestions {
+                                if showSuggestions || (showingLanding && !focused) {
                                     GuiguiGreeting(greeting: welcome?.greeting, width: page.size.width)
                                         .padding(.horizontal, 16).padding(.bottom, 14)
                                 }
@@ -245,13 +311,14 @@ struct GuiguiHome: View {
                         GuiguiCharacterView(controller: character)
                             .frame(width: anchor.figure.width, height: anchor.figure.height)
                             .accessibilityIdentifier("guigui.character")
+                        if !focused { pageLinks }
                         if !anchor.fortuneFirst && !focused { fortune }
-                        if anchor.scrollControls { controls }
+                        if anchor.scrollControls || welcome != nil { controls }
                     }
                     .frame(width: page.size.width)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                if !anchor.scrollControls { controls }
+                if !anchor.scrollControls && welcome == nil { controls }
             }
         }
     }
@@ -264,6 +331,7 @@ struct GuiguiHome: View {
             ZStack(alignment: .bottom) {
                 GuiguiCharacterView(controller: character)
                     .frame(width: 352, height: 384)
+                    .guiguiPageSwipeExcluded()
                     .scaleEffect(max(0, scale))
                     .position(x: size.width / 2, y: (size.height - 44) / 2)
                     .accessibilityIdentifier("guigui.character")
@@ -325,16 +393,21 @@ struct GuiguiHome: View {
             .opacity(store.sending ? 0.45 : 1)
             .padding(.trailing, gap)
             HStack(spacing: 0) {
+                let atLanding = !starChat && (!store.chatStarted || showingLanding) && !focused
                 Button {
-                    focused = false
-                    companionExpanded = false
-                    store.chat.show(.renli)
-                    inCompanion = false
+                    if atLanding { visit(.pulse) } else { openCompanion() }
                 } label: {
                     Image(systemName: "chevron.backward").font(.system(size: 18))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
-                }.accessibilityLabel("返回首页").accessibilityIdentifier("ripple.back")
-                Button { GuiguiUsage.shared.record("history.open"); focused = false; sheet = .history } label: {
+                }
+                .accessibilityLabel(atLanding ? "生辰核" : "返回人理首页")
+                .accessibilityIdentifier("ripple.back")
+                Button {
+                    GuiguiUsage.shared.record("history.open")
+                    focused = false
+                    historyOrigin = store.selection
+                    sheet = .history
+                } label: {
                     Image(systemName: "text.bubble").font(.system(size: 18))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history").guideTarget(.history)
@@ -354,18 +427,18 @@ struct GuiguiHome: View {
                         .frame(width: shapeWidth, height: 44).contentShape(Rectangle())
                 }
                 .minimumScaleFactor(0.85)
-                .accessibilityIdentifier("home.shape")
+                .accessibilityIdentifier(page == .renli ? "home.shape" : "")
                 .guideTarget(.shape)
                 Button(action: openBirth) {
                     Text("命盘").font(GuiguiType.fixed(width < 390 ? 14 : 15, emphasis: true))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .accessibilityLabel("基本信息与排盘").accessibilityIdentifier("home.birth")
+                .accessibilityLabel("基本信息与排盘").accessibilityIdentifier(page == .renli ? "home.birth" : "")
                 .guideTarget(.birth)
                 Button(action: openSettings) {
                     Image(systemName: "slider.horizontal.3").font(.system(size: 18))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
-                }.accessibilityLabel("设置").accessibilityIdentifier("home.settings").guideTarget(.profile)
+                }.accessibilityLabel("设置").accessibilityIdentifier(page == .renli ? "home.settings" : "").guideTarget(.profile)
             }.chatToolbarGlass()
         }
         .buttonStyle(ChatToolPress())
@@ -374,9 +447,30 @@ struct GuiguiHome: View {
         .padding(.horizontal, edge)
     }
 
-    private var showingRipple: Bool {
-        if let guide { return guide != .history && guide != .chat }
-        return !inCompanion
+    private var canPage: Bool {
+        guard guide == nil, sheet == nil, !showingShape, !askIsland else { return false }
+        switch page {
+        case .pulse: return !explainingRipple
+        case .renli: return !store.chat.pairPresented && !starChat && !focused && !companionExpanded && !dictation.isActive && photoTask == nil
+        case .pair: return !pairBusy && pairOpening == nil
+        }
+    }
+
+    private func visit(_ destination: GuiguiHomePage) {
+        focused = false
+        if dictation.isActive { dictation.stop() }
+        companionExpanded = false
+        explainingRipple = false
+        page = destination
+    }
+
+    private func syncLibrary() {
+        store.syncPairLibrary()
+    }
+
+    private func selectGuide(_ step: GuiguiGuideStep?) {
+        page = step == .sky || step == .rhythm ? .pulse : .renli
+        guide = step
     }
 
     private var guideSteps: [GuiguiGuideStep] {
@@ -393,15 +487,14 @@ struct GuiguiHome: View {
 
     private func beginGuide(upgrade: Bool) {
         focused = false
-        store.chat.show(.renli)
-        companionExpanded = false
+        openCompanion()
         upgradeGuide = upgrade
-        guide = guideSteps.first
+        selectGuide(guideSteps.first)
     }
 
     private func endGuide() {
         if store.guideCompleted == true { UserDefaults.standard.set(true, forKey: featureGuideKey) }
-        guide = nil
+        selectGuide(nil)
     }
 
     private func completeGuide() {
@@ -418,29 +511,49 @@ struct GuiguiHome: View {
         }
     }
 
-    @ViewBuilder private var homeContent: some View {
-        if showingRipple {
+    // Keep each page mounted but isolate its accessibility subtree, including during the guide.
+    private var readablePage: GuiguiHomePage? { guide == nil ? page : nil }
+
+    private var homeContent: some View {
+        GuiguiInkPager(selection: $page, enabled: canPage) {
             GuiguiRipplePreview(profile: store.canReadBirth ? store.profile : nil,
-                                selection: $rippleSelection, onChat: openCompanion,
+                                active: page == .pulse && scene == .active && sheet == nil && !showingShape && !explainingRipple,
+                                selection: $rippleSelection, explaining: $explainingRipple, onChat: openCompanion,
+                                onAsk: returnToChat,
                                 onBirth: openBirth, onShape: { openShape() }, onSettings: openSettings)
                 .id(store.profileRevision)
-        } else {
+                .allowsHitTesting(page == .pulse)
+                .accessibilityElement(children: readablePage == .pulse ? .contain : .ignore)
+                .accessibilityHidden(readablePage != .pulse)
+        } renli: {
             companion
+                .guiguiPairConversation(onOpen: { match in
+                    pairOpening = match
+                    visit(.pair)
+                })
+                .allowsHitTesting(page == .renli)
+                .accessibilityElement(children: readablePage == .renli ? .contain : .ignore)
+                .accessibilityHidden(readablePage != .renli)
+        } pair: {
+            GuiguiPairPage(library: store.pairLibrary, opening: $pairOpening, isBusy: $pairBusy,
+                           onHome: openCompanion, active: readablePage == .pair)
+                .allowsHitTesting(page == .pair)
+                .accessibilityElement(children: readablePage == .pair ? .contain : .ignore)
+                .accessibilityHidden(readablePage != .pair)
         }
     }
 
     private var presentedHome: some View {
         homeContent
         .allowsHitTesting(guide == nil)
-        .accessibilityHidden(guide != nil)
         .overlayPreferenceValue(GuideAnchors.self) { targets in
             if sheet == nil, let guide, let anchor = targets[guide] {
                 GuiguiGuide(step: guide, steps: guideSteps, anchor: anchor, showProfile: {
-                    self.guide = .birth
+                    selectGuide(.birth)
                     upgradeGuide = false
                     sheet = .createProfile
                 }, select: { next in
-                    if let next { self.guide = next }
+                    if let next { selectGuide(next) }
                     else { endGuide() }
                 }, showWidget: { sheet = .widgetGuide })
                 // Leave the controls named by the chat guide visible even when its card scrolls.
@@ -455,6 +568,10 @@ struct GuiguiHome: View {
             }
         }
         .sheet(item: $sheet, onDismiss: {
+            if let origin = historyOrigin {
+                historyOrigin = nil
+                if origin == store.selection { openCompanion() }
+            }
             if replayAfterSettings {
                 replayAfterSettings = false
                 beginGuide(upgrade: false)
@@ -476,6 +593,10 @@ struct GuiguiHome: View {
                     .interactiveDismissDisabled(savingGuide)
             case .history:
                 GuiguiHistory(needsConfirmation: { hasUnsentContent }, onNew: startNewConversation)
+                    .environment(\.resumeCurrentThread, {
+                        historyOrigin = nil
+                        showingLanding = false
+                    })
             case .impressions: GuiguiImpressionSheet()
             case .settings:
                 GuiguiSettings(island: island, enterManagement: {
@@ -486,8 +607,8 @@ struct GuiguiHome: View {
                     replayAfterSettings = true
                     sheet = nil
                 }, openMemory: {
-                    companionExpanded = false
-                    openCompanion()
+                    showingLanding = false
+                    visit(.renli)
                 }, needsChatConfirmation: { hasUnsentContent })
             case .createProfile:
                 NavigationStack {
@@ -500,11 +621,11 @@ struct GuiguiHome: View {
                 }
             case .birth, .dayMaster:
                 NavigationStack {
-                    GuiguiBirthWindow(onBack: showingRipple ? { sheet = nil } : nil,
-                                      onChat: { openCompanion(); sheet = nil }, onEdit: { editingBirth = true },
+                    GuiguiBirthWindow(onBack: { openCompanion(); sheet = nil },
+                                      onChat: { returnToChat(); sheet = nil }, onEdit: { editingBirth = true },
                                       opensDayMaster: which == .dayMaster, onAsk: { question in
                         guard !store.sending, !store.loadingMessages else { return }
-                        openCompanion()
+                        returnToChat()
                         sheet = nil
                         Task { await store.send(question: question) }
                     })
@@ -518,10 +639,10 @@ struct GuiguiHome: View {
             if focusAfterShape { focusAfterShape = false; focused = true }
         }) {
             NavigationStack {
-                GuiguiShapeWindow(onChat: { showingShape = false }, onEdit: { editingBirth = true },
-                                  backLabel: showingRipple ? "返回首页" : "返回聊天",
+                GuiguiShapeWindow(onChat: { openCompanion(); showingShape = false }, onEdit: { editingBirth = true },
+                                  backLabel: "返回人理首页",
                                   restoring: shapeRestoration, onAsk: {
-                    openCompanion()
+                    returnToChat()
                     companionExpanded = false
                     focusAfterShape = true
                     showingShape = false
@@ -535,7 +656,7 @@ struct GuiguiHome: View {
     }
 
     private var previewTarget: String? {
-        guard !showingRipple, !starChat, guide == nil, sheet == nil, !store.sending, !store.loadingMessages,
+        guard page == .renli, !starChat, guide == nil, sheet == nil, !store.sending, !store.loadingMessages,
               store.failedDraft == nil else { return nil }
         return store.messages.last?.id ?? "home"
     }
@@ -546,7 +667,10 @@ struct GuiguiHome: View {
             if previewTarget != nil { await store.impressions.refresh() }
         }
         .onChange(of: focused) { _, editing in
-            if editing { store.chat.keepReading() }
+            if editing {
+                showingLanding = false
+                store.chat.keepReading()
+            }
         }
         // A search can open the last answer of a shorter thread in the same update.
         // Selection replaces the entire star position. Only invalidate a missing turn here.
@@ -562,15 +686,22 @@ struct GuiguiHome: View {
             starPosition.followLatest()
         }
         .onChange(of: store.selection) { _, _ in
+            showingLanding = false
             focused = false
             companionExpanded = false
             followsBottom = true
             nearBottom = true
         }
-        .onChange(of: starChat) { _, _ in companionExpanded = false }
+        .onChange(of: starChat) { _, active in
+            if active { showingLanding = false }
+            companionExpanded = false
+        }
         .onChange(of: store.thread?.id) { _, _ in companionExpanded = false }
         .onChange(of: store.sending) { _, busy in
-            if busy { companionExpanded = false }
+            if busy {
+                showingLanding = false
+                companionExpanded = false
+            }
             if !busy, store.failedDraft == nil, store.messages.last?.role == "assistant" { character.perform(.recording) }
         }
     }
@@ -582,6 +713,7 @@ struct GuiguiHome: View {
             syncIsland()
         }
         .onChange(of: store.profile) { _, _ in
+            syncLibrary()
             if !store.canReadBirth {
                 if sheet == .dayMaster { sheet = nil }
                 shapeRestoration = nil
@@ -589,7 +721,7 @@ struct GuiguiHome: View {
             }
             syncIsland()
         }
-        .onChange(of: store.session?.token) { _, _ in syncIsland() }
+        .onChange(of: store.session?.token) { _, _ in syncLibrary(); syncIsland() }
         .onChange(of: store.session?.expires_at) { _, _ in
             boundToken = nil
             syncIsland()
@@ -598,6 +730,7 @@ struct GuiguiHome: View {
         .onChange(of: favorable) { _, _ in syncIsland() }
         .onChange(of: store.islandEnabled) { _, _ in syncIsland() }
         .onChange(of: store.session?.username, initial: true) { _, name in
+            syncLibrary()
             prompts = name.map { GuiguiQuickPrompts(username: $0) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
@@ -636,7 +769,16 @@ struct GuiguiHome: View {
     }
 
     private func openCompanion() {
-        inCompanion = true
+        returnToChat()
+        showingLanding = store.chatStarted
+    }
+
+    private func returnToChat() {
+        showingLanding = false
+        pairOpening = nil
+        pairBusy = false
+        store.chat.show(.renli)
+        visit(.renli)
     }
 
     private func restoreShape(_ saved: GuiguiShapeContext) {
@@ -653,6 +795,7 @@ struct GuiguiHome: View {
         focused = false
         editingBirth = false
         GuiguiUsage.shared.record("birth.open")
+        openCompanion()
         sheet = .birth
     }
 
@@ -710,6 +853,7 @@ struct GuiguiHome: View {
     private func openSettings() {
         GuiguiUsage.shared.record("settings.open")
         focused = false
+        openCompanion()
         sheet = .settings
     }
 
@@ -1169,5 +1313,5 @@ private struct RenliCompanionDrag: ViewModifier {
 }
 
 extension View {
-    func renliCompanionDrag() -> some View { modifier(RenliCompanionDrag()) }
+    func renliCompanionDrag() -> some View { modifier(RenliCompanionDrag()).guiguiPageSwipeExcluded() }
 }

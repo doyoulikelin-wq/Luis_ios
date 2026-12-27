@@ -17,6 +17,7 @@ canvas{display:block;position:absolute;top:9%;width:100%;height:82%;touch-action
   .shore{animation:wind 17s -7s ease-in-out infinite alternate-reverse}
   @keyframes wind{from{transform:translate3d(-21%,3%,0)}to{transform:translate3d(21%,-3%,0)}}
 }
+body:not(.active) .mist{animation-play-state:paused}
 </style>
 </head>
 <body>
@@ -39,13 +40,14 @@ canvas{display:block;position:absolute;top:9%;width:100%;height:82%;touch-action
 <script>
 'use strict';
 globalThis.GuiguiOrbitClock = {offsetAt:t=>-new Date(t).getTimezoneOffset()*60000};
-let chart, show, selected, shown;
+let chart, show, selected, shown, timer;
+let active = false;
 function refresh(index) {
   selected = index;
   const bridge = window.webkit.messageHandlers.ripple;
   try {
     chart ??= TaoModel.chart(window.rippleInput);
-    show ??= CoreRipple.orbit(document.querySelector('canvas'));
+    show ??= CoreRipple.orbit(document.querySelector('canvas'), active);
     const time = Date.now();
     const flow = TaoModel.temporal(chart,time).flowPillars;
     const pillar = flow[index], day = flow[2], hour = flow[3];
@@ -63,8 +65,16 @@ function refresh(index) {
 function checkTime() {
   if (!document.hidden && selected !== undefined) refresh(selected);
 }
-setInterval(checkTime,15000);
-document.addEventListener('visibilitychange',checkTime);
+function setRippleActive(index, visible) {
+  active = visible;
+  document.body.classList.toggle('active', active);
+  clearInterval(timer);
+  // Prewarm the current chart once. Returning reuses the canvas and its drag angle.
+  if (active || !show) refresh(index);
+  show?.setActive(active);
+  if (active) timer = setInterval(checkTime,15000);
+}
+document.addEventListener('visibilitychange', () => { if (active) checkTime(); });
 </script>
 </body>
 </html>

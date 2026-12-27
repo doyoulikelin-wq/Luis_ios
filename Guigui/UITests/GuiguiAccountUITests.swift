@@ -234,7 +234,7 @@ final class GuiguiAccountUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["设置"].waitForExistence(timeout: 5))
         screenshot("02-当前城市")
         tap(app.navigationBars.buttons["完成"])
-        tap(get("ripple.chat"))
+        XCTAssertTrue(get("chat.input").waitForExistence(timeout: 8))
         let question = "按我所在的城市给出今天十二时辰宜忌"
         enter(question, in: get("chat.input"))
         tap(get("chat.send"))
@@ -347,8 +347,10 @@ final class GuiguiAccountUITests: XCTestCase {
         XCTAssertNotNil(p["birth_longitude"] as? Double)
         XCTAssertEqual((p["pillars"] as? [String:String])?.count, 4)
         app.terminate(); app.launch()
+        tap(get("home.pulse"))
         XCTAssertTrue(get("ripple.ask").waitForExistence(timeout: 12))
         XCTAssertFalse(get("guide.fill").exists)
+        tap(get("pulse.home"))
         openSettings()
         tap(get("settings.guide"))
         tap(get("guide.close"))
@@ -440,12 +442,11 @@ final class GuiguiAccountUITests: XCTestCase {
         XCTAssertTrue(get("home.birth").waitForExistence(timeout: 8))
         XCTAssertTrue(get("home.birth").isEnabled && get("home.shape").isEnabled)
         XCTAssertTrue(get("home.settings").waitForExistence(timeout: 8))
-        tap(get("ripple.chat"))
+        XCTAssertTrue(get("chat.input").waitForExistence(timeout: 8))
         let draft = "A draft before reviewing accounts"
         type("chat.input", draft)
         openManagement()
         tap(get("admin.exit"))
-        if get("ripple.chat").waitForExistence(timeout: 2) { tap(get("ripple.chat")) }
         XCTAssertTrue(get("chat.input").waitForExistence(timeout: 8))
         XCTAssertEqual(get("chat.input").value as? String, draft)
         openManagement()

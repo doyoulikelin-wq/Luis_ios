@@ -360,6 +360,10 @@ struct GuiguiChatComposer: View {
 
     private var attachments: some View {
         VStack(spacing: 0) {
+            if store.chat.pairInquiry != nil && !store.chat.pairPresented,
+               store.draftImages.isEmpty, store.shapeCandidate?.mode != "explicit", store.failedDraft == nil {
+                GuiguiPairResumeBar(library: store.pairLibrary)
+            }
             mediaRows
             if !store.sending, let ref = store.shapeCandidate, ref.mode == "explicit" {
                 HStack {
