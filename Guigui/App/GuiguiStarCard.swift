@@ -85,6 +85,7 @@ struct GuiguiStarDetail: View {
     let onAsk: (String) -> Void
 
     private let gold = Color(red: 1, green: 0.88, blue: 0.63)
+    private let moreHeight: CGFloat = 44
     @ScaledMetric(relativeTo: .body) private var headingIconSize: CGFloat = 18
     @State private var offset: CGFloat = 0
     @State private var atEnd = false
@@ -138,9 +139,11 @@ struct GuiguiStarDetail: View {
             // Focus arrives before the keyboard resizes the viewport. Never expand
             // the article into the landscape for that intervening frame.
             let h = area.size.height
-            let preferred = max(272, max(h, restingHeight) * 0.59)
+            // The capsule and composer already contribute 3 + 7 pt of visible space.
+            let landscape: CGFloat = 2
+            let preferred = max(272, max(h, restingHeight) - moreHeight - landscape)
             let height = typeSize.isAccessibilitySize ? h : min(h, preferred)
-            let full = h - height < 44
+            let full = h - height < moreHeight
             ScrollViewReader { reader in
                 VStack(spacing: 0) {
                     ScrollView {
@@ -175,7 +178,9 @@ struct GuiguiStarDetail: View {
                         if old.width != new.width || new.height > restingHeight { restingHeight = new.height }
                     }
                     .onChange(of: height) { old, new in
-                        if new < old, offset > 0, offset + old >= pageHeight - 2 {
+                        // A complete answer that fit on one screen was already at its end.
+                        if new < old, pageHeight > new, offset + old >= pageHeight - 2,
+                           offset > 0 || turn.answer != nil {
                             reader.scrollTo(StarReading.answer, anchor: .bottom)
                         }
                         atEnd = offset + new >= pageHeight - 2
@@ -203,7 +208,7 @@ struct GuiguiStarDetail: View {
         let ink = Color(red: 0.005, green: 0.05, blue: 0.11)
         let solid = opaque || contrast == .increased
         let depth = full ? height : min(height, pageHeight > 0 ? pageHeight : height)
-        let fade = min(104, max(54, height * 0.28))
+        let fade = min(104, max(54, depth * 0.28))
         return VStack(spacing: 0) {
             LinearGradient(colors: solid ? [ink, ink] : [ink.opacity(0.22), ink.opacity(0.78),
                                                          ink.opacity(0.86), ink.opacity(0.88)],
@@ -236,7 +241,7 @@ struct GuiguiStarDetail: View {
             .padding(.horizontal, 15)
             .frame(minHeight: 38)
             .background(Color(red: 0, green: 0.075, blue: 0.16).opacity(0.9), in: Capsule())
-            .frame(minHeight: 44)
+            .frame(minHeight: moreHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
