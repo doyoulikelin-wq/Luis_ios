@@ -113,8 +113,71 @@ final class StarTurnTests: XCTestCase {
 
         // An intervening subject that cannot fit must not be elided before a pronoun.
         let ambiguous = "书桌可以留在原位。书桌旁的落地灯" + reason + "。如果挡住门，就把它移到墙边。"
-        try check(ambiguous, expected: "这条判断有适用条件，请在「详细推演」里一起看。")
+        try check(ambiguous, expected: "点「展开」查看完整判断和适用条件。")
         try check(first + "站在门内和门外分别看一眼，" + reason + "。", expected: first)
+    }
+
+    @MainActor
+    func testTianjiNoticePointsToExpandWithoutRewritingTheAnswerOrItsSources() throws {
+        let original = "这段判断的条件不能省，请点「详细推演」看原文。"
+        let full = "屏风可以放。\n\n但过道窄于一人时不要放。"
+        let row: [String: Any] = ["id": "a", "role": "assistant", "conversation_id": "c",
+                                  "answer_mode": "tianji", "content": original, "detail": full,
+                                  "citations": [["book": "合成书", "chapter": "门厅"]], "created_at": ""]
+        let data = try JSONSerialization.data(withJSONObject: row)
+        let message = try JSONDecoder().decode(GuiguiMessage.self, from: data)
+        let hit = try JSONDecoder().decode(GuiguiMemoryItem.self, from: data)
+        XCTAssertEqual(message.renliSummary, "点「展开」查看完整判断和适用条件。")
+        XCTAssertEqual(hit.renliSummary, message.renliSummary)
+        XCTAssertEqual(message.content, original)
+        XCTAssertEqual(hit.content, original)
+        XCTAssertEqual(message.detail, full)
+        XCTAssertEqual(message.citations.map(\.book), ["合成书"])
+        XCTAssertEqual(message.citations.map(\.chapter), ["门厅"])
+        let stream = GuiguiStreamingText()
+        stream.append(original)
+        XCTAssertEqual(stream.renliSummary, message.renliSummary)
+        XCTAssertEqual(stream.text, original)
+        let article = try XCTUnwrap(GuiguiStarDetail.detailText(message.detail, after: message.content))
+        XCTAssertEqual(article.text, full)
+        XCTAssertEqual(article.textForCopy, full)
+        let alternate = "这段判断的条件不能省，请点『详细推演』看原文。"
+        XCTAssertEqual(GuiguiRenliSummary.extract(alternate), message.renliSummary)
+        for notice in [original, alternate, "建议和适用条件请一起看，完整内容在「详细分析」里。",
+                       "完整判断和适用条件请一起看，内容在「详细分析」里。"] {
+            XCTAssertNil(GuiguiStarDetail.visibleBrief(notice, detail: article.text))
+            XCTAssertEqual(GuiguiStarDetail.visibleBrief(notice, detail: nil), notice)
+            XCTAssertEqual(GuiguiStarDetail.visibleBrief(notice, detail: " \n　"), notice)
+        }
+        let quoted = "原文写的是：“\(original)”"
+        XCTAssertEqual(GuiguiRenliSummary.extract(quoted), quoted)
+        XCTAssertEqual(GuiguiStarDetail.visibleBrief(quoted, detail: full), quoted)
+    }
+
+    func testTianjiCardsKeepFollowUpAcrossPageBoundaryAndRestartAfterOrdinaryAnswer() throws {
+        var rows: [GuiguiMessage] = []
+        for (i, mode) in [GuiguiAnswerMode.tianji, .tianji, .renli, .tianji].enumerated() {
+            rows.append(try message("q\(i)", "user"))
+            var answer = try message("a\(i)", "assistant")
+            answer.answerMode = mode
+            rows.append(answer)
+        }
+        rows.append(GuiguiMessage(pending: "pending", content: "那明年呢？"))
+        let all = TianjiReplyStyle.index(rows, visibleFrom: 0, pending: nil)
+        XCTAssertEqual(all["a0"]?.compact, false)
+        XCTAssertNil(all["pending"])
+        let page = TianjiReplyStyle.index(rows, visibleFrom: 2, pending: "pending")
+        XCTAssertNil(page["a0"])
+        XCTAssertEqual(page["a1"]?.compact, true)
+        XCTAssertNil(page["a2"])
+        XCTAssertEqual(page["a3"]?.compact, false)
+        XCTAssertEqual(page["pending"]?.compact, true)
+
+        let turns = GuiguiStarTurn.pair(rows, pendingReference: nil, startedAt: .now)
+        let live = GuiguiStarTurn.readings(turns, pending: true, mode: .tianji)
+        XCTAssertEqual(live.map(\.starID), ["a0", "a1", "a3", "pending"])
+        let ordinary = GuiguiStarTurn.readings(turns, pending: true, mode: .renli)
+        XCTAssertEqual(ordinary.map(\.starID), ["a0", "a1", "a3"])
     }
 
     @MainActor

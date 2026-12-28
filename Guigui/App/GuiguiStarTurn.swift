@@ -110,3 +110,33 @@ struct GuiguiStarTurn: Identifiable {
         return turns
     }
 }
+
+extension GuiguiStarTurn {
+    var topic: String {
+        if answer?.answerMode == .renli { return "日常闲叙" }
+        return GuiguiTopicClassifier.title(for: question?.content ?? "", continuing: previousQuestion)
+    }
+    var visibleReference: GuiguiShapeContext? {
+        guard let reference, !reference.isRipple || reference.mode == "explicit" else { return nil }
+        return reference
+    }
+
+    // The chat card's anchor uses the answer ID, or the local question while streaming.
+    var starID: String { answer?.id ?? id }
+
+    static func readings(_ turns: [Self], pending: Bool, mode: GuiguiAnswerMode?) -> [Self] {
+        let liveID = pending && mode != .renli ? turns.last?.id : nil
+        return turns.filter { $0.answer?.answerMode == .tianji || ($0.answer == nil && $0.id == liveID) }
+    }
+
+    // Only put whole short phrases on the rail. The article contains the unabridged question.
+    func orbitLabel(number: Int) -> String {
+        let words = question?.content ?? ""
+        let parts = words.split { $0.isNewline || "。？！，,?!；;".contains($0) }
+        for part in [parts.last, parts.first].compactMap({ $0 }) {
+            let phrase = part.trimmingCharacters(in: .whitespaces)
+            if (2...6).contains(phrase.count) { return phrase }
+        }
+        return "第\(number)问"
+    }
+}

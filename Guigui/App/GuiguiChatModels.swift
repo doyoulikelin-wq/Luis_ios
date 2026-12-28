@@ -30,9 +30,12 @@ enum GuiguiRenliSummary {
     // have several sentences and no detail. Deltas carry this same content.
     private static let limit = 100
     private static let noVision = "这次我看不到图片。\n\n"
-    private static let together = "这条判断有适用条件，请在「详细推演」里一起看。"
+    private static let together = "点「展开」查看完整判断和适用条件。"
 
     static func extract(_ content: String, detail: String? = nil) -> String {
+        // Keep the stored answer intact and update only the old service's navigation notice.
+        if content == "这段判断的条件不能省，请点「详细推演」看原文。" ||
+            content == "这段判断的条件不能省，请点『详细推演』看原文。" { return together }
         let short = content.unicodeScalars.prefix(limit + 1).count <= limit
         let placeholder = short && content.contains("适用条件请一起看") && content.contains("详细分析")
         if short && !placeholder && !content.isEmpty { return content }

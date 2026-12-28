@@ -6,11 +6,11 @@
 
 ## 人理与天机
 
-登录后先到人理。在首页向右滑或点「生辰核」看动静，向左滑或点「合盘」选两个人。相邻页面只在进入后开放顶部操作。在人理可以聊日常、说心事，也可以请癸癸帮忙写作或翻译。点「对话记录」右边的圆星切到天机，再点一次回到人理。应用按设备当地时间切换昼夜水墨，早上 7 点起用日间配色，晚上 7 点起用夜间配色。两种视图共用同一段对话、草稿、图片和引用。
+登录后先到人理。在首页向右滑或点「生辰核」看动静，向左滑或点「合盘」选两个人。相邻页面只在进入后开放顶部操作。日常聊天和天机解读都在同一段对话里，草稿、图片和引用共用。首页按设备当地时间切换昼夜水墨，早上 7 点起用日间配色，晚上 7 点起用夜间配色。
 
-**人理先看简答**　问「最近财运怎么样？」或追问「那下个月呢？」，简答会留在人理。点这条回复下方的「详细推演」才进入天机对应的那一轮。回答还在生成时也能打开，主动切回人理后仍会继续生成。想回看旧回答，可以在「设置 → 全部记忆」搜索，点带「详细推演」的结果直达原轮次，无需再问一次。
+**从简答展开天机**　问「最近财运怎么样？」时，专业简答会出现在山水卡片里。点画面或「展开」看这一轮的原文，回答还在生成时也能打开。点左上角的下箭头收回到原对话。收回不会中断回答。想回看旧回答，可在「设置 → 全部记忆」中搜索，点带「详细推演」的结果找到对应轮次。
 
-**新建和切换对话**　在人理或天机点左上角「＋」开始新对话，保留当前模式。也可以从「对话记录」点「新对话」。底部的图片按钮仍用于添加附件。新建或切到另一段对话前，若有未发送的文字、图片、引用或待重试的问题，App 会先询问。取消可继续编辑，确认后清除未发送的内容，已保存的对话仍能从记录中打开。回答生成时，等它完成或先停止再新建。
+**新建和切换对话**　在人理点左上角「＋」开始新对话。天机展开时先点左上角的下箭头收回。也可以从「对话记录」点「新对话」。底部的图片按钮仍用于添加附件。新建或切到另一段对话前，若有未发送的文字、图片、引用或待重试的问题，App 会先询问。取消可继续编辑，确认后清除未发送的内容，已保存的对话仍能从记录中打开。回答生成时，等它完成或先停止再新建。
 
 **人理空对话**　新开人理对话时，癸癸的小气泡默认显示「今天过得怎么样？」。回访时，如果「癸癸眼中的我」有新的问候，气泡就改用这句问候。
 
@@ -18,7 +18,7 @@
 
 点进输入框或开始听写时，问候和快问收起。如果只输入了空格或换行，且没有附图或主动选择引用，收起键盘后问候和快问会回到原位。点快问只发送题目，重新点进输入框仍可编辑原有空白和换行。
 
-**聊天中的癸癸**　最近一条回复左侧的小癸癸可以点按互动。下拉它或点「展开癸癸」看完整角色，上滑或点「返回对话」收起。翻看旧消息后，点「回到最新回答」回到底部。
+**聊天中的癸癸**　点小癸癸可以互动。下拉它或点「展开癸癸」看完整角色，上滑或点「返回对话」收起。翻看旧消息后，点「回到最新回答」回到底部。
 
 ### 癸癸眼中的我
 
@@ -30,7 +30,7 @@
 
 ### 三日快问
 
-空对话里点一条快捷题，再打开新对话时，只换刚才点过的那一条。人理和天机各有 36 道替补题。两边都能点「从日主读我的盘」，点过后两边的第一格分别换题。想再看日主，可随时打开命盘点「日主」。还没填好生辰时，第一格仍可填写或补全资料。
+空对话里点一条快捷题，下次打开新对话时只换刚才点过的那一条。点「从日主读我的盘」后，第一格会换题。想再看日主，可随时打开命盘点「日主」。还没填好生辰时，第一格仍可填写或补全资料。
 
 本机按账号保存进度。第一次点题或查看日主当天算第 1 天，第 4 天按手机当地日期重置。期间再点其他题不延后重置。题库用完会从头接着选，跳过当前显示的三题。
 
@@ -40,7 +40,7 @@
 
 两人的头像之间显示一个总分。分数仅供查看，点按不会展开。下方可以读相处小结、建议和避免事项。点「更换人选」可重新组合。选人和计算在本机完成。
 
-在人理或天机里说出想合盘的两个人，也可按提示选择或补资料，再点「查看这份合盘」。
+在对话里说出想合盘的两个人，也可按提示选择或补资料，再点「查看这份合盘」。
 
 在结果页下方的问答区上滑，或轻点「问答」一栏，上方的合盘解读会收起。展开后，在正文里上下滑动可读长回答、回看之前的问答。要再看合盘解读，向下拖动「问答」一栏，或再点一次。展开和收起时会保留输入框里的草稿。
 
@@ -50,11 +50,11 @@
 
 ## 星空对话
 
-- **翻看问答**　每轮卡片有四字题签和时间。下滑看上一轮，上滑看下一轮。拖动右侧时间轴时，癸癸沿银弧移动，松手后停在选中的一轮。在已加载的最早一轮点「更早的问答」继续往前看，点「回到此刻」回到最新一轮。小屏上两个按钮并排时，可能分别显示为上箭头和下箭头。
-- **合盘追问**　打开[双人合盘](#双人合盘)可核对人选。翻阅已有星空对话时，紧接双人合盘比较双方十神、反过来问另一方，题签沿用「双人合盘」。明确换到个人财运或工作时，题签跟随新问题。
-- **阅读与查证**　点卡片右上角放大，或点「详细推演」「展开全文」。放大后上下滑动只滚动本轮内容，缩小后仍停在这一轮。天机正文使用系统换行策略 `.pushOut`，有时末行仍较短，可滚动读完。点「出处」直达引文，长按古籍原句可复制。
+- **山水卡片**　首个专业回答用「远岫」，连续的专业追问用较小的「寸景」。中途聊回日常，再问专业问题时重新显示「远岫」。卡片有轻微流光，展开后是青蓝碎金星空，点按和滑动会带出蓝色水墨。开启系统的「减弱动态效果」后，卡片改用淡入淡出，触摸水墨关闭。
+- **合盘追问**　打开[双人合盘](#双人合盘)可核对人选。紧接双人合盘比较双方十神、反过来问另一方，题签沿用「双人合盘」。明确换到个人财运或工作时，题签跟随新问题。
+- **阅读与查证**　在顶部横向滑动星轨，点要看的那一问。上下滑动正文可读完本轮回答。题目较长时，星轨上只显示短语或编号，完整提问在正文中。天机正文按系统规则换行，末行有时较短。有出处时点书本图标直达引文，长按古籍原句可复制。
 - **简答和详情**　只有详解的完整首段与简答相同，或仅在两个汉字之间的同一位置把「。」换成「；」或反向替换，才折叠这段重复内容。同段追加的条件、措辞有差异的首段和后文再次出现的原句都会保留。长按详解选「复制全文」，复制的是包含原首段和原标点的完整详情。
-- **查看提问和追问**　回答下方的「你问」问笺按空间预览问题。点问笺可展开阅读完整提问和时辰信息。若问笺带有仍有效的星图引用，点它会打开对应星图，放大卡片也能读到提问全文。点推荐的追问会直接发送。放大旧卡片后，若它带有仍有效的时辰引用，点卡片里的推荐追问会沿用当时的时辰。
+- **接着问**　在底部输入框写下一问，或点推荐追问直接发送。查看带有效时辰引用的旧回答时，点它的推荐追问会沿用当时的时辰。话题转回日常时，回复会显示在原对话里。若在等待时主动选了另一轮旧解读，可以先读完再收回。
 
 ## 对话输入
 
@@ -79,9 +79,9 @@
 | 人物与合盘 | [人物资料](App/GuiguiPairLibrary.swift) · [选人](App/GuiguiPairPage.swift) · [总分](App/GuiguiPairScore.swift) · [水墨绘制](App/GuiguiPairInk.swift) · [结果](App/GuiguiPairResult.swift) |
 | 合盘对话 | [聊天选人](App/GuiguiPairConversation.swift) · [相处建议](App/GuiguiPairAdvice.swift) · [追问与重试](App/GuiguiPairFollowup.swift) |
 | 聊天与媒体 | [输入](App/GuiguiChatComposer.swift) · [听写](App/GuiguiDictation.swift) · [图片](App/GuiguiChatMedia.swift) · [消息和出处](App/GuiguiTranscript.swift) |
-| 人理待机与最近回复 | [待机和点按互动](Character/GuiguiCharacter.swift) · [最近回复左侧的角色](App/GuiguiTranscript.swift) · [新建对话与展开角色](App/GuiguiHome.swift) |
-| 星空切换与阅读 | [模式切换](App/GuiguiHome.swift) · [星轨、时间轴与阅读位置](App/GuiguiStarTrackStage.swift) · [问答配对](App/GuiguiStarTurn.swift) · [卡片、长文与出处](App/GuiguiStarCard.swift) |
-| 星空画面与角色 | [昼夜背景与问笺](App/GuiguiStarSky.swift) · [天机强调字号](App/GuiguiKai.swift) · [四字题签与文字配色](App/GuiguiTopicClassifier.swift) · [角色动作](Character/GuiguiStarCompanion.swift) |
+| 人理待机与最近回复 | [待机和点按互动](Character/GuiguiCharacter.swift) · [对话中的角色位置](App/GuiguiTranscript.swift) · [新建对话与展开角色](App/GuiguiHome.swift) |
+| 天机卡片与展开 | [远岫与寸景](App/GuiguiTianjiReply.swift) · [原位展开和收回](App/GuiguiTianjiReader.swift) · [流光与水墨](App/GuiguiTianjiInk.swift) · [首页和输入框](App/GuiguiHome.swift) |
+| 选轮与阅读 | [横向星轨](App/GuiguiStarSky.swift) · [定位和阅读位置](App/GuiguiStarTrackStage.swift) · [问答配对](App/GuiguiStarTurn.swift) · [正文、追问和出处](App/GuiguiStarCard.swift) · [题签](App/GuiguiTopicClassifier.swift) |
 | App、小组件和实时活动的字体 | [字重与辅助字号](Shared/GuiguiType.swift) · [按需加载与刷新](App/GuiguiAppFonts.swift) · [回退与签名](#行楷简体) · [字体测试](Tests/GuiguiTypeTests.swift) |
 | 发送、重试与历史 | [对话状态](App/GuiguiChatStore.swift) → [消息模型](App/GuiguiChatModels.swift) → [请求](App/GuiguiAPI.swift) → [流式解析](App/GuiguiAnswerStream.swift) |
 | 档案读写与排盘刷新 | [生辰字段](App/GuiguiProfile.swift) · [快照与时点](App/GuiguiProfileStore.swift) |
@@ -115,7 +115,7 @@
 
 ## 从 App 追到服务器
 
-[对话状态](App/GuiguiChatStore.swift)从进度、正文片段和完成消息读取 `answer_mode`。`tianji` 标记这轮是专业回答。人理显示简答和详情入口，即使重放时缺少模式也会保留已确认的判断。[服务端](https://github.com/doyoulikelin-wq/Luis_alg/blob/main/SERVER.md#app-与测试台的专业短答)在 `content` 返回简答，长答的全文随 `detail` 返回。只有完整重复的第一段会在展示时省去。同一行后面还有条件、开头不完全相同或后文再次出现时，原文照常显示。用户手动切换后，本轮后续消息不会切走当前视图。重选当前会话时，App 按助手消息的 `client_id` 找回已保存的答复，保留新草稿。
+[对话状态](App/GuiguiChatStore.swift)从进度、正文片段和完成消息读取 `answer_mode`。`tianji` 标记这轮是专业回答。人理显示带「展开」入口的山水卡片，即使重放时缺少模式也会保留已确认的判断。[服务端](https://github.com/doyoulikelin-wq/Luis_alg/blob/main/SERVER.md#app-与测试台的专业短答)在 `content` 返回简答，长答的全文随 `detail` 返回。只有完整重复的第一段会在展示时省去。同一行后面还有条件、开头不完全相同或后文再次出现时，原文照常显示。仅当旧简答整句是导航提示且另有可读详情时，展开页才略去该提示。手动收回后，后续专业片段不会自动展开。重选当前会话时，App 按助手消息的 `client_id` 找回已保存的答复，保留新草稿。
 
 [历史和搜索](App/GuiguiChatModels.swift)优先读取助手回复中有效的 `renli` 或 `tianji`。旧回复缺少有效模式时，有非空详解 `detail`、规则出处 `source_kind=rule` 或旧书名「癸癸风水规则」，才按天机回答处理。没有这些依据、当前登录期间也未确认过模式的旧回复，在人理仍显示原文。仅凭提问或回复中出现「风水」「命理」等词，或附有普通古籍引文，无法判定为天机。
 
@@ -144,13 +144,13 @@ xcodebuild -project Guigui.xcodeproj -scheme Guigui -configuration Debug \
 - [流式测试](UITests/stream_fixture.py) 与 [账号测试](UITests/account_service_fixture.py) 分别使用本地服务。隔离测试需给 App 和 UI 测试目标同时添加 Swift 编译条件 `GUIGUI_STREAM_TEST`，并在测试进程设置 `GUIGUI_STREAM_TEST_PORT`。仅设置端口不会切换常规构建的服务地址。
 - 检查首次登录时，运行 `python3 -B UITests/stream_fixture.py --port 19737` 启动本机合成流夹具，将测试进程的 `GUIGUI_STREAM_TEST_PORT` 设为 `19737`。[GuiguiFlowUITests](UITests/GuiguiFlowUITests.swift) 中的 `testStarLongStreamSelectionAndCopy` 和 `testBirthWindowShowsSourceFieldsAndReturnsToSameChat` 分别覆盖天机和人理。每个用例都从未登录且已开启软键盘的隔离模拟器开始，已登录时会跳过登录页。
 - 每个用例启动时都会重置夹具场景。共用同一端口的服务时，请依次运行这两个用例。并行运行时，为每台模拟器单独启动一个服务进程，使用不同端口，并将各自的 `GUIGUI_STREAM_TEST_PORT` 设为对应端口。
-- 用 `testAnswerModeIsChosenForEachNewTurn` 检查人理简答、手动打开天机和旧回复兼容，用 `testManualSwitchDuringThinkingWinsOverLateModeAndDone` 检查手动选择和新草稿是否保留，用 `testStarFollowupUsesTheHourBeingRead` 检查旧卡片追问的时辰。
+- 用 `testTianjiInlineDeskAndFollowup` 和 `testTianjiInlineShortAndFollowup` 检查长短回答、展开、收回和追问。在 [ProfileContractTests](Tests/ProfileContractTests.swift) 中用 `testRetryFromOpenTianjiAnswerKeepsTheFailedTurnExpanded` 和 `testFailedSwitchKeepsExpandedTurnAndOffsetUntilHistoryLoads` 检查重试与历史定位。用 `testEditingOnlyInterruptedReadingReturnsToConversationWithOriginalDraft` 检查重新编辑，用 `testOrdinaryReplyReturnsWhileDraftingButDoesNotDisplaceExplicitHistoryReading` 区分输入新草稿与主动翻看旧回答。
 - 用 [ImpressionTests](Tests/ImpressionTests.swift) 的 `GuiguiGreetingLayoutTests` 核对问候换行、滚动停点和角色点击区域。用 `testBlankRenliDraftKeepsGreetingAndQuickQuestionWithoutErasingSpaces` 和 `testBlankLinesRestoreRenliLayoutAndRemainEditable` 在常规及最大辅助字号下检查空白草稿、快问和重新编辑。
 - 用 [人物资料测试](Tests/GuiguiPairLibraryTests.swift)、[合盘选人测试](Tests/GuiguiPairConversationTests.swift)和[追问测试](Tests/GuiguiPairAdviceTests.swift)核对账号隔离、同名消歧、换人及提问范围。用[总分测试](Tests/GuiguiPairScoreTests.swift)核对本地结果。
 - 在独立模拟器上使用上面的合成流夹具，依次运行 `testOnlyCurrentPageExposesNavigation`、`testRenliSlidesBothWaysAndKeepsCharacterTarget` 和 `testWaterGuideAndWidgetReplay`，检查当前页按钮唯一、横滑后角色可点及引导可回放。再用 `testPairIncompleteThenCompleteSwapAndRetryFollowup` 检查补时辰、交换人选和重试。
 - 用 [StarTopicTests](Tests/StarTopicTests.swift) 的 `testPairQuestionDoesNotAssumeRomanceOrAWorkReading` 核对合盘题签与换题。在 [StarTurnTests](Tests/StarTurnTests.swift) 中，`testStarDetailSkipsOneWholeOpeningButCopiesTheOriginal` 核对重复首段和复制原文，`testStarDetailOnlyEquatesFullWidthStopsAndSemicolonsBetweenHanCharacters` 核对汉字间的标点差异，`testStarDetailKeepsQualificationsAndNonidenticalOpenings` 核对同段条件和不同开头。
 - 用 `testRenliIdleAndTouchWithoutDailyProps` 检查人理空对话、点按、切回和重启后的界面，用 `testRealPlaybackThinkingEndingAndAvailableTapClips` 核对待机、触摸动作与播放结束后的状态。
-- 用 `testPullCompanionFromConversationAndReturn` 检查最新回复旁的小癸癸和展开后返回对话，用 `testStarCompanionAndQuestionFollowSelectedTurn` 检查天机银弧与问笺是否跟随轮次。
+- 用 `testPullCompanionFromConversationAndReturn` 检查对话中的小癸癸与返回路径。用 `testTianjiCardsKeepFollowUpAcrossPageBoundaryAndRestartAfterOrdinaryAnswer` 检查分页和日常回复前后的卡片样式。
 - 用 `testChatNewProtectsTextPhotosAndHourDraft` 检查新建时的草稿保护，用 `testMemorySwitchProtectsDraftAndTargetsExactOlderAnswer` 检查从搜索结果回到旧回答。
 - 用 `testMultiplePhotosAppendDeleteSwitchAndReopenHistory` 检查追加、单删、指定替换、两种视图和历史回读。用 `testStarMultiPhotoManualRetryKeepsExplicitRipple` 检查断流重试保留多图与原时辰引用。
 - 用 `testStarSwitchDuringStreamAndRetry` 和 `testStarManualRetryKeepsExplicitRipple` 核对生成中切换视图、断流重试与时辰引用。用 `testStarTrackReadingLockKeyboardAndReturn` 核对长文滚动、出处、复制与键盘收放。
@@ -165,7 +165,7 @@ python3 UITests/account_service_fixture.py --port 19738 --runner-env "$runner_en
 
 ## 随包资源
 
-[动作清单](Character/GuiguiCharacterAssets/animations.json) 保留 [114 个原始 WebP](Character/GuiguiCharacterAssets/clips/)。[构建脚本](Character/pack_actions.py) 仅将 01、03、04、15、44、48、74、76、110 和 113 复制到应用，约 56 MB，同时生成扩展文件大小和 SHA-256 清单。未安装完整包时，天机用挥手回应原先的敲击场景。
+[动作清单](Character/GuiguiCharacterAssets/animations.json) 保留 [114 个原始 WebP](Character/GuiguiCharacterAssets/clips/)。[构建脚本](Character/pack_actions.py) 仅将 01、03、04、15、44、48、74、76、110 和 113 复制到应用，约 56 MB，同时生成扩展文件大小和 SHA-256 清单。
 
 设置 → 癸癸的动作 → 下载完整动作包。通过[独立静态地址](https://github.com/doyoulikelin-wq/Luis_alg/blob/main/SERVER.md#癸癸动作下载)补齐 104 个动作，另需约 605 MB。每个文件校验后才保存，暂停或中断后从未完成的文件继续。下载完成后即可离线使用全部 114 个动作，移除后保留内置的 10 个。保留[角色素材署名与许可](Character/GuiguiCharacterAssets/ASSET-LICENSE.md)。
 

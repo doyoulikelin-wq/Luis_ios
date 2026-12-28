@@ -12,6 +12,7 @@ struct GuiguiTranscript: View {
     private static let historyPageSize = 40
     @State private var firstVisibleIndex: Int?
     @State private var scrollRequest: UInt = 0
+    @State private var resumeAfterReading = false
 
     var body: some View {
         ScrollViewReader { proxy in transcript(proxy) }
@@ -22,7 +23,18 @@ struct GuiguiTranscript: View {
         let start = min(firstVisibleIndex ?? recentStart, store.messages.count)
         let visible = store.messages[start...]
         let pending = pendingQuestionID
+        let styles = TianjiReplyStyle.index(store.messages, visibleFrom: start,
+                                            pending: store.chat.pendingMode == .tianji ? pending : nil)
         let latest = pending == nil ? visible.last(where: { $0.role == "assistant" })?.id : nil
+        // The latest everyday reply keeps its companion when a reading arrives.
+        // The pending ordinary row and Home's progress row own the player themselves.
+        let ordinary = visible.last { $0.role == "assistant" && $0.answerMode != .tianji }
+        let pendingOrdinary = pending != nil && store.chat.pendingMode == .renli
+        let avatarReply = pendingOrdinary ? nil : ordinary?.id
+        // Pin the sole companion to the first visible reading. Moving it to a new
+        // question would remove a 56 pt row above the original return anchor.
+        let avatarQuestion = ordinary == nil && !styles.isEmpty && !pendingOrdinary
+            ? visible.first(where: { $0.role == "user" })?.id : nil
         return GeometryReader { viewport in
             let compact = viewport.size.width < 370 || typeSize.isAccessibilitySize
             let inset: CGFloat = compact ? 12 : 19
@@ -42,15 +54,17 @@ struct GuiguiTranscript: View {
                     }
                     ForEach(visible) { message in
                         if message.role == "user" {
-                            question(message, limit: limit, height: viewport.size.height)
+                            questionRow(message, limit: limit, width: width, height: viewport.size.height,
+                                        avatar: message.id == avatarQuestion)
                                 .padding(.top, message.id == visible.first?.id ? 0 : 21)
                         } else if message.role == "assistant" {
-                            reply(message, latest: latest == message.id, limit: limit, proxy: proxy)
+                            reply(message, style: styles[message.id], latest: latest == message.id,
+                                  avatar: avatarReply == message.id, limit: limit, proxy: proxy)
                                 .padding(.top, 13)
                         }
                     }
                     if let pending, let mode = store.chat.pendingMode {
-                        GuiguiPendingAnswer(stream: store.streaming, mode: mode, questionID: pending,
+                        GuiguiPendingAnswer(stream: store.streaming, mode: mode, questionID: pending, style: styles[pending],
                                             limit: limit, covered: covered)
                     }
                     Color.clear.frame(height: 1).id("bottom")
@@ -79,8 +93,25 @@ struct GuiguiTranscript: View {
                 if follows && !nearBottom { requestScrollIfFollowing() }
                 if !covered && !follows { store.chat.keepReading() }
             }
+            .onChange(of: store.chat.displayMode) { _, mode in
+                if mode == .tianji {
+                    // Release the bottom edge before the keyboard or another turn changes the viewport.
+                    resumeAfterReading = followsBottom
+                    followsBottom = false
+                } else if store.chat.tianjiCardID == nil || (resumeAfterReading && nearBottom) {
+                    // An ordinary answer exits the reader at the new reply, not at the source card.
+                    followLatest()
+                }
+            }
             .onChange(of: store.sending) { _, sending in
                 if sending {
+                    // The original card can be pages older than the new question.
+                    // Leave both the loaded window and scroll offset alone while reading.
+                    if store.chat.displayMode == .tianji {
+                        resumeAfterReading = false
+                        followsBottom = false
+                        return
+                    }
                     if store.messages.count - start > Self.historyPageSize * 2 {
                         firstVisibleIndex = recentStart
                     }
@@ -111,6 +142,24 @@ struct GuiguiTranscript: View {
         // A stopped turn with no visible fragment leaves the previous reply as the last one.
         guard store.failedDraft != nil, let mode = store.chat.pendingMode else { return nil }
         return store.streaming.renliText(for: mode) == nil ? nil : question.id
+    }
+
+    @ViewBuilder
+    private func questionRow(_ message: GuiguiMessage, limit: CGFloat, width: CGFloat,
+                             height: CGFloat, avatar: Bool) -> some View {
+        if avatar {
+            // The card stays full width. Never take space from a wide photo or reference.
+            let beside = width - limit >= 50 && message.shape_context == nil
+            let layout = beside ? AnyLayout(HStackLayout(alignment: .bottom, spacing: 2))
+                                : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            layout {
+                if beside { RenliAvatarSlot(covered: covered) }
+                question(message, limit: limit, height: height)
+                if !beside { RenliAvatarSlot(covered: covered) }
+            }
+        } else {
+            question(message, limit: limit, height: height)
+        }
     }
 
     private func question(_ message: GuiguiMessage, limit: CGFloat, height: CGFloat) -> some View {
@@ -147,12 +196,15 @@ struct GuiguiTranscript: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
-    private func reply(_ message: GuiguiMessage, latest: Bool, limit: CGFloat, proxy: ScrollViewProxy) -> some View {
-        let professional = message.answerMode == .tianji
-        return VStack(alignment: .leading, spacing: 7) {
-            RenliReply(text: message.renliSummary, id: message.id, professional: professional,
-                       streaming: false, latest: latest, covered: covered, limit: limit)
-            if !professional {
+    private func reply(_ message: GuiguiMessage, style: TianjiReplyStyle?, latest: Bool,
+                       avatar: Bool, limit: CGFloat, proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if let style {
+                GuiguiTianjiReply(id: message.id, summary: message.renliSummary, style: style,
+                                   streaming: false, showsShimmer: latest && !covered)
+            } else {
+                RenliReply(text: message.renliSummary, id: message.id, streaming: false,
+                           avatar: avatar, covered: covered, limit: limit)
                 GuiguiCitations(citations: message.citations, detail: message.detail) {
                     followsBottom = false
                     proxy.scrollTo(message.id, anchor: .top)
@@ -266,46 +318,40 @@ private struct RenliAvatar: View {
     }
 }
 
+private struct RenliAvatarSlot: View {
+    let covered: Bool
+    @Environment(\.isEnabled) private var enabled
+    @EnvironmentObject private var store: GuiguiStore
+
+    var body: some View {
+        // Home shows the separate thinking player only on the uncovered timeline.
+        // Keep this surface attached across both legs of the reveal animation.
+        let thinking = !covered && store.chat.renliProgress != nil
+        let interactive = enabled && !covered && !thinking
+        RenliAvatar()
+            .layoutPriority(1)
+            .opacity(thinking ? 0 : 1)
+            .disabled(!interactive)
+            .allowsHitTesting(interactive)
+            .accessibilityHidden(!interactive)
+    }
+}
+
 private struct RenliReply: View {
     let text: String
     let id: String
-    let professional: Bool
     let streaming: Bool
-    let latest: Bool
+    let avatar: Bool
     let covered: Bool
     let limit: CGFloat
-    @EnvironmentObject private var store: GuiguiStore
-    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            // Home owns the only visible character while its progress row is on screen.
-            if latest && store.chat.renliProgress == nil {
-                // Keep the line breaks on return, but detach the hidden player in Tianji.
-                if covered || !enabled {
-                    Color.clear.frame(width: 48, height: 52)
-                } else {
-                    RenliAvatar().layoutPriority(1)
-                }
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                if !text.isEmpty {
-                    GuiguiAnswerText(text: text, streaming: streaming)
-                        .accessibilityIdentifier(streaming ? "chat.partial" : "chat.answer." + id)
-                }
-                if professional {
-                    if !text.isEmpty {
-                        Divider().overlay(ChatInk.line.opacity(0.45)).padding(.top, 10)
-                    }
-                    Button { store.chat.openTianji(id) } label: { GuiguiTianjiEntry() }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("详细推演")
-                        .accessibilityHint("在天机查看这一轮的完整回答")
-                        .accessibilityIdentifier(streaming ? "chat.tianji.pending" : "chat.tianji." + id)
-                }
-            }
-            .modifier(RenliBubble(outgoing: false))
-            .frame(maxWidth: limit, alignment: .leading)
+            if avatar { RenliAvatarSlot(covered: covered) }
+            GuiguiAnswerText(text: text, streaming: streaming)
+                .accessibilityIdentifier(streaming ? "chat.partial" : "chat.answer." + id)
+                .modifier(RenliBubble(outgoing: false))
+                .frame(maxWidth: limit, alignment: .leading)
         }
     }
 }
@@ -423,6 +469,7 @@ private struct GuiguiEdgeScroll: ViewModifier {
             .onChange(of: follows) { _, resume in
                 // An interrupted swipe may not deliver an idle phase.
                 if resume && !nearBottom { userScrolling = false }
+                if !resume && !userScrolling && position.edge == .bottom { position = ScrollPosition() }
             }
             .onReceive(stream.$text.dropFirst()) { _ in
                 if follows && !userScrolling { revision &+= 1 }
@@ -452,17 +499,26 @@ private extension GuiguiStreamingText {
 }
 
 private struct GuiguiPendingAnswer: View {
+    @EnvironmentObject private var store: GuiguiStore
     @ObservedObject var stream: GuiguiStreamingText
     let mode: GuiguiAnswerMode
     let questionID: String
+    let style: TianjiReplyStyle?
     let limit: CGFloat
     let covered: Bool
 
     var body: some View {
         if let text = stream.renliText(for: mode) {
-            RenliReply(text: text, id: questionID, professional: mode == .tianji,
-                       streaming: true, latest: true, covered: covered, limit: limit)
-                .padding(.top, 13)
+            Group {
+                if mode == .tianji, let style {
+                    GuiguiTianjiReply(id: questionID, summary: text, style: style,
+                                       streaming: true, showsShimmer: !covered)
+                } else {
+                    RenliReply(text: text, id: questionID, streaming: true, avatar: store.chat.renliProgress == nil,
+                               covered: covered, limit: limit)
+                }
+            }
+            .padding(.top, 13)
         }
     }
 }
@@ -528,6 +584,10 @@ private struct StarParagraph: UIViewRepresentable {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.guiguiFontRevision) private var fontRevision
 
+    // Highlight only short opening sentences. Do not rewrite or split
+    // the text used for native selection, VoiceOver and full-answer copy.
+    private static let lead = try! NSRegularExpression(pattern: #"(?m)^[^。！？!?；\r\n]{2,23}[。！？!?；]"#)
+
     final class Selectable: UITextView, UITextViewDelegate {
         var answer = ""
         var renderedSize: DynamicTypeSize?
@@ -571,10 +631,15 @@ private struct StarParagraph: UIViewRepresentable {
         style.lineSpacing = 6
         style.lineBreakStrategy = .pushOut
         let content = NSMutableAttributedString(string: text, attributes: [
-            .font: GuiguiType.uiFont(17),
+            .font: GuiguiType.uiFont(18),
             .foregroundColor: UIColor(palette.ink),
             .paragraphStyle: style
         ])
+        let emphasis = GuiguiType.uiFont(18, emphasis: true)
+        let cyan = UIColor(red: 0.64, green: 0.92, blue: 1, alpha: 1)
+        for match in Self.lead.matches(in: text, range: NSRange(location: 0, length: content.length)) {
+            content.addAttributes([.font: emphasis, .foregroundColor: cyan], range: match.range)
+        }
         let styled = GuiguiTopicClassifier.styled(text, scheme: scheme)
         for run in styled.runs {
             if let color = run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] {

@@ -412,6 +412,8 @@ final class SessionRenewalTests: XCTestCase {
             let position = store.chat.starPosition
             XCTAssertEqual(position.openedTurnID, id)
             XCTAssertEqual(position.expanded, .answer)
+            XCTAssertEqual(store.chat.tianjiCardID, id)
+            position.saveOffset(94, for: id)
 
             SessionProtocol.delivery.withLock { $0 = .completed }
             await store.send(retrying: true)
@@ -419,6 +421,8 @@ final class SessionRenewalTests: XCTestCase {
             XCTAssertEqual(store.chat.displayMode, .tianji)
             XCTAssertEqual(store.chat.starPosition.openedTurnID, id)
             XCTAssertEqual(store.chat.starPosition.expanded, .answer)
+            XCTAssertEqual(store.chat.starPosition.readingOffset, 94)
+            XCTAssertEqual(store.chat.tianjiCardID, "a")
             XCTAssertEqual(try self.requestBodies().compactMap { $0["client_id"] as? String }, [id, id])
         }
     }
@@ -463,6 +467,86 @@ final class SessionRenewalTests: XCTestCase {
         }
     }
 
+    func testEditingOnlyInterruptedReadingReturnsToConversationWithOriginalDraft() async throws {
+        try await withChat { store in
+            await store.open(GuiguiConversation(id: "fixture", title: "测试", created_at: "", updated_at: ""))
+            SessionProtocol.delivery.withLock {
+                $0 = .events("""
+                event: delta
+                data: {"text":"先看过道","answer_mode":"tianji"}
+
+                \n
+                """)
+            }
+            let question = "屏风怎么摆？"
+            await store.send(question: question)
+            let id = try XCTUnwrap(store.messages.last?.id)
+            XCTAssertEqual(store.failedDraft, question)
+            XCTAssertTrue(store.chat.openTianji(id))
+            XCTAssertEqual(store.chat.displayMode, .tianji)
+            store.editFailed()
+            XCTAssertEqual(store.draft, question)
+            XCTAssertNil(store.failedDraft)
+            XCTAssertFalse(store.messages.contains { $0.id == id })
+            XCTAssertEqual(store.chat.displayMode, .renli)
+            XCTAssertNil(store.chat.tianjiCardID)
+            XCTAssertNil(store.chat.starPosition.openedTurnID)
+            XCTAssertNil(store.chat.starPosition.expanded)
+            XCTAssertEqual(try self.requestBodies().count, 1)
+        }
+    }
+
+    func testOrdinaryReplyReturnsWhileDraftingButDoesNotDisplaceExplicitHistoryReading() async throws {
+        try await withChat { store in
+            SessionProtocol.addedHistory.withLock {
+                $0 = """
+                ,{"id":"q","role":"user","content":"原题","citations":[],"created_at":""},
+                {"id":"a","role":"assistant","content":"原答","answer_mode":"tianji","citations":[],"created_at":""}
+                """
+            }
+            await store.open(GuiguiConversation(id: "fixture", title: "测试", created_at: "", updated_at: ""))
+            for i in 1...2 {
+                XCTAssertTrue(store.chat.openTianji("a"))
+                SessionProtocol.delivery.withLock {
+                    $0 = .events("""
+                    event: progress
+                    data: {"phase":"reading"}
+
+                    event: done
+                    data: {"user_message":{"id":"u\(i)","role":"user","content":"聊日常","citations":[],"created_at":""},"message":{"id":"r\(i)","role":"assistant","content":"好呀","answer_mode":"renli","citations":[],"created_at":""}}
+
+                    \n
+                    """)
+                }
+                let progress = store.chat.$thinkingProgress.first { $0?.phase == .reading }.sink { _ in
+                    XCTAssertNil(store.chat.pendingMode)
+                    XCTAssertEqual(store.chat.displayMode, .tianji)
+                    // A pre-classification reading signal alone is not a user-selected older turn.
+                    store.chat.keepReading()
+                    store.draft = "下一条\(i)"
+                    if i == 2 {
+                        XCTAssertTrue(store.chat.openTianji("a"))
+                        store.chat.starPosition.saveOffset(85, for: "q")
+                    }
+                }
+                await store.send(question: "聊日常")
+                progress.cancel()
+                XCTAssertEqual(store.messages.last?.answerMode, .renli)
+                XCTAssertEqual(store.messages.last?.id, "r\(i)")
+                XCTAssertEqual(store.draft, "下一条\(i)")
+                if i == 1 {
+                    XCTAssertEqual(store.chat.displayMode, .renli)
+                    XCTAssertNil(store.chat.tianjiCardID)
+                } else {
+                    XCTAssertEqual(store.chat.displayMode, .tianji)
+                    XCTAssertEqual(store.chat.tianjiCardID, "a")
+                    XCTAssertEqual(store.chat.starPosition.readingOffset, 85)
+                }
+            }
+            XCTAssertEqual(try self.requestBodies().count, 2)
+        }
+    }
+
     func testDoneOnlyProfessionalFollowUpAndExplicitStarNavigation() async throws {
         try await withChat { store in
             await store.open(GuiguiConversation(id: "fixture", title: "测试", created_at: "", updated_at: ""))
@@ -483,15 +567,23 @@ final class SessionRenewalTests: XCTestCase {
                 XCTAssertEqual(store.messages.last?.answerMode, .tianji)
             }
             XCTAssertTrue(store.chat.openTianji("a1"))
+            XCTAssertEqual(store.chat.tianjiCardID, "a1")
             XCTAssertEqual(store.chat.starPosition.past, "q1")
             XCTAssertEqual(store.chat.starPosition.expanded, .answer)
+            store.chat.starPosition.saveOffset(75, for: "q1")
             reply(3)
             await store.send(question: "问题3")
             XCTAssertEqual(store.chat.displayMode, .tianji)
+            // The new article follows the latest reply, but collapse still returns to the tapped card.
+            XCTAssertEqual(store.messages.last?.id, "a3")
+            XCTAssertEqual(store.chat.tianjiCardID, "a1")
+            XCTAssertNil(store.chat.starPosition.past)
+            XCTAssertNil(store.chat.starPosition.readingOffset)
             XCTAssertNil(store.chat.starPosition.expanded)
             reply(4, mode: "renli")
             await store.send(question: "问题4")
             XCTAssertEqual(store.chat.displayMode, .renli)
+            XCTAssertNil(store.chat.tianjiCardID)
             XCTAssertEqual(try self.requestBodies().count, 4)
         }
     }
@@ -516,6 +608,7 @@ final class SessionRenewalTests: XCTestCase {
             XCTAssertEqual(store.chat.displayMode, .renli)
             XCTAssertEqual(hits.first?.renliSummary, "合成回答")
             XCTAssertTrue(store.chat.openTianji(id))
+            XCTAssertEqual(store.chat.tianjiCardID, id)
             XCTAssertEqual(store.chat.starPosition.past, "q")
             XCTAssertEqual(store.chat.starPosition.expanded, .answer)
             XCTAssertEqual(store.messages.first(where: { $0.id == id })?.answerMode, .tianji)
@@ -552,6 +645,7 @@ final class SessionRenewalTests: XCTestCase {
             XCTAssertEqual(store.chat.starPosition.openedTurnID, "q")
             XCTAssertEqual(store.chat.starPosition.expanded, .answer)
             XCTAssertEqual(store.chat.starPosition.readingOffset, 180)
+            XCTAssertEqual(store.chat.tianjiCardID, "answer")
             XCTAssertEqual(store.draft, "保留草稿")
 
             store.error = nil
@@ -563,6 +657,7 @@ final class SessionRenewalTests: XCTestCase {
             XCTAssertNil(store.chat.starPosition.openedTurnID)
             XCTAssertNil(store.chat.starPosition.expanded)
             XCTAssertNil(store.chat.starPosition.readingOffset)
+            XCTAssertNil(store.chat.tianjiCardID)
             XCTAssertTrue(store.draft.isEmpty)
         }
     }

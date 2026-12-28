@@ -26,15 +26,12 @@ struct GuiguiChatComposer: View {
     @State private var photoIssue: String?
 
     private var prompt: String {
-        starChat ? "天机 · 问命理、看风水" : "人理 · 聊日常和心事"
+        starChat ? "接着追问" : "和癸癸聊聊"
     }
 
     private var hint: String {
-        if typeSize.isAccessibilitySize { return starChat ? "天机" : "人理" }
-        if !expanded && (typeSize > .large || (starChat && focused)) {
-            return starChat ? "问命理" : "聊日常"
-        }
-        return starChat ? "问命理、看风水" : "聊日常和心事"
+        if typeSize.isAccessibilitySize { return starChat ? "追问" : "聊聊" }
+        return prompt
     }
 
     private var canSend: Bool {
@@ -255,32 +252,6 @@ struct GuiguiChatComposer: View {
             .fixedSize(horizontal: false, vertical: compactPhotoDraft)
     }
 
-    private var modeSign: some View {
-        HStack(spacing: 5) {
-            if starChat {
-                Image(systemName: "sparkle")
-                    .font(.system(size: 15, weight: .regular))
-                    .frame(width: 17, height: 17)
-                    .overlay { Circle().strokeBorder(lineWidth: 0.85) }
-                    .foregroundStyle(palette.tint)
-            }
-            if !starChat || (!focused && store.draft.isEmpty) {
-                Text(starChat ? "天机" : "人理")
-                    .font(GuiguiType.font(17, emphasis: true))
-                    .tracking(0.8)
-                    .foregroundStyle(palette.title)
-            }
-            Rectangle().fill(palette.rule).frame(width: 1, height: 16).padding(.leading, 5)
-        }
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .fixedSize()
-        .frame(minHeight: 22)
-        .padding(.leading, expanded ? 13 : 3)
-        .padding(.trailing, 10)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
     private var draftLineLimit: Int {
         guard typeSize.isAccessibilitySize else { return 3 }
         // Three or four photos need a separate notice row, so reserve room for the character at AX4 too.
@@ -290,14 +261,12 @@ struct GuiguiChatComposer: View {
     }
 
     private var editor: some View {
-        let editingStarDraft = starChat && focused
         let inputFont = GuiguiType.text(.body)
         let lines = draftLineLimit
         // Measure invisible newlines as one idle line, keeping the landing minimum and the original draft.
         let restingBlank = expanded && !focused && !store.draft.isEmpty && store.chat.allowsQuickQuestions &&
             photoTask == nil && !dictation.isActive && dictation.status == nil
         return HStack(alignment: .top, spacing: 0) {
-            if !typeSize.isAccessibilitySize && !editingStarDraft { modeSign }
             TextField(prompt, text: $store.draft,
                       prompt: Text(hint).font(inputFont).foregroundColor(palette.secondary), axis: .vertical)
                 .font(inputFont)
@@ -307,7 +276,7 @@ struct GuiguiChatComposer: View {
                 .disabled(dictation.isActive)
                 .foregroundStyle(palette.ink)
                 .tint(palette.tint)
-                .padding(.leading, typeSize.isAccessibilitySize ? 10 : 0)
+                .padding(.leading, expanded ? 13 : 5)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("chat.input")
         }
@@ -317,7 +286,8 @@ struct GuiguiChatComposer: View {
     }
 
     private var inputBar: some View {
-        let shape = RoundedRectangle(cornerRadius: starChat ? 14 : (expanded ? 22 : 28), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: expanded ? 22 : 28, style: .continuous)
+        let nightInk = Color(red: 0.012, green: 0.063, blue: 0.118)
         return VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: 0) {
                 if !expanded { photoMenu }
@@ -345,11 +315,12 @@ struct GuiguiChatComposer: View {
         .padding(.vertical, expanded ? 0 : 6)
         .fixedSize(horizontal: false, vertical: expanded)
         .background {
-            shape.fill(LinearGradient(colors: [palette.wash, palette.paper, starChat ? palette.wash : palette.paper],
+            shape.fill(LinearGradient(colors: starChat ? [nightInk, nightInk] : [palette.wash, palette.paper, palette.paper],
                                       startPoint: .topLeading, endPoint: .bottomTrailing))
                 .opacity(opaque || contrast == .increased ? 1 : 0.95)
                 .overlay {
-                    shape.strokeBorder(focused || contrast == .increased ? palette.tint : palette.rule, lineWidth: 1)
+                    let rule = starChat ? Color(red: 0.74, green: 0.90, blue: 1).opacity(0.4) : palette.rule
+                    shape.strokeBorder(focused || contrast == .increased ? palette.tint : rule, lineWidth: 1)
                 }
                 .shadow(color: .black.opacity(scheme == .dark ? 0.18 : 0.09), radius: 9, y: 4)
                 .contentShape(shape)

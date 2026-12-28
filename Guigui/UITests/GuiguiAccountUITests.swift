@@ -241,10 +241,10 @@ final class GuiguiAccountUITests: XCTestCase {
         let detail = get("chat.detail.text")
         let entry = app.buttons.matching(NSPredicate(
             format: "identifier BEGINSWITH 'chat.tianji.' AND identifier != 'chat.tianji.pending'")).firstMatch
-        let star = get("chat.star.toggle")
+        let close = get("chat.star.close")
         guard entry.waitForExistence(timeout: 25) else { return XCTFail("未收到可展开的城市短答") }
-        XCTAssertEqual(star.label, "切到天机")
-        XCTAssertEqual(entry.label, "详细推演")
+        XCTAssertFalse(close.exists)
+        XCTAssertEqual(entry.label, "展开")
         XCTAssertTrue(app.staticTexts[question].exists)
         let summary = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'chat.answer.'")).firstMatch
         let today = DateFormatter()
@@ -257,7 +257,7 @@ final class GuiguiAccountUITests: XCTestCase {
         let original = summary.label
         screenshot("03-城市短答")
         tap(entry)
-        XCTAssertEqual(star.label, "切到人理")
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         let text = detail.label
         XCTAssertTrue(text.hasPrefix(header) && text.contains("Asia/Shanghai"))
@@ -270,7 +270,7 @@ final class GuiguiAccountUITests: XCTestCase {
         screenshot("04-十二时辰上")
         app.scrollViews["chat.star.reading"].swipeUp()
         screenshot("05-十二时辰下")
-        tap(star)
+        tap(close)
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         XCTAssertFalse(detail.exists)
         XCTAssertEqual(summary.label, original)
@@ -278,8 +278,7 @@ final class GuiguiAccountUITests: XCTestCase {
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         XCTAssertEqual(detail.label, text)
         screenshot("05b-星空十二时辰")
-        tap(get("chat.zoom.shrink"))
-        tap(star)
+        tap(close)
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         XCTAssertEqual(summary.label, original)
         XCTAssertFalse(detail.exists)

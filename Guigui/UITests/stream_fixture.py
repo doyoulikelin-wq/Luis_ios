@@ -132,8 +132,24 @@ LONG_LAYOUT = "书房一开门就看见屏幕，怎么摆书桌？"
 WINDOW_DESK = "书桌可以靠窗摆吗？"
 FIVE_STEMS = "甲木、丙火、戊土、庚金、壬水为什么都属阳？"
 LAYOUT_BRIEF = "先把屏幕转向侧墙，门口别放高柜。"
+# Same local conversation before and after the inline card change.
+DESK_HELLO = "新工位背后就是过道。今天一下午，我都快把自己转成陀螺了。"
+DESK_SHORT = "从风水上看，工位怎么摆好？"
+DESK_LONG = "门在左后方，右边是窗，背后还总有人走来走去。从风水上看，怎么摆好？"
+DESK_NEXT = "可桌子挪不动呢？"
+DESK_DAILY = "先不聊风水了，打印机也在我旁边，卡了三回，全来找我。"
+DESK_OPENING = "风水里说的「有靠」，放在你的工位上，就是让人别总从背后经过。椅背朝向实墙，坐下后余光能看见过道，就不用一听见脚步声就回头。"
 # Distinct text for each surface catches wrong-turn jumps and detail leaks.
 MODE_DETAILS = {
+    DESK_SHORT: DESK_OPENING,
+    DESK_LONG: "\n\n".join((
+        DESK_OPENING,
+        "先试椅子，再动桌子。站起来看看，哪一段墙边很少有人经过？把椅子往那里挪，坐下一会儿。门在左前方或右前方都行，能看到有人进来，又不用正对着门。",
+        "身后也要留出起身的地方。靠墙不用贴着墙。把椅子往后退，起身去拿一份文件。要是椅背碰墙，或刚好挡着同事拉开柜门，就把桌子往前让一点。",
+        "再看光从哪里来。如果旁边有窗，下午看看屏幕上有没有一道亮光。让窗在侧面，或拉一层纱帘。坐着看纸面和屏幕都舒服，比对齐某个方位更要紧。",
+        "最后，照平时的样子坐半天。下次有人经过时，留意自己还会不会下意识地回头。要是能接着把手里的事做完，这个位置就挺适合你。",
+    )),
+    DESK_NEXT: "桌子照旧。把椅子和屏幕一起朝过道偏一点，键盘也跟着挪。正对屏幕时，肩膀能自然放平，余光还能看到来人，就够了。",
     INTERVIEW: (
         "先看日程，再看五行。甲木、丙火、戊土、庚金、壬水，正好是木火土金水。别拿一个日主替你挑公司。\n\n"
         "上午 09:30，A 公司。把“你解决了什么问题？”练成一句话，再用 2 个数字讲清结果。\n\n"
@@ -150,6 +166,11 @@ MODE_DETAILS = {
     "那下个月呢？": "把下月合同中的验收条款单独列出来。",
 }
 MODE_REPLIES = {
+    DESK_HELLO: ("renli", "你这脖子先加上班了。是不是脚步一近，就以为有人来找你？"),
+    DESK_SHORT: ("tianji", "椅背靠墙，过道留在侧面。"),
+    DESK_LONG: ("tianji", "让余光看见门口，让窗留在身侧。试坐后再搬桌子。"),
+    DESK_NEXT: ("tianji", "椅子和屏幕一起转，别拧着脖子。"),
+    DESK_DAILY: ("renli", "好家伙，换个工位，还给你兼了个维修岗。"),
     LONG_LAYOUT: ("tianji", LAYOUT_BRIEF + "\n\n" +
                   "过道宽约一米，椅子会占去一半。先坐下看窗户的倒影，再站到门口看屏幕还露出多少。" +
                   "把常用的几本书放在伸手能碰到的位置，桌上腾出一小块空地方，试着写两行字。" +
@@ -365,12 +386,15 @@ class ChatFixture(BaseHTTPRequestHandler):
                 for i, (question, answer) in enumerate(topics):
                     stamp = f"2026-12-20T17:0{i}:00Z"
                     rows.append(dict(id=f"sq{i}", role="user", created_at=stamp, content=question, citations=[]))
-                    rows.append(dict(id=f"sa{i}", role="assistant", created_at=stamp, content=answer,
+                    rows.append(dict(id=f"sa{i}", role="assistant", created_at=stamp, content=answer, answer_mode="tianji",
                                      detail=detail if i == 3 else answer + "\n\n" + "\n\n".join(FOLLOWUP_SECTIONS),
                                      citations=[dict(book="道德经", chapter="第二十六章", quote="重为轻根，静为躁君。")]))
                 return self.json_reply(dict(messages=rows))
             rows = [dict(id=f"old-{i}", role="user" if i % 2 else "assistant", content=f"历史第{i}条",
                          citations=[], created_at="") for i in range(1, 45)]
+            if self.server.seeded_history == "readings":
+                for reply in rows[1::2]:
+                    reply["answer_mode"] = "tianji"
             self.json_reply(dict(messages=rows))
         elif self.path.endswith("/analytics/consent"):
             build = self.headers.get("X-Guigui-Build", "")
@@ -402,10 +426,12 @@ class ChatFixture(BaseHTTPRequestHandler):
             for gate in self.server.thinking_gates.values():
                 gate.set()
             self.server.thinking_gates = {name: Event() for name in ("reading", "text", "done", "stopped")}
+            self.server.reading = False
             self.server.resume_mode = None
             self.server.active_cancel = None
             self.server.turn_ids.clear()
             self.server.counts.clear()
+            self.server.desk_requests = []
             for gate in self.server.followup_gates:
                 gate.set()
             self.server.followup_gates = [Event() for _ in FOLLOWUPS]
@@ -498,8 +524,12 @@ class ChatFixture(BaseHTTPRequestHandler):
         elif self.path == "/history/seed":
             self.server.seeded_history = True
             self.json_reply(dict(ok=True))
-        elif self.path in ("/history/star", "/history/hours", "/history/mixed", "/history/paged", "/history/articles"):
+        elif self.path in ("/history/star", "/history/readings", "/history/hours", "/history/mixed", "/history/paged", "/history/articles"):
             self.server.seeded_history = self.path.split("/")[-1]
+            self.json_reply(dict(ok=True))
+        elif self.path == "/reading":
+            # Opt in only for professional variants of the synthetic transport cases.
+            self.server.reading = True
             self.json_reply(dict(ok=True))
         elif self.path == "/followup/large":
             self.server.followup_large = True
@@ -551,6 +581,11 @@ class ChatFixture(BaseHTTPRequestHandler):
             if cancelled:
                 self.server.active_cancel = None
             self.json_reply(dict(ok=True, cancelled=cancelled))
+        elif self.path == "/desk/verify":
+            expected = [DESK_HELLO, body["brief"], DESK_NEXT, DESK_DAILY]
+            same_thread = [("/guigui/api/v1/conversations/fixture-1/messages", q) for q in expected]
+            ok = self.server.desk_requests == same_thread and self.server.chat_count == 1
+            self.json_reply(dict(ok=ok), 200 if ok else 409)
         elif self.path.startswith("/thinking/") and self.path[10:] in self.server.thinking_gates:
             self.server.thinking_gates[self.path[10:]].set()
             self.json_reply(dict(ok=True))
@@ -654,6 +689,8 @@ class ChatFixture(BaseHTTPRequestHandler):
             if card not in (hour_card(0), hour_card(1)):
                 return self.json_reply({"error": {"code": "wrong_hour", "message": "时辰没有跟随原轮"}}, 409)
             assistant.update(content="追问的是" + card["pillar"] + "时。", citations=[], answer_mode="tianji")
+        if content in (DESK_HELLO, DESK_SHORT, DESK_LONG, DESK_NEXT, DESK_DAILY):
+            self.server.desk_requests.append((self.path, content))
         if content in MODE_REPLIES:
             mode, text = MODE_REPLIES[content]
             assistant.update(content=text, answer_mode=mode, citations=[])
@@ -666,6 +703,10 @@ class ChatFixture(BaseHTTPRequestHandler):
             conversation = self.path.split("/")[-2]
             assistant["client_id"] = key
             self.server.photo_history.setdefault(conversation, {})[key] = (user, assistant)
+        # Explicit classifications (including legacy/unknown modes) always win.
+        reading = self.server.reading and "answer_mode" not in assistant
+        mode_field = {"answer_mode": "tianji"} if reading else {}
+        assistant.update(mode_field)
         reply = dict(user_message=user, message=assistant)
         if content in ("那下个月呢？", "试试旧版"):
             return self.json_reply(reply)
@@ -699,7 +740,7 @@ class ChatFixture(BaseHTTPRequestHandler):
                 return
             if self.server.resume_mode:
                 if self.server.resume_mode in ("stop", "manual"):
-                    event("delta", {"text": "已收到的前半段", "answer_mode": "renli"})
+                    event("delta", {"text": "已收到的前半段", "answer_mode": "tianji" if reading else "renli"})
                 else:
                     event("progress", {"phase": "chart"})
                 self.server.disconnect.wait(60)
@@ -738,17 +779,18 @@ class ChatFixture(BaseHTTPRequestHandler):
                     event("delta", {"text": text[4:]})
                 event("done", reply)
                 return
-            if "detail" in assistant or "answer_mode" in assistant:
-                event("delta", {"text": assistant["content"]})
+            gated = content in (*FOLLOWUPS, "growing", "cancel", "history followup")
+            if "detail" in assistant or ("answer_mode" in assistant and not (reading and gated)):
+                event("delta", {"text": assistant["content"], **mode_field})
                 if impressions and content in IMPRESSION_CHAT:
                     impressions.completed(self.path.split("/")[-2], user, assistant)
                 event("done", reply)
                 return
             if content == "growing":
-                # Keep the second part on the server until the user changes views.
+                # Hold the rest while the reader scrolls away from the first paragraph.
                 parts = [f"{n+1}. " + FOLLOWUP_SECTIONS[n % len(FOLLOWUP_SECTIONS)] for n in range(60)]
                 gates = self.server.thinking_gates
-                event("delta", {"text": "\n\n".join(parts[:16])})
+                event("delta", {"text": "\n\n".join(parts[:16]), **mode_field})
                 if gates["text"].wait(60):
                     event("delta", {"text": "\n\n" + "\n\n".join(parts[16:])})
                     if gates["done"].wait(60):
@@ -786,7 +828,7 @@ class ChatFixture(BaseHTTPRequestHandler):
                 for offset in range(0, len(answer), width):
                     chunk = {"text": answer[offset:offset+width]}
                     if offset == 0:
-                        chunk["answer_mode"] = "renli"
+                        chunk["answer_mode"] = "tianji" if reading else "renli"
                     event("delta", chunk)
                     if offset == 0:
                         self.trace_followup("first_delta", ordinal)
@@ -798,7 +840,7 @@ class ChatFixture(BaseHTTPRequestHandler):
             if content == "history followup":
                 if not self.path.endswith("/conversations/older/messages"):
                     return
-                event("delta", {"text": assistant["content"]})
+                event("delta", {"text": assistant["content"], **mode_field})
                 event("done", reply)
                 return
             if content in SUGGESTIONS:
@@ -840,6 +882,8 @@ class ChatFixture(BaseHTTPRequestHandler):
                     event("done", reply)
                 return
             opening = {"text": "第一段到了🌧️"}
+            if content == "cancel":
+                opening.update(mode_field)
             if content in ("scroll", "cancel in chat"):
                 opening["answer_mode"] = "renli"
             event("delta", opening)
@@ -873,6 +917,7 @@ if __name__ == "__main__":
     server.followup_log = args.followup_log
     server.followup_gates = []
     server.seeded_history = False
+    server.reading = False
     server.resume_mode = None
     server.active_cancel = None
     server.turn_ids, server.counts = {}, {}

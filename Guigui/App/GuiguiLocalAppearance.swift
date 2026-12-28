@@ -1,6 +1,17 @@
 import Combine
 import SwiftUI
 
+// The window supplies the system status-bar style. Keep the actual local
+// period independent so the chat below the moving mask never changes palette.
+extension EnvironmentValues {
+    @Entry var guiguiPageScheme: ColorScheme = .light
+}
+
+struct TianjiLightStatusBar: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 struct GuiguiLocalAppearance: ViewModifier {
     struct Period {
         let scheme: ColorScheme
@@ -22,11 +33,14 @@ struct GuiguiLocalAppearance: ViewModifier {
     @Environment(\.scenePhase) private var scene
     @State private var scheme = Period(at: .now).scheme
     @State private var clockRevision = 0
+    @State private var lightStatusBar = false
 
     func body(content: Content) -> some View {
         let center = NotificationCenter.default
         content
-            .preferredColorScheme(scheme)
+            .environment(\.guiguiPageScheme, scheme)
+            .preferredColorScheme(lightStatusBar ? .dark : scheme)
+            .onPreferenceChange(TianjiLightStatusBar.self) { lightStatusBar = $0 }
             .onReceive(center.publisher(for: .NSSystemTimeZoneDidChange)
                 .merge(with: center.publisher(for: .NSSystemClockDidChange),
                        center.publisher(for: UIApplication.significantTimeChangeNotification))

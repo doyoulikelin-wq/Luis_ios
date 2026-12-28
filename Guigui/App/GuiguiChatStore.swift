@@ -122,6 +122,8 @@ final class GuiguiChatStore: ObservableObject {
     @Published private(set) var pendingMode: GuiguiAnswerMode?
     private var canReturnToRenli = false
     private(set) var starPosition = GuiguiStarPosition()
+    // Browsing the orbit must not move the return target in the conversation.
+    private(set) var tianjiCardID: String?
 
     // An older replay or search hit can omit the mode already confirmed on
     // the stream. Keep just the identifiers in this signed-in session.
@@ -148,6 +150,7 @@ final class GuiguiChatStore: ObservableObject {
     @discardableResult
     func openTianji(_ messageID: String) -> Bool {
         guard starPosition.locate(messageID, in: messages) else { return false }
+        tianjiCardID = messageID
         starPosition.expanded = .answer
         show(.tianji)
         return true
@@ -160,9 +163,12 @@ final class GuiguiChatStore: ObservableObject {
         if mode == .tianji, let conversation = thread?.id, let attempt {
             tianjiIDs[conversation, default: []].insert(attempt.id)
         }
-        // Professional classification controls the preview, never navigation.
-        // Preserve the existing return for an ordinary reply requested in tianji.
-        if canReturnToRenli && mode == .renli { show(.renli) }
+        // The orbit filters out ordinary answers. Stay only for a deliberate
+        // historical selection that is still active when the mode arrives.
+        if mode == .renli, displayMode == .tianji, canReturnToRenli || starPosition.past == nil {
+            tianjiCardID = nil
+            show(.renli)
+        }
     }
 
     private func rememberedMode(_ mode: GuiguiAnswerMode?, conversation: String,
@@ -197,6 +203,7 @@ final class GuiguiChatStore: ObservableObject {
     private(set) var selection = UUID() {
         didSet {
             pairInquiry = nil
+            tianjiCardID = nil
             starPosition = GuiguiStarPosition()
         }
     }
@@ -474,6 +481,12 @@ final class GuiguiChatStore: ObservableObject {
     func editFailed(store: GuiguiStore) {
         guard canEditFailed, let attempt else { return }
         pairInquiry = nil
+        // Editing removes the failed turn. A retry or a streaming ID handoff does not.
+        if tianjiCardID == attempt.id { tianjiCardID = nil }
+        if displayMode == .tianji && starPosition.past == nil {
+            starPosition.followLatest()
+            show(.renli)
+        }
         messages.removeAll { $0.id == attempt.id }
         draft = attempt.text; draftImages = attempt.images; failedDraft = nil
         shapeCandidate = attempt.shape.flatMap { store.accepts($0) ? $0 : nil }
@@ -618,6 +631,7 @@ final class GuiguiChatStore: ObservableObject {
                 }
                 guard activeTurn == run, store.session?.token == token else { return }
                 follow(reply.message.answerMode)
+                if tianjiCardID == attempt.id { tianjiCardID = reply.message.id }
                 messages.removeAll { $0.id == attempt.id || $0.id == reply.user_message.id || $0.id == reply.message.id }
                 var answer = reply.message
                 answer.answerMode = pendingMode

@@ -62,187 +62,78 @@ struct InkChatPalette {
     var slip: Color { color(0xF0EBDF, 0x2F2C26) }
 }
 
-struct GuiguiStarSky: View, Animatable {
-    var position: CGFloat
-    private var keyboardProgress: CGFloat
-    private let waypoints: [CGPoint]
-    @Environment(\.colorScheme) private var scheme
+// Only the rail scrolls horizontally. The background and touch ink belong to Home.
+struct GuiguiStarSky: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    // StarTrackStage supplies the actual centres of the visible stars, oldest first.
-    init(position: CGFloat, keyboard: Bool, waypoints: [CGPoint] = []) {
-        self.position = position
-        keyboardProgress = keyboard ? 1 : 0
-        self.waypoints = waypoints
-    }
-
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(position, keyboardProgress) }
-        set { position = newValue.first; keyboardProgress = newValue.second }
-    }
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let turns: [GuiguiStarTurn]
+    let selected: String
+    let select: (GuiguiStarTurn) -> Void
 
     var body: some View {
-        let gold = InkChatPalette(star: true, dark: scheme == .dark).tint
-        let travel = reduceMotion ? 0 : position * 0.85 + keyboardProgress
-        ZStack {
-            Canvas { context, size in
-                let height = min(220, size.height * 0.43)
-                for (index, point) in Self.lights.enumerated() {
-                    let phase = travel + CGFloat(index) * 2.7
-                    let r: CGFloat = index.isMultiple(of: 4) ? 1.2 : 0.7
-                    let x = point.x * size.width
-                    let y = point.y * height + 3 * sin(phase)
-                    let dot = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
-                    context.fill(Path(ellipseIn: dot), with: .color(gold.opacity(0.48 + 0.21 * cos(Double(phase)))))
-                }
-            }
-            ForEach(waypoints.indices.dropFirst(), id: \.self) { i in
-                StarArc(start: waypoints[i - 1], end: waypoints[i])
-                    .stroke(gold.opacity(scheme == .dark ? 0.44 : 0.37), lineWidth: 0.8)
-            }
-        }
-        .transaction { if reduceMotion { $0.animation = nil } }
-        .clipped()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private static let lights: [CGPoint] = [
-        CGPoint(x: 0.044, y: 0.27), CGPoint(x: 0.072, y: 0.39), CGPoint(x: 0.29, y: 0.12),
-        CGPoint(x: 0.38, y: 0.33), CGPoint(x: 0.48, y: 0.022), CGPoint(x: 0.17, y: 0.64),
-        CGPoint(x: 0.053, y: 0.78), CGPoint(x: 0.61, y: 0.08), CGPoint(x: 0.93, y: 0.11)
-    ]
-}
-
-private struct StarArc: Shape {
-    var start: CGPoint
-    var end: CGPoint
-
-    var animatableData: AnimatablePair<CGPoint.AnimatableData, CGPoint.AnimatableData> {
-        get { AnimatablePair(start.animatableData, end.animatableData) }
-        set { start.animatableData = newValue.first; end.animatableData = newValue.second }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: start.x + (end.x - start.x) * x, y: start.y + (end.y - start.y) * y)
-        }
-        let forward = end.x > start.x
-        var path = Path()
-        path.move(to: start)
-        path.addCurve(to: end, control1: forward ? point(0.18, 0.45) : point(0.37, 0.01),
-                     control2: forward ? point(0.52, 0.93) : point(0.78, 0.22))
-        return path
-    }
-}
-
-struct GuiguiStarInscription: View {
-    let text: String
-    let imageCount: Int
-    let reference: String?
-    let compact: Bool
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    private var palette: InkChatPalette { InkChatPalette(star: true, dark: scheme == .dark) }
-
-    var body: some View {
-        let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let citation = reference?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let words = question.isEmpty ? (citation.isEmpty && imageCount > 0 ? "图片" : citation) : question
-        if !words.isEmpty {
-            let shape = UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 14,
-                                               bottomTrailingRadius: 4, topTrailingRadius: 14)
-            // The stage aligns the button to the bottom of its slot. Only paint the chosen preview.
-            ViewThatFits(in: .vertical) {
-                sheet(words, question: question, citation: citation, lines: 4, tight: compact)
-                sheet(words, question: question, citation: citation, lines: 3, tight: true)
-                sheet(words, question: question, citation: citation, lines: 2, tight: true)
-                sheet(words, question: question, citation: citation, lines: 1, tight: true)
-                HStack(spacing: 6) {
-                    HStack(spacing: 4) {
-                        Text("你问").font(GuiguiKai.font(13, emphasis: true))
-                        indicators(citation: citation, showReference: false)
-                        wordCount(question)
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 4) {
+                    ForEach(turns.indices, id: \.self) { index in
+                        star(turns[index], number: index + 1).id(turns[index].id)
                     }
-                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                    .fixedSize()
-                    message(words, size: 15, lines: 1, tight: true)
                 }
-                .padding(.horizontal, 10).padding(.vertical, 3)
+                .padding(.horizontal, 12)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(palette.title)
-            .background {
-                shape.fill(LinearGradient(colors: [palette.wash, palette.slip],
-                                          startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .opacity(opaque || contrast == .increased ? 1 : 0.92)
-                    .overlay { shape.strokeBorder(contrast == .increased ? palette.tint : palette.rule, lineWidth: 0.85) }
+            .defaultScrollAnchor(.center)
+            .scrollIndicators(.hidden)
+            .accessibilityIdentifier("chat.timeline")
+            .onChange(of: selected, initial: true) { old, id in
+                withAnimation(old == id || reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+                    proxy.scrollTo(id, anchor: .center)
+                }
             }
-            .accessibilityElement(children: .combine)
+            .onChange(of: typeSize) { proxy.scrollTo(selected, anchor: .center) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .background {
+            GeometryReader { area in
+                let w = area.size.width
+                let y = area.size.height * 0.5
+                Path { path in
+                    path.move(to: CGPoint(x: 0.08 * w, y: y + 15))
+                    path.addQuadCurve(to: CGPoint(x: 0.92 * w, y: y + 15),
+                                      control: CGPoint(x: 0.5 * w, y: y - 15))
+                }
+                .stroke(LinearGradient(colors: [.clear, Color.orange.opacity(0.52), .clear],
+                                       startPoint: .leading, endPoint: .trailing), lineWidth: 0.8)
+            }
             .allowsHitTesting(false)
         }
+        .padding(.top, 4)
     }
 
-    private func sheet(_ words: String, question: String, citation: String, lines: Int, tight: Bool) -> some View {
-        VStack(alignment: .leading, spacing: tight ? 3 : 6) {
-            heading(question: question, citation: citation)
-                .fixedSize(horizontal: false, vertical: true)
-            message(words, size: tight ? 16 : 17, lines: lines, tight: tight)
-        }
-        .padding(.horizontal, tight ? 12 : 18)
-        .padding(.vertical, tight ? 5 : 10)
-    }
-
-    private func message(_ words: String, size: CGFloat, lines: Int, tight: Bool) -> some View {
-        Text(verbatim: words)
-            .font(GuiguiType.font(size))
-            .foregroundStyle(palette.question)
-            .tracking(tight ? 0.3 : 0.6)
-            .lineSpacing(tight ? 2 : 4)
-            .multilineTextAlignment(.leading)
-            .lineLimit(lines)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder private func wordCount(_ question: String) -> some View {
-        if !question.isEmpty {
-            Text("\(question.count) 字")
-                .font(GuiguiType.font(12).monospacedDigit())
-                .foregroundStyle(palette.secondary)
-                .fixedSize()
-        }
-    }
-
-    private func heading(question: String, citation: String) -> some View {
-        HStack(spacing: 6) {
-            indicators(citation: citation, showReference: !question.isEmpty)
-            wordCount(question)
-            LinearGradient(colors: [.clear, palette.rule], startPoint: .leading, endPoint: .trailing)
-                .frame(minWidth: 8, maxWidth: .infinity).frame(height: 1)
-                .overlay(alignment: .trailing) {
-                    Rectangle().stroke(palette.tint, lineWidth: 0.8)
-                        .frame(width: 5, height: 5).rotationEffect(.degrees(45))
-                }
-            Text("你问").font(GuiguiKai.font(14, emphasis: true)).tracking(1.4)
-                .padding(.leading, 3).fixedSize()
-        }
-        .lineLimit(1)
-    }
-
-    private func indicators(citation: String, showReference: Bool) -> some View {
-        HStack(spacing: 4) {
-            if imageCount > 0 {
-                Image(systemName: imageCount > 1 ? "photo.stack" : "photo")
-                    .font(.footnote).accessibilityLabel("图片")
-                if imageCount > 1 { Text("\(imageCount)张").font(GuiguiType.font(13)).fixedSize() }
+    private func star(_ turn: GuiguiStarTurn, number: Int) -> some View {
+        let current = turn.id == selected
+        let gold = Color(red: 1, green: 0.86, blue: 0.54)
+        return Button { select(turn) } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "sparkle")
+                    .font(.system(size: 14))
+                    .foregroundStyle(current ? gold : Color(red: 0.69, green: 0.85, blue: 0.96))
+                    .shadow(color: current ? .orange : .clear, radius: 6)
+                Text(verbatim: turn.orbitLabel(number: number))
+                    .font(GuiguiType.font(16, emphasis: current))
+                    .foregroundStyle(current ? gold : .white)
+                    .fixedSize()
             }
-            if !citation.isEmpty {
-                Image(systemName: "quote.opening").font(.footnote).accessibilityLabel("引用")
-                if showReference { Text(verbatim: citation).font(GuiguiType.font(13)).lineLimit(1) }
-            }
+            .padding(.horizontal, 10)
+            .frame(minHeight: 44)
+            .background(
+                EllipticalGradient(colors: [.black.opacity(0.84), .clear], startRadiusFraction: 0.25,
+                                   endRadiusFraction: 0.54)
+            )
+            .contentShape(Rectangle())
         }
-        .foregroundStyle(palette.secondary)
+        .buttonStyle(.plain)
+        .accessibilityLabel("第\(number)问，\(turn.question?.content ?? turn.topic)")
+        .accessibilityValue(turn.dateLabel)
+        .accessibilityAddTraits(current ? .isSelected : [])
+        .accessibilityIdentifier("chat.star.turn." + turn.starID)
     }
 }

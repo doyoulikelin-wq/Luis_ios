@@ -53,6 +53,7 @@ struct GuiguiHome: View {
     private static let toolbarHeight: CGFloat = 48
     @EnvironmentObject var store: GuiguiStore
     @Environment(\.scenePhase) private var scene
+    @Environment(\.guiguiPageScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject var character: GuiguiCharacterController
@@ -74,7 +75,9 @@ struct GuiguiHome: View {
     @State private var showingLanding = false
     @State private var historyOrigin: UUID?
     @State private var explainingRipple = false
+    @State private var closingTianji = false
     private var starChat: Bool { store.chat.displayMode == .tianji }
+    private var starAppearance: Bool { starChat && !closingTianji }
     private var starPosition: GuiguiStarPosition { store.chat.starPosition }
     @State private var upgradeGuide = false
     @State private var savingGuide = false
@@ -103,7 +106,7 @@ struct GuiguiHome: View {
     }
 
     private var canExpand: Bool {
-        store.chatStarted && !showingLanding && !starChat && !store.sending && store.chat.renliProgress == nil
+        store.chatStarted && !showingLanding && !store.sending && store.chat.renliProgress == nil
     }
 
     private var hasUnsentContent: Bool {
@@ -127,66 +130,75 @@ struct GuiguiHome: View {
     private var companion: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let chat = store.chatStarted && !showingLanding
+            let chat = store.chatStarted && (!showingLanding || starChat)
             let clearDraft = store.chat.allowsQuickQuestions && photoTask == nil && !dictation.isActive
             let fieldHeight = !focused ? min(132, homeFieldHeight) : homeFieldHeight
             let inputHeight = min(size.height * 0.39, max(84, fieldHeight + (focused ? 26 : 0)))
             VStack(spacing: 0) {
-                chatToolbar(width: size.width)
-                    .guiguiPageControls(active: readablePage == .renli)
-                    .frame(height: Self.toolbarHeight, alignment: .top)
-                    .zIndex(1)
-                ZStack {
-                    // Keep the transcript mounted when switching modes or expanding the character.
-                    VStack(spacing: 0) {
-                        ZStack {
-                            // Preload only an empty star stage. A hidden answer can expose selectable UIKit text.
-                            if starChat || !store.chatStarted {
-                                GuiguiStarTrackStage(reading: starPosition, focused: $focused, prompts: $prompts,
-                                    canSuggest: starChat && clearDraft, onChart: openDayMaster, onShape: restoreShape)
-                                    .id(store.selection)
-                                    .guiguiPageSwipeExcluded(starChat)
-                                    .opacity(starChat ? 1 : 0)
-                                    .zIndex(starChat ? 1 : 0)
-                                    .disabled(!starChat)
-                                    .allowsHitTesting(starChat)
-                                    .accessibilityHidden(!starChat)
-                                    .transition(.identity)
-                            }
-                            if store.chatStarted {
-                                renliMessages(width: size.width)
-                                    .opacity(chat && !starChat ? 1 : 0)
-                                    .allowsHitTesting(chat && !starChat)
-                                    .disabled(!chat || starChat)
-                                    .accessibilityElement(children: chat && !starChat ? .contain : .ignore)
-                                    .accessibilityHidden(!chat || starChat)
-                            }
-                            if !chat && !starChat {
-                                landing(showSuggestions: clearDraft && !focused && dictation.status == nil && store.failedDraft == nil)
-                            }
+                VStack(spacing: 0) {
+                    chatToolbar(width: size.width)
+                        .guiguiPageControls(active: readablePage == .renli)
+                        .frame(height: Self.toolbarHeight, alignment: .top)
+                        .zIndex(1)
+                    ZStack {
+                        if store.chatStarted {
+                            renliMessages(width: size.width)
+                                .opacity(chat ? 1 : 0)
+                                .allowsHitTesting(chat)
+                                .disabled(!chat)
+                                .accessibilityElement(children: chat ? .contain : .ignore)
+                                .accessibilityHidden(!chat)
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        GuiguiChatComposer(expanded: !chat && !starChat, homeHeight: inputHeight,
-                                          compactHeight: size.height < 424, focused: $focused, dictation: dictation, photoTask: $photoTask,
-                                          starPosition: starChat ? starPosition : nil)
-                            .guiguiPageSwipeExcluded()
-                            .onChange(of: sheet) { _, value in if value != nil { dictation.stop() } }
-                            .onChange(of: showingShape) { _, value in if value { dictation.stop() } }
-                            .onChange(of: companionExpanded) { _, value in if value { dictation.stop() } }
-                            .layoutPriority(2)
+                        if !chat {
+                            landing(showSuggestions: clearDraft && !focused && dictation.status == nil && store.failedDraft == nil)
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .opacity(companionExpanded ? 0 : 1)
                     .disabled(companionExpanded)
                     .accessibilityHidden(companionExpanded)
                     .allowsHitTesting(!companionExpanded)
-                    if companionExpanded {
-                        expandedCompanion
+                }
+                .allowsHitTesting(!starChat)
+                .accessibilityHidden(starChat)
+                // The transcript stays in place. Only its skyline expands over the toolbar.
+                .overlayPreferenceValue(TianjiAnswerAnchorKey.self) { anchors in
+                    if starChat {
+                        GeometryReader { viewport in
+                            let card = store.chat.tianjiCardID.flatMap { anchors[$0] }.map { viewport[$0] }
+                            TianjiReader(card: card, page: geometry.size, insets: geometry.safeAreaInsets,
+                                         viewportHeight: viewport.size.height, focused: $focused,
+                                         onCollapse: { closingTianji = true }) {
+                                GuiguiStarTrackStage(reading: starPosition, focused: $focused, prompts: $prompts,
+                                    canSuggest: clearDraft, onChart: openDayMaster, onShape: restoreShape)
+                            }
+                            .id(store.selection)
+                        }
+                        .guiguiPageSwipeExcluded()
                     }
                 }
+                // One editor owns the draft, photo picker, dictation and focus across the reveal.
+                GuiguiChatComposer(expanded: !chat && !starChat, homeHeight: inputHeight,
+                                   compactHeight: size.height < 424, focused: $focused, dictation: dictation, photoTask: $photoTask,
+                                   starPosition: starAppearance ? starPosition : nil)
+                    .environment(\.colorScheme, starAppearance ? .dark : scheme)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.20), value: starAppearance)
+                    .guiguiPageSwipeExcluded()
+                    .onChange(of: sheet) { _, value in if value != nil { dictation.stop() } }
+                    .onChange(of: showingShape) { _, value in if value { dictation.stop() } }
+                    .onChange(of: companionExpanded) { _, value in if value { dictation.stop() } }
+                    .opacity(companionExpanded ? 0 : 1)
+                    .disabled(companionExpanded)
+                    .accessibilityHidden(companionExpanded)
+                    .allowsHitTesting(!companionExpanded)
+                    .layoutPriority(2)
             }
             .frame(width: size.width, height: size.height, alignment: .top)
+            .overlay {
+                if companionExpanded { expandedCompanion.padding(.top, Self.toolbarHeight) }
+            }
             .background {
-                InkChatBackdrop(star: starChat, landing: !starChat && !chat)
+                InkChatBackdrop(star: false, landing: !chat)
                     .ignoresSafeArea()
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
@@ -201,7 +213,7 @@ struct GuiguiHome: View {
             GuiguiTranscript(onShape: restoreShape, onImpressions: openImpressions, covered: starChat || showingLanding,
                              followsBottom: $followsBottom, nearBottom: $nearBottom)
                 .environment(\.renliExpand, canExpand ? { setCompanionExpanded(true) } : nil)
-            if !starChat, !showingLanding, let progress = store.chat.renliProgress {
+            if !showingLanding, let progress = store.chat.renliProgress {
                 HStack(spacing: 8) {
                     GuiguiCharacterView(controller: character)
                         .frame(width: 60, height: 66)
@@ -213,7 +225,7 @@ struct GuiguiHome: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16).padding(.top, 5)
             }
-            if !starChat {
+            if !showingLanding {
                 HStack(spacing: 8) {
                     if !followsBottom && !nearBottom {
                         Button { followsBottom = true } label: {
@@ -373,7 +385,7 @@ struct GuiguiHome: View {
         let shapeWidth: CGFloat = width >= 400 ? 68 : (width >= 385 ? 60 : (width >= 375 ? 55 : 48))
         let inline = width >= 375
         // Reserve the expansion target even when it is hidden. The leading buttons never shift.
-        let actionWidth: CGFloat = (inline ? 6 : 5) * 44
+        let actionWidth: CGFloat = (inline ? 5 : 4) * 44
         let spare = width - (edge + gap) * 2 - shapeWidth - actionWidth
         return HStack(spacing: 0) {
             GuiguiChatDestinationButton(needsConfirmation: { hasUnsentContent }, action: startNewConversation) {
@@ -388,7 +400,6 @@ struct GuiguiHome: View {
             }
             .chatToolbarGlass()
             .accessibilityLabel("新建对话")
-            .accessibilityHint("保留当前模式，开始一段新对话")
             .accessibilityIdentifier("chat.new")
             .opacity(store.sending ? 0.45 : 1)
             .padding(.trailing, gap)
@@ -411,9 +422,6 @@ struct GuiguiHome: View {
                     Image(systemName: "text.bubble").font(.system(size: 18))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }.accessibilityLabel("对话记录").accessibilityIdentifier("home.history").guideTarget(.history)
-                if !companionExpanded {
-                    GuiguiStarToggle(active: starChat)
-                }
             }.chatToolbarGlass()
             Spacer(minLength: 0)
             if inline && canExpand && !companionExpanded {
@@ -545,6 +553,9 @@ struct GuiguiHome: View {
 
     private var presentedHome: some View {
         homeContent
+        .environment(\.colorScheme, scheme)
+        .preference(key: TianjiLightStatusBar.self, value: starAppearance && readablePage == .renli &&
+                    sheet == nil && !showingShape && !store.chat.pairPresented)
         .allowsHitTesting(guide == nil)
         .overlayPreferenceValue(GuideAnchors.self) { targets in
             if sheet == nil, let guide, let anchor = targets[guide] {
@@ -667,10 +678,7 @@ struct GuiguiHome: View {
             if previewTarget != nil { await store.impressions.refresh() }
         }
         .onChange(of: focused) { _, editing in
-            if editing {
-                showingLanding = false
-                store.chat.keepReading()
-            }
+            if editing { showingLanding = false }
         }
         // A search can open the last answer of a shorter thread in the same update.
         // Selection replaces the entire star position. Only invalidate a missing turn here.
@@ -686,6 +694,7 @@ struct GuiguiHome: View {
             starPosition.followLatest()
         }
         .onChange(of: store.selection) { _, _ in
+            closingTianji = false
             showingLanding = false
             focused = false
             companionExpanded = false
@@ -693,7 +702,11 @@ struct GuiguiHome: View {
             nearBottom = true
         }
         .onChange(of: starChat) { _, active in
-            if active { showingLanding = false }
+            closingTianji = false
+            if active {
+                focused = false
+                showingLanding = false
+            }
             companionExpanded = false
         }
         .onChange(of: store.thread?.id) { _, _ in companionExpanded = false }
@@ -1127,7 +1140,7 @@ struct GuiguiQuickEntries: View {
                         let chart = slot == 0 && (!store.canReadBirth || current.showsDayMaster)
                         let title = slot == 0 && !store.canReadBirth
                             ? (store.profile == nil ? "填写生辰资料" : "补全生辰资料") : titles[slot]
-                        entry(slot: slot, title: title, chart: chart, asksTianji: !star && current.asksTianji(slot: slot))
+                        entry(slot: slot, title: title, chart: chart)
                         if slot < titles.count - 1 {
                             Rectangle().fill(ChatInk.line.opacity(star ? 0.40 : 0.34)).frame(height: 0.5)
                         }
@@ -1138,7 +1151,7 @@ struct GuiguiQuickEntries: View {
         }
     }
 
-    private func entry(slot: Int, title: String, chart: Bool, asksTianji: Bool) -> some View {
+    private func entry(slot: Int, title: String, chart: Bool) -> some View {
         Button {
             guard departing == nil, !store.sending, !store.loadingMessages, store.chat.allowsQuickQuestions else { return }
             // Retain the tapped text through the send transition. The next list uses the new deck.
@@ -1167,11 +1180,8 @@ struct GuiguiQuickEntries: View {
                         }
                     }
                 Spacer(minLength: 0)
-                HStack(spacing: 4) {
-                    if asksTianji { Text("简答").font(GuiguiType.text(.caption)) }
-                    Image(systemName: chart ? "chevron.right" : "arrow.up.right").font(.caption)
-                }
-                .foregroundStyle(ChatInk.secondary).fixedSize()
+                Image(systemName: chart ? "chevron.right" : "arrow.up.right").font(.caption)
+                    .foregroundStyle(ChatInk.secondary).fixedSize()
             }
             .foregroundStyle(ChatInk.ivory)
             .padding(.horizontal, star ? 0 : 5)
@@ -1181,7 +1191,7 @@ struct GuiguiQuickEntries: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
-        .accessibilityHint(chart ? "" : (asksTianji ? "发送问题，先在人理看简答，可点详细推演进入天机" : "发送这条问题"))
+        .accessibilityHint(chart ? "" : "发送这条问题")
         .accessibilityIdentifier(chart ? "home.chartAction" : "home.question." + String(slot == 0 ? 2 : slot - 1))
     }
 }
@@ -1225,7 +1235,7 @@ struct GuiguiThinkingCaption: View {
     }
 }
 
-// Neutral paper and ink follow the system appearance in both conversation modes.
+// Neutral paper and ink follow the current view's appearance.
 enum ChatInk {
     private static func adaptive(_ day: UInt32, _ night: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
