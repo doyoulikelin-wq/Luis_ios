@@ -2975,15 +2975,18 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["chat.latest.character"].isHittable)
         XCTAssertFalse(character.exists, "已结束思考，不能同时保留顶部和气泡头像")
         XCTAssertFalse(stop.exists)
+        let withAvatar = full.frame.minX
         input.tap(); input.typeText("stopthinking")
         tap(app.buttons["chat.send"])
         XCTAssertTrue(status.waitForExistence(timeout: 5))
         XCTAssertFalse(status.label.contains("《"), "上一轮的书章不能带到下一次等待")
+        XCTAssertEqual(full.frame.minX, withAvatar - 56, accuracy: 1, "等待时上一条应让出头像和间距")
         tap(stop)
         let issue = app.staticTexts["chat.issue"]
         XCTAssertTrue(issue.waitForExistence(timeout: 5))
         XCTAssertTrue(issue.label.contains("已停止"))
         XCTAssertFalse(status.exists)
+        XCTAssertEqual(full.frame.minX, withAvatar, accuracy: 1, "首字前停止应恢复上一条的头像位置")
         signalFixture("thinking/stopped")
     }
 

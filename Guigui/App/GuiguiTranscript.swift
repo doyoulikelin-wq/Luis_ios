@@ -31,7 +31,7 @@ struct GuiguiTranscript: View {
         // The pending ordinary row and Home's progress row own the player themselves.
         let ordinary = visible.last { $0.role == "assistant" && $0.answerMode != .tianji }
         let pendingOrdinary = pending != nil && store.chat.pendingMode == .renli
-        let avatarReply = pendingOrdinary ? nil : ordinary?.id
+        let avatarReply = !pendingOrdinary && (covered || store.chat.renliProgress == nil) ? ordinary?.id : nil
         // Pin the sole companion to the first visible reading. Moving it to a new
         // question would remove a 56 pt row above the original return anchor.
         let avatarQuestion = ordinary == nil && !styles.isEmpty && !pendingOrdinary
