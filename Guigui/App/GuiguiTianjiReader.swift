@@ -123,7 +123,6 @@ private struct TianjiReveal: ViewModifier, Animatable {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            .contentShape(Rectangle())
             .mask(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: 22 * remaining, style: .continuous)
                     .frame(width: size.width + (rect.width - size.width) * remaining,

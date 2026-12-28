@@ -25,6 +25,7 @@ struct GuiguiTranscript: View {
         let pending = pendingQuestionID
         let styles = TianjiReplyStyle.index(store.messages, visibleFrom: start,
                                             pending: store.chat.pendingMode == .tianji ? pending : nil)
+        let endsInCard = visible.last.flatMap { styles[$0.id] } != nil
         let latest = pending == nil ? visible.last(where: { $0.role == "assistant" })?.id : nil
         // The latest everyday reply keeps its companion when a reading arrives.
         // The pending ordinary row and Home's progress row own the player themselves.
@@ -67,11 +68,16 @@ struct GuiguiTranscript: View {
                         GuiguiPendingAnswer(stream: store.streaming, mode: mode, questionID: pending, style: styles[pending],
                                             limit: limit, covered: covered)
                     }
-                    Color.clear.frame(height: 1).id("bottom")
+                    // A follow-up can insert the 44 pt return control below this viewport.
+                    // Reserve its height in the end anchor, never between turns.
+                    Color.clear.frame(height: 1)
+                        .padding(.top, endsInCard ? 44 : 0)
+                        .id("bottom")
                 }
                 .accessibilityHidden(covered)
                 .padding(.horizontal, inset)
-                .padding(.vertical, 16)
+                .padding(.top, 16)
+                .padding(.bottom, endsInCard ? 0 : 16)
                 .background {
                     if #available(iOS 18.0, *) {
                         StopTranscriptGlide(requested: followsBottom && !nearBottom).allowsHitTesting(false)
