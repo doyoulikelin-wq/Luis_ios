@@ -113,7 +113,7 @@ struct GuiguiRipplePreview: View {
                                 store.rememberShape(reference, scope: scope, explicit: true)
                                 onAsk()
                             } label: {
-                                Text("问癸癸").font(GuiguiType.fixed(compact ? 16 : 17, emphasis: true)).tracking(1)
+                                Text("问\(store.spiritName)").font(GuiguiType.fixed(compact ? 16 : 17, emphasis: true)).tracking(1)
                                     .padding(.horizontal, 19).frame(height: compact ? 32 : 35)
                                     .background(GuiguiStyle.ivory.opacity(0.07), in: Capsule())
                                     .overlay(Capsule().strokeBorder(GuiguiStyle.ivory.opacity(0.38), lineWidth: 0.6))
@@ -133,7 +133,7 @@ struct GuiguiRipplePreview: View {
                 .padding(.horizontal, margin)
                 .padding(.bottom, compact ? 10 : 21)
                 HStack(spacing: 0) {
-                    link("癸癸", "ripple.chat", onChat)
+                    link(store.spiritName, "ripple.chat", onChat)
                     rule
                     link("命盘", "home.birth", onBirth)
                     rule

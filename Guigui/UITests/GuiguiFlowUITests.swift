@@ -137,8 +137,11 @@ final class GuiguiFlowUITests: XCTestCase {
         wait(for: [ready], timeout: 5)
     }
 
+    // Digest of the synthetic streamQA login returned by the fixture.
+    private let streamGuideKey = "-guigui.spiritGuide.v2.bbe7601f90d5769bc2507704cdebc0bda2fa78a8a605dabdcb0b23e10cbd333c"
+
     private func launchStreamFixture(birthMode: String? = nil, observeCompanion: Bool = false, ripple: Bool = false,
-                                     guide: Bool = false, impressions: Bool = false) {
+                                     guide: Bool = false, impressions: Bool = false, legacyGuide: Bool = false) {
         signalFixture("reset")
         if impressions { signalFixture("impression-test/enable") }
         if let birthMode { signalFixture("birth/" + birthMode) }
@@ -146,7 +149,8 @@ final class GuiguiFlowUITests: XCTestCase {
         app.launchEnvironment["GUIGUI_PROMPT_TEST_ID"] = promptFixture
         app.launchEnvironment["GUIGUI_STREAM_TEST_PORT"] = fixturePort
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
-        app.launchArguments += ["-guigui.waterGuide.v1.streamQA", guide ? "NO" : "YES"]
+        app.launchArguments += ["-guigui.waterGuide.v1.streamQA", legacyGuide ? "YES" : "NO",
+                                streamGuideKey, guide ? "NO" : "YES"]
         app.launch()
         if app.textFields["login.username"].waitForExistence(timeout: 3) {
             let phone = app.textFields["login.phone"]
@@ -1787,19 +1791,30 @@ final class GuiguiFlowUITests: XCTestCase {
     }
 
     func testWaterGuideAndWidgetReplay() {
-        launchStreamFixture(birthMode: "known", guide: true)
+        launchStreamFixture(birthMode: "known", guide: true, legacyGuide: true)
         let next = app.buttons["guide.next"]
-        snapshot("切换流盘指引")
+        XCTAssertTrue(app.staticTexts["你好，我是蓁蓁"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["1/4"].exists)
+        snapshot("升级指引-本人精灵")
+        tap(app.buttons["guide.gallery"])
+        tap(app.buttons["home.spirit.close"])
+        XCTAssertTrue(app.staticTexts["你好，我是蓁蓁"].waitForExistence(timeout: 5))
         tap(next)
-        XCTAssertTrue(app.staticTexts["宜动，还是宜静？"].waitForExistence(timeout: 4))
-        snapshot("清与动静指引")
+        XCTAssertTrue(app.staticTexts["和蓁蓁聊聊"].waitForExistence(timeout: 5))
+        snapshot("升级指引-带图提问与天机")
+        tap(next)
+        XCTAssertTrue(app.staticTexts["左滑去合盘"].waitForExistence(timeout: 4))
+        snapshot("升级指引-两只精灵")
         tap(app.buttons["guide.back"])
-        XCTAssertTrue(app.staticTexts["星砂随时而变"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["和蓁蓁聊聊"].waitForExistence(timeout: 4))
         tap(next)
         tap(next)
-        XCTAssertTrue(app.staticTexts["和癸癸聊聊"].waitForExistence(timeout: 5))
-        snapshot("语音与图片指引")
-        tap(next)
+        XCTAssertTrue(app.staticTexts["右滑看生辰核"].waitForExistence(timeout: 5))
+        snapshot("升级指引-流盘与动静")
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(app.staticTexts["4/4"].waitForExistence(timeout: 6))
+        tap(app.buttons["guide.widget"])
         let sample = app.buttons["widgetGuide.sample"]
         XCTAssertTrue(sample.waitForExistence(timeout: 6))
         let angle = sample.value as? String
@@ -1807,22 +1822,49 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertNotEqual(angle, sample.value as? String)
         snapshot("桌面小组件指引")
         tap(app.buttons["widgetGuide.done"])
+        XCTAssertTrue(app.staticTexts["4/4"].waitForExistence(timeout: 5))
+        tap(next)
+        XCTAssertTrue(app.buttons["guide.close"].waitForNonExistence(timeout: 5))
         openPulse()
         tap(app.buttons["ripple.chat"])
         tap(app.buttons["home.settings"])
         tap(app.buttons["settings.widgetGuide"])
         tap(app.buttons["widgetGuide.done"])
         tap(app.buttons["settings.guide"])
+        XCTAssertTrue(app.staticTexts["1/7"].waitForExistence(timeout: 5))
+        tap(next)
+        XCTAssertTrue(app.staticTexts["读自己的命盘"].waitForExistence(timeout: 5))
         tap(app.buttons["guide.close"])
         XCTAssertTrue(app.buttons["ripple.back"].waitForExistence(timeout: 6))
     }
 
     func testWaterGuideWithoutProfile() {
         launchStreamFixture(birthMode: "empty", guide: true)
-        XCTAssertTrue(app.buttons["guide.fill"].exists)
+        let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "你好，我是")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 6))
+        let name = String(title.label.suffix(2))
+        snapshot("升级指引-未填生日")
+        tap(app.buttons["guide.fill"])
+        XCTAssertTrue(app.buttons["profile.save"].waitForExistence(timeout: 6))
+        tap(app.navigationBars.buttons["取消"])
+        XCTAssertTrue(app.staticTexts["你好，我是" + name].waitForExistence(timeout: 6))
+        tap(app.buttons["guide.next"])
+        XCTAssertTrue(app.staticTexts["和" + name + "聊聊"].waitForExistence(timeout: 5))
         tap(app.buttons["guide.next"])
         tap(app.buttons["guide.next"])
+        XCTAssertTrue(app.staticTexts["右滑看生辰核"].waitForExistence(timeout: 6))
+        tap(app.buttons["guide.back"])
+        XCTAssertTrue(app.staticTexts["左滑去合盘"].waitForExistence(timeout: 5))
         tap(app.buttons["guide.close"])
+        XCTAssertTrue(app.buttons["home.spirit.birth"].waitForExistence(timeout: 6))
+        XCTAssertEqual(app.buttons["home.spirit.question"].label, "为什么你叫" + name)
+        // Test the persisted decision without an argument-domain override or the
+        // generic waitForHome helper, which would automatically dismiss the guide.
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        XCTAssertTrue(app.buttons["home.spirit.birth"].waitForExistence(timeout: 12))
+        XCTAssertFalse(app.buttons["guide.close"].waitForExistence(timeout: 1))
         openPulse()
         XCTAssertTrue(app.buttons["ripple.complete"].waitForExistence(timeout: 6))
         XCTAssertFalse(app.buttons["ripple.ask"].exists)
@@ -1945,7 +1987,7 @@ final class GuiguiFlowUITests: XCTestCase {
         let brief = app.descendants(matching: .any).matching(identifier: "home.dailyFortune").firstMatch
         XCTAssertTrue(brief.waitForExistence(timeout: 10))
         XCTAssertTrue(brief.label.contains("不宜") && brief.label.contains("今日运势"))
-        snapshot("问癸癸")
+        snapshot("问当前精灵")
         tap(back)
         XCTAssertTrue(app.buttons["pulse.home"].waitForExistence(timeout: 6))
         tap(app.buttons["home.birth"])
@@ -1977,15 +2019,15 @@ final class GuiguiFlowUITests: XCTestCase {
         launchStreamFixture(birthMode: "known", ripple: true)
         let ask = app.buttons["ripple.ask"]
         XCTAssertTrue(ask.waitForExistence(timeout: 15))
-        XCTAssertEqual(ask.label, "问癸癸")
-        XCTAssertEqual(app.buttons["ripple.chat"].label, "癸癸")
+        XCTAssertEqual(ask.label, "问蓁蓁")
+        XCTAssertEqual(app.buttons["ripple.chat"].label, "蓁蓁")
         let guidance = app.staticTexts["ripple.guidance"]
         let clarity = app.staticTexts["ripple.clarity"]
         XCTAssertGreaterThan(ask.frame.midY, guidance.frame.midY)
         XCTAssertEqual(ask.frame.midX, app.frame.midX, accuracy: 2)
         let text = "为什么这个时辰\(guidance.label)？\(clarity.label)是什么意思？"
         let suffix = "\(guidance.label) · \(clarity.label)"
-        snapshot("问癸癸入口")
+        snapshot("问蓁蓁入口")
         tap(ask)
         let field = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
         let remove = app.buttons["移除时辰引用"]
@@ -2101,12 +2143,14 @@ final class GuiguiFlowUITests: XCTestCase {
                 XCTAssertTrue(title.hasPrefix(name))
                 tag = [String(day), title, link.label.replacingOccurrences(of: " · ", with: "")].joined(separator: " · ")
             }
+            XCTAssertTrue(app.buttons["shape.ask"].waitForExistence(timeout: 6))
+            XCTAssertEqual(app.buttons["shape.ask"].label, "问蓁蓁")
             askForSelectedShape()
             XCTAssertEqual(input.value as? String, prompt)
             XCTAssertTrue(send.isEnabled)
-            XCTAssertEqual(cards.count, index, "点问癸癸后须等待用户确认发送")
+            XCTAssertEqual(cards.count, index, "点问蓁蓁后须等待用户确认发送")
             XCTAssertEqual(app.staticTexts["chat.shape.attachment"].firstMatch.label, tag)
-            if index == 0 { snapshot("问癸癸预填-" + name) }
+            if index == 0 { snapshot("问蓁蓁预填-" + name) }
             tap(send)
             let echoed = cards.matching(NSPredicate(format: "label == %@", tag)).firstMatch
             XCTAssertTrue(echoed.waitForExistence(timeout: 15), "回显应与发送前的标签一致")
@@ -2148,7 +2192,7 @@ final class GuiguiFlowUITests: XCTestCase {
         launchStreamFixture(birthMode: "known")
         tap(app.buttons["home.shape"])
         askForSelectedShape()
-        snapshot("问癸癸预填-本命")
+        snapshot("问蓁蓁预填-本命")
         XCUIDevice.shared.press(.home)
         signalFixture("birth/empty")
         app.activate()
@@ -2688,7 +2732,7 @@ final class GuiguiFlowUITests: XCTestCase {
         XCTAssertTrue((hourSpirits.value as? String)?.contains("天厨贵人") == true)
         let avatar = app.buttons["birth.chat"].firstMatch
         showBirthItem(avatar)
-        snapshot("命盘-癸癸返回入口")
+        snapshot("命盘-精灵返回入口")
         tap(avatar)
         XCTAssertTrue(input.waitForExistence(timeout: 8))
         XCTAssertEqual(input.value as? String, "keep my draft")
@@ -2716,7 +2760,7 @@ final class GuiguiFlowUITests: XCTestCase {
         // Scroll to the page end so the reference fields below the character are visible as well.
         app.swipeUp()
         showBirthItem(avatar)
-        snapshot("命盘-基本信息与癸癸")
+        snapshot("命盘-基本信息与当前精灵")
         tap(avatar)
         XCTAssertTrue(reply.waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["birth.info"].exists)
@@ -3208,7 +3252,7 @@ final class GuiguiFlowUITests: XCTestCase {
         paste(account.password, into: app.secureTextFields["login.password"])
         tap(app.buttons["login.submit"]); waitForHome()
         let input = app.descendants(matching: .any).matching(identifier: "chat.input").firstMatch
-        paste("癸癸，请用四段话写一个雨停后去菜场的小故事，每段约八十个字。", into: input)
+        paste("请用四段话写一个雨停后去菜场的小故事，每段约八十个字。", into: input)
         let begin = Date()
         tap(app.buttons["chat.send"])
         let partial = app.staticTexts["chat.partial"]

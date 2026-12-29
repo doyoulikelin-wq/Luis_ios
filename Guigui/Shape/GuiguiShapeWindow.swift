@@ -92,7 +92,7 @@ struct GuiguiShapeWindow: View {
                     rememberVisit(asking: true)
                     (onAsk ?? onChat)()
                 } label: {
-                    Text(needsLongitude ? "补经度" : "问癸癸")
+                    Text(needsLongitude ? "补经度" : "问\(store.spiritName)")
                         .font(GuiguiType.font(16))
                         .foregroundStyle(.black)
                         .padding(.horizontal, 11)

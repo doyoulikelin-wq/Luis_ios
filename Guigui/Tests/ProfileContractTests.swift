@@ -57,7 +57,25 @@ final class ProfileContractTests: XCTestCase {
         XCTAssertEqual(citations[0].quote, "既辨门时更辨路，内路外路须兼顾")
         XCTAssertNil(citations[3].quote)
         let progress = GuiguiThinkingProgress(phase: .reading, sources: citations)
-        XCTAssertEqual(progress.captions[1], "癸癸正在核对入口与通行")
+        let captions = progress.captions(spiritName: "潮生")
+        XCTAssertEqual(captions[0], "潮生正在查看《阳宅指南》·第五开门引路诀")
+        XCTAssertEqual(captions[1], "潮生正在核对入口与通行")
+        XCTAssertEqual(progress.captions(spiritName: "安如")[1], "安如正在核对入口与通行")
+        XCTAssertEqual(citations[1].title, "癸癸风水规则")
+    }
+
+    func testThinkingCaptionsUseCurrentSpiritWithoutChangingSourceText() {
+        for phase in [GuiguiThinkingProgress.Phase.understanding, .chart, .reading, .composing] {
+            let progress = GuiguiThinkingProgress(phase: phase)
+            XCTAssertTrue(progress.captions(spiritName: "小星").first?.hasPrefix("小星正在") == true)
+        }
+        let source = GuiguiCitation(book: "合成书名", chapter: "癸癸与日干", source_kind: nil, quote: nil)
+        let reading = GuiguiThinkingProgress(phase: .reading, sources: [source])
+        XCTAssertEqual(reading.captions(spiritName: "蓁蓁"), [
+            "蓁蓁正在查看《合成书名》·癸癸与日干", "蓁蓁正在梳理这段文字和你问题的关系"
+        ])
+        let retry = GuiguiThinkingProgress(phase: .reconnecting)
+        XCTAssertEqual(retry.captions(spiritName: "蓁蓁"), ["正在查看上次提问的进度，无需重新发送"])
     }
 
     func testProfileFieldRoundTripAndAllChartInputsAgree() throws {

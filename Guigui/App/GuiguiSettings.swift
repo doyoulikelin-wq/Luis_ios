@@ -129,14 +129,14 @@ struct GuiguiSettings: View {
                         NavigationLink {
                             GuiguiActionPackView()
                         } label: {
-                            LabeledContent("癸癸的动作", value: "经典预览")
+                            LabeledContent("经典动作包", value: "预览与管理")
                         }
                         .font(GuiguiType.text(.body))
                         .accessibilityIdentifier("settings.actions")
                         Button("桌面小组件") { showingWidgetGuide = true }
                             .font(GuiguiType.text(.body))
                             .accessibilityIdentifier("settings.widgetGuide")
-                        Button("癸癸眼中的我") {
+                        Button("\(store.spiritName)眼中的我") {
                             store.impressions.prepare()
                             showingImpressions = true
                         }
@@ -227,6 +227,7 @@ struct GuiguiSettings: View {
 }
 
 private struct GuiguiCurrentCityPicker: View {
+    @EnvironmentObject private var store: GuiguiStore
     let current: GuiguiCurrentCity?
     let save: (GuiguiCurrentCity?) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -235,6 +236,10 @@ private struct GuiguiCurrentCityPicker: View {
     @State private var selection: GuiguiCurrentCity?
 
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var cityNotice: String {
+        "此设置仅保存在本机的当前账号下，出生地不变。提问时，城市会随消息上传，供\(store.spiritName)按当地时辰排算。清除设置不会删除聊天记录，回答中提到的城市仍会保留。"
+    }
 
     var body: some View {
         List {
@@ -252,7 +257,7 @@ private struct GuiguiCurrentCityPicker: View {
                         Text("尚未设置当前城市").font(GuiguiType.text(.body)).foregroundStyle(GuiguiStyle.secondary)
                     }
                 } footer: {
-                    Text("此设置仅保存在本机的当前账号下，出生地不变。提问时，城市会随消息发给癸癸，用于按当地时辰排算。清除设置不会删除聊天记录，回答中提到的城市仍会保留。")
+                    Text(cityNotice)
                         .font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.secondary)
                 }
             }
@@ -295,7 +300,7 @@ private struct GuiguiCurrentCityPicker: View {
         }
         .alert(item: $selection) { city in
             Alert(title: Text("将\(city.city)设为当前城市？"),
-                  message: Text("\(city.region)\n此设置仅保存在本机的当前账号下，出生地不变。提问时，城市会随消息发给癸癸，用于按当地时辰排算。清除设置不会删除聊天记录，回答中提到的城市仍会保留。"),
+                  message: Text("\(city.region)\n\(cityNotice)"),
                   primaryButton: .default(Text("保存")) { save(city); dismiss() },
                   secondaryButton: .cancel(Text("取消")))
         }
@@ -819,7 +824,7 @@ private struct GuiguiArchive: View {
                                         Image(systemName: "sparkle").font(.subheadline.weight(.medium))
                                     }
                                 }
-                                Text((hit.role == "user" ? "我" : "癸癸") + " · " + conversation.title)
+                                Text((hit.role == "user" ? "我" : "精灵回复") + " · " + conversation.title)
                                     .font(GuiguiType.text(.footnote))
                                     .foregroundStyle(canOpen ? GuiguiStyle.secondary : Color.secondary).lineLimit(1)
                             }
@@ -900,7 +905,7 @@ private struct GuiguiActionPackView: View {
                 .font(GuiguiType.text(.body).monospacedDigit())
                 .accessibilityIdentifier("actions.count")
             } footer: {
-                Text("轻点癸癸，预览经典动作。动作包只在此页使用，不影响小精灵。")
+                Text("轻点上方角色，预览下一个动作。动作包只在此页使用，不影响小精灵。")
                     .font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.secondary)
             }
             Section {
@@ -945,7 +950,7 @@ private struct GuiguiActionPackView: View {
             }
         }
         .guiguiListBackground()
-        .guiguiInlineTitle("癸癸的动作")
+        .guiguiInlineTitle("经典动作包")
         .confirmationDialog("移除下载的动作？", isPresented: $confirmRemoval, titleVisibility: .visible) {
             Button("移除下载内容", role: .destructive) { pack.remove() }
             Button("取消", role: .cancel) {}

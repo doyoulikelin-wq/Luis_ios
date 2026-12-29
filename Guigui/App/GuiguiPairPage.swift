@@ -54,7 +54,8 @@ private struct PairReading: Identifiable {
     let id = UUID()
     let match: GuiguiPairMatch
     let total: Int
-    var merging: Bool
+    var flight: PairFusionScene?
+    var merging: Bool { flight != nil }
 }
 
 struct GuiguiPairPage: View {
@@ -78,14 +79,12 @@ struct GuiguiPairPage: View {
         VStack(spacing: 0) {
             navigation
                 .guiguiPageControls(active: active)
+                .animation(nil, value: reading?.merging)
             if let reading {
-                if reading.merging {
-                    Color.clear.allowsHitTesting(false)
-                } else {
-                    GuiguiPairResult(match: reading.match, total: reading.total)
-                        .id(reading.id)
-                        .transition(.opacity)
-                }
+                GuiguiPairResult(match: reading.match, total: reading.total, flight: reading.flight)
+                    .id(reading.id)
+                    .allowsHitTesting(!reading.merging)
+                    .accessibilityHidden(reading.merging)
             } else {
                 selection
             }
@@ -100,8 +99,8 @@ struct GuiguiPairPage: View {
                     .init(color: ChatInk.surface.opacity(0.72), location: 0.77),
                     .init(color: .clear, location: 1)
                 ], startPoint: .top, endPoint: .bottom)
-                if let reading, reading.merging {
-                    GuiguiPairFusion(first: reading.match.first, second: reading.match.second) {
+                if let reading, let flight = reading.flight {
+                    GuiguiPairFusion(first: reading.match.first, second: reading.match.second, flight: flight) {
                         finish(reading.id)
                     }
                     .id(reading.id)
@@ -317,13 +316,13 @@ struct GuiguiPairPage: View {
         seats = GuiguiPairSeats()
         seats.place(match.first.id, at: .upper)
         seats.place(match.second.id, at: .lower)
-        reading = PairReading(match: match, total: total, merging: merging)
+        reading = PairReading(match: match, total: total, flight: merging ? PairFusionScene() : nil)
     }
 
     private func finish(_ id: UUID) {
         guard reading?.id == id, reading?.merging == true else { return }
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
-            reading?.merging = false
+            reading?.flight = nil
         }
     }
 }

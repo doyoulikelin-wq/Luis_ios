@@ -212,6 +212,7 @@ final class GuiguiChatStore: ObservableObject {
     private final class Turn {
         let id = UUID().uuidString
         let text: String
+        private var spiritIndex: Int?
         let images: [Data]
         let shape: GuiguiShapeContext?
         let suppressShape: Bool
@@ -239,7 +240,7 @@ final class GuiguiChatStore: ObservableObject {
 
         // The server checks the original content, ordered images and reference for every client_id.
         // Freeze the actual wire fields only once the request is ready to send.
-        func addMessage(to body: inout [String: Any], verifiedShape: GuiguiShapeContext?) throws {
+        func addMessage(to body: inout [String: Any], verifiedShape: GuiguiShapeContext?, currentSpirit: Int) throws {
             body["client_id"] = id
             body["continue_in_background"] = true
             body["content"] = content
@@ -252,6 +253,8 @@ final class GuiguiChatStore: ObservableObject {
             if !sent { attached = verifiedShape }
             if let attached { body["shape_context"] = try GuiguiAPI.json(attached) }
             else if suppressShape { body["shape_context"] = NSNull() }
+            if !sent { spiritIndex = currentSpirit }
+            body["spirit_index"] = spiritIndex
             sent = true
         }
 
@@ -747,7 +750,7 @@ final class GuiguiChatStore: ObservableObject {
                     throw GuiguiFailure.local("生辰资料已更改，请重新查看后再提问。")
                 }
             }
-            try turn.addMessage(to: &body, verifiedShape: verifiedShape)
+            try turn.addMessage(to: &body, verifiedShape: verifiedShape, currentSpirit: store.spiritIndex)
             return try await GuiguiAPI.streamAnswer(conversation: conversation, token: token, body: body, onProgress: onProgress, onText: onText)
         }
     }

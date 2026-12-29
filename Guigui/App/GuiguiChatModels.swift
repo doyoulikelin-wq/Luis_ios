@@ -146,20 +146,20 @@ struct GuiguiThinkingProgress: Decodable, Equatable {
         }
     }
 
-    var captions: [String] {
+    func captions(spiritName: String) -> [String] {
         switch phase {
         case .reading:
             let books = (sources ?? []).compactMap { source -> String? in
                 let book = source.book.trimmingCharacters(in: .whitespacesAndNewlines)
                 let chapter = source.chapter.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !book.isEmpty, !chapter.isEmpty else { return nil }
-                return source.isRule ? "癸癸正在核对\(chapter)" : "癸癸正在查看《\(book)》·\(chapter)"
+                return source.isRule ? "\(spiritName)正在核对\(chapter)" : "\(spiritName)正在查看《\(book)》·\(chapter)"
             }
-            if !books.isEmpty { return books + ["癸癸正在梳理这段文字和你问题的关系"] }
-            return ["癸癸正在核对与你的问题有关的内容", "等待时可以先写下一条"]
-        case .understanding: return ["癸癸正在梳理思路", "等待时可以先写下一条"]
-        case .chart: return ["癸癸正在梳理盘中的关系", "可以先切到后台，回来后继续看回答"]
-        case .composing: return ["癸癸正在斟酌措辞", "可以先切到后台，回来后继续看回答"]
+            if !books.isEmpty { return books + ["\(spiritName)正在梳理这段文字和你问题的关系"] }
+            return ["\(spiritName)正在核对与你的问题有关的内容", "等待时可以先写下一条"]
+        case .understanding: return ["\(spiritName)正在梳理思路", "等待时可以先写下一条"]
+        case .chart: return ["\(spiritName)正在梳理盘中的关系", "可以先切到后台，回来后继续看回答"]
+        case .composing: return ["\(spiritName)正在斟酌措辞", "可以先切到后台，回来后继续看回答"]
         case .reconnecting: return ["正在查看上次提问的进度，无需重新发送"]
         }
     }

@@ -417,10 +417,10 @@ private struct PairExchange: View {
                                     .lineSpacing(2)
                                     .textSelection(.enabled)
                                     .accessibilityIdentifier("pair.followup.answer")
-                            } else if turn.id == dialog.failed?.id {
+                            } else if let failed = dialog.failed, turn.id == failed.id {
                                 Text("没收到回答，可以重试。")
                                     .accessibilityIdentifier("pair.followup.error")
-                                Button("重试") { submit(turn) }
+                                Button("重试") { submit(failed) }
                                     .tint(ink)
                                     .frame(minWidth: 44, minHeight: 44)
                                     .accessibilityIdentifier("pair.followup.retry")
@@ -499,7 +499,14 @@ final class GuiguiPairDialog: ObservableObject {
     struct Turn: Identifiable {
         let id = UUID()
         let question: String
+        private(set) var spiritIndex: Int?
         var answer: String?
+
+        mutating func requestBody(content: String, currentSpirit: Int) -> [String: Any] {
+            let speaker = spiritIndex ?? currentSpirit
+            spiritIndex = speaker
+            return ["client_id": id.uuidString, "content": content, "spirit_index": speaker]
+        }
     }
 
     @Published private(set) var turns: [Turn] = []
@@ -538,6 +545,7 @@ final class GuiguiPairDialog: ObservableObject {
 
         sending = true
         task = Task { @MainActor in
+            var outgoing = turn
             defer { sending = false; task = nil }
             @MainActor func current() -> Bool {
                 !Task.isCancelled && store.session?.token == token &&
@@ -552,14 +560,18 @@ final class GuiguiPairDialog: ObservableObject {
                     thread = chat.conversation.id
                 }
                 guard let thread else { return }
+                if outgoing.spiritIndex == nil {
+                    await store.birth.waitForPendingProfile()
+                    guard current() else { throw CancellationError() }
+                }
                 let response = try await GuiguiAPI.streamAnswer(
                     conversation: thread, token: token,
-                    body: ["client_id": turn.id.uuidString, "content": content],
+                    body: outgoing.requestBody(content: content, currentSpirit: store.spiritIndex),
                     onProgress: { _ in }, onText: { _, _ in })
                 guard current() else { throw CancellationError() }
                 finish(turn, try GuiguiPairQuestion.answer(response.message))
             } catch {
-                if !current() || store.scoped(error, token: token) != nil { failed = turn }
+                if !current() || store.scoped(error, token: token) != nil { failed = outgoing }
             }
         }
     }

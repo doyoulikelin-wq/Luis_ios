@@ -220,7 +220,7 @@ struct GuiguiTranscript: View {
                         HStack(spacing: 10) {
                             Image(systemName: "sparkles").font(.body)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("癸癸眼中的我").font(GuiguiType.text(.subheadline, emphasis: true))
+                                Text("\(store.spiritName)眼中的我").font(GuiguiType.text(.subheadline, emphasis: true))
                                 Text("有个猜想，想让你看看").font(GuiguiType.text(.footnote)).foregroundStyle(ChatInk.secondary)
                             }
                             Image(systemName: "chevron.right").font(.caption)

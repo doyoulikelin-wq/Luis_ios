@@ -118,13 +118,13 @@ struct GuiguiBirthWindow: View {
                     .foregroundStyle(GuiguiStyle.secondary)
             }
             if !store.canReadBirth {
-                Button("补全经度后问癸癸", action: onEdit).font(GuiguiType.text(.body)).frame(minHeight: 44)
+                Button("补全经度后问\(store.spiritName)", action: onEdit).font(GuiguiType.text(.body)).frame(minHeight: 44)
             } else if let onAsk {
                 Button {
                     onAsk(question)
                 } label: {
                     Label {
-                        Text("问癸癸").font(GuiguiType.text(.headline, emphasis: true))
+                        Text("问\(store.spiritName)").font(GuiguiType.text(.headline, emphasis: true))
                     } icon: {
                         Image(systemName: "bubble.left").font(.headline)
                     }

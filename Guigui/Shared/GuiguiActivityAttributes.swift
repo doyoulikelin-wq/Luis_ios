@@ -46,7 +46,7 @@ struct GuiguiActivityAttributes: ActivityAttributes {
 }
 
 struct GuiguiPetIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "摸摸癸癸"
+    static let title: LocalizedStringResource = "摸摸小精灵"
     static let openAppWhenRun = false
     @Parameter(title: "实时活动") var activityID: String
 

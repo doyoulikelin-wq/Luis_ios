@@ -50,6 +50,56 @@ final class GuiguiSpiritIdentityTests: XCTestCase {
 
 #if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
 extension SessionRenewalTests {
+    func testFirstMessageUsesProfileResolvedDuringSend() async throws {
+        try await withChat { store in
+            await store.open(GuiguiConversation(id: "fixture", title: "测试", created_at: "", updated_at: ""))
+            XCTAssertTrue(store.needsSpiritBirth)
+            var pair = GuiguiPairDialog.Turn(question: "怎么相处？")
+            // The regular preflight GET is the first time this device sees the saved birth.
+            SessionProtocol.profile.withLock { $0 = .saved(SessionProtocol.revision) }
+            SessionProtocol.delivery.withLock { $0 = .completed }
+            await store.send(question: "你叫什么名字？")
+            XCTAssertEqual(store.spiritIndex, 4)
+            XCTAssertEqual(try self.requestBodies().compactMap { $0["spirit_index"] as? Int }, [4])
+            let body = pair.requestBody(content: pair.question, currentSpirit: store.spiritIndex)
+            XCTAssertEqual(body["spirit_index"] as? Int, 4)
+            XCTAssertEqual(pair.requestBody(content: "怎么相处？", currentSpirit: 7)["spirit_index"] as? Int, 4)
+        }
+    }
+
+    func testSpiritStaysWithOriginalChatAndPairRequestsOnRetry() async throws {
+        try await withChat { store in
+            await store.open(GuiguiConversation(id: "fixture", title: "测试", created_at: "", updated_at: ""))
+            let visitor = store.spiritIndex
+            var pair = GuiguiPairDialog.Turn(question: "怎么相处？")
+            let content = "合盘（不用账号档案）\n甲方：丙子 壬辰 戊子 壬子\n乙方：庚辰 戊子 甲寅 己巳\n" + pair.question
+            let first = pair.requestBody(content: content, currentSpirit: visitor)
+
+            SessionProtocol.delivery.withLock { $0 = .disconnected }
+            await store.send(question: "你叫什么名字？")
+            XCTAssertNotNil(store.failedDraft)
+            SessionProtocol.profile.withLock { $0 = .saved(SessionProtocol.revision) }
+            await store.loadProfile()
+            XCTAssertEqual(store.spiritIndex, 4)
+
+            SessionProtocol.delivery.withLock { $0 = .completed }
+            await store.send(retrying: true)
+            XCTAssertNil(store.failedDraft)
+            SessionProtocol.delivery.withLock { $0 = .disconnected }
+            await store.send(question: "你是谁？")
+            let requests = try self.requestBodies()
+            XCTAssertEqual(requests.compactMap { $0["spirit_index"] as? Int }, [visitor, visitor, 4])
+            let ids = requests.compactMap { $0["client_id"] as? String }
+            XCTAssertEqual(Set(ids.prefix(2)).count, 1)
+            XCTAssertEqual(Set(ids).count, 2)
+
+            let retry = pair.requestBody(content: content, currentSpirit: store.spiritIndex)
+            XCTAssertEqual(first as NSDictionary, retry as NSDictionary)
+            XCTAssertEqual(retry["spirit_index"] as? Int, visitor)
+            XCTAssertEqual(retry["content"] as? String, content)
+        }
+    }
+
     func testSpiritFollowsAuthenticatedProfileOnly() async throws {
         let loading = GuiguiStore()
         XCTAssertFalse(loading.needsSpiritBirth)

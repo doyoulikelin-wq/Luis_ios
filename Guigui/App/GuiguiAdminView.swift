@@ -336,7 +336,7 @@ private struct AdminMessages: View {
         List {
             ForEach(page.rows) { row in
                 VStack(alignment: .leading, spacing: 7) {
-                    Text((row.role == "user" ? "用户提问" : "癸癸答复") + "  ·  " + adminDate(row.created_at))
+                    Text((row.role == "user" ? "用户提问" : "精灵答复") + "  ·  " + adminDate(row.created_at))
                         .font(GuiguiType.text(.caption, emphasis: true)).foregroundStyle(GuiguiStyle.secondary)
                     Text(row.content).font(GuiguiType.text(.body)).textSelection(.enabled)
                     if let shape = row.shape_context { Text(shape.label).font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.secondary) }

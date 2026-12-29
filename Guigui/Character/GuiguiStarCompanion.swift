@@ -187,9 +187,9 @@ struct GuiguiStarCompanion: View {
                     )
                     .accessibilityElement(children: .ignore)
                     .accessibilityIdentifier("guigui.character")
-                    .accessibilityLabel("癸癸")
+                    .accessibilityLabel("经典角色")
                     .accessibilityValue(frame?.action == .wave ? "正在挥手" : (thinking ? "正在思考" : ""))
-                    .accessibilityHint("轻点和癸癸互动")
+                    .accessibilityHint("轻点让角色挥手")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { wave() }
             }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct GuiguiImpressionView: View {
     @ObservedObject var model: GuiguiImpressions
+    @EnvironmentObject private var store: GuiguiStore
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var character: GuiguiCharacterController
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -134,12 +135,12 @@ struct GuiguiImpressionView: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Text("癸").font(GuiguiType.font(14))
+                    Text(store.spiritName).font(GuiguiType.font(14)).fixedSize()
                         .padding(3).overlay(RoundedRectangle(cornerRadius: 4).stroke())
                         .foregroundStyle(Ink.mark).accessibilityHidden(true)
                     Text("写给你").font(GuiguiType.text(.footnote)).tracking(2).foregroundStyle(Ink.secondary)
                 }
-                Text("癸癸眼中的我").font(GuiguiType.font(25, emphasis: true, relativeTo: .title2))
+                Text("\(store.spiritName)眼中的我").font(GuiguiType.font(25, emphasis: true, relativeTo: .title2))
                     .accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 0)

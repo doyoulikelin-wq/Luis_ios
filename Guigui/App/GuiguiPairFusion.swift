@@ -1,14 +1,20 @@
 import SwiftUI
 
+// One clock for the full-screen ink and both portraits in the scrollable reading.
+@Observable final class PairFusionScene {
+    var playback = PairFusionPlayback()
+    var bounds: CGRect = .zero
+}
+
 struct GuiguiPairFusion: View {
     let first: GuiguiPairPerson
     let second: GuiguiPairPerson
+    let flight: PairFusionScene
     let onComplete: () -> Void
 
     @Environment(\.scenePhase) private var scene
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
-    @State private var playback = PairFusionPlayback()
 
     var body: some View {
         let duration: Duration = reduceMotion ? .milliseconds(330) : .milliseconds(2600)
@@ -18,25 +24,26 @@ struct GuiguiPairFusion: View {
         let reduced = reduceMotion
         GeometryReader { geometry in
             let font = GuiguiType.fixed(min(35, geometry.size.width * 0.0825, geometry.size.height * 0.04), emphasis: true)
-            TimelineView(.animation(minimumInterval: 1.0 / (reduced ? 30 : 60), paused: !playback.running)) { _ in
-                let progress = playback.progress(at: .now)
-                Canvas { context, size in
-                    let frame = PairFusionFrame(size: size, dark: dark)
+            let frame = PairFusionFrame(size: geometry.size, dark: dark)
+            TimelineView(.animation(minimumInterval: 1.0 / (reduced ? 30 : 60), paused: !flight.playback.running)) { _ in
+                let progress = flight.playback.progress(at: .now)
+                Canvas { context, _ in
                     frame.draw(in: &context, progress: progress, reduced: reduced, pillars: pillars, font: font)
                 }
             }
         }
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { flight.bounds = $0 }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task(id: period) {
-            guard let remaining = playback.schedule(period, at: .now) else { return }
+            guard let remaining = flight.playback.schedule(period, at: .now) else { return }
             do {
                 try await Task.sleep(for: remaining)
             } catch { return }
-            guard !Task.isCancelled, playback.finish() else { return }
+            guard !Task.isCancelled, flight.playback.finish() else { return }
             onComplete()
         }
-        .onDisappear { playback.cancel() }
+        .onDisappear { flight.playback.cancel() }
     }
 }
 
@@ -124,7 +131,7 @@ private struct InkGrains {
     }
 }
 
-private struct PairFusionFrame {
+struct PairFusionFrame {
     let size: CGSize
     let dark: Bool
 
@@ -134,6 +141,44 @@ private struct PairFusionFrame {
     private func ease(_ a: Double, _ b: Double, _ t: Double) -> Double {
         let k = max(0, min(1, (t - a) / (b - a)))
         return k * k * (3 - 2 * k)
+    }
+
+    struct Pose {
+        let center: CGPoint
+        let scale, tilt, opacity: Double
+    }
+
+    func pose(for seat: PairSeat, progress p: Double, landing: CGRect) -> Pose {
+        if p >= 0.985 {
+            return Pose(center: CGPoint(x: landing.midX, y: landing.midY), scale: 1, tilt: 0, opacity: 1)
+        }
+        let side: Double = seat == .upper ? 1 : -1
+        let mid = size.width / 2
+        let offset = abs(landing.midX - mid)
+        let scale = min(1.12, 68 * unit / max(1, landing.width))
+
+        // Leave the two rows of glyphs clear, then lean into the rotating cores.
+        if p < 0.72 {
+            let core = center(seat.id, progress: p)
+            let appear = ease(0, 0.10, p)
+            let flight = ease(0.32, 0.72, p)
+            let wing = side * offset * 0.92 - (core.x - mid) * 0.55
+            let x = mid - wing * (1 - flight)
+            let y = core.y - side * unit * (98 + 9 * sin(.pi * appear)) * (1 - flight)
+            let tilt = side * (0.11 * sin(.pi * appear) + 0.19 * sin(.pi * flight))
+            return Pose(center: CGPoint(x: x, y: y),
+                        scale: scale * (0.78 + 0.22 * appear) * (1 - 0.76 * ease(0.52, 0.72, p)),
+                        tilt: tilt, opacity: appear * (1 - ease(0.57, 0.71, p)))
+        }
+
+        // Open out of the shared glow, settling over the two name columns.
+        let home = ease(0.76, 0.985, p)
+        let arc = sin(.pi * home)
+        let glow = center(seat.id, progress: 0.72)
+        let x = mid + (landing.midX - mid) * home
+        let y = glow.y + (landing.midY - glow.y) * home - 30 * unit * arc
+        return Pose(center: CGPoint(x: x, y: y), scale: 0.24 + 0.76 * home + 0.09 * arc,
+                    tilt: -side * 0.17 * arc, opacity: ease(0.77, 0.85, p))
     }
 
     // Each pillar has its stem above its branch. The grains and glyphs share their starting points.

@@ -8,8 +8,8 @@ import Foundation
         "birth.open":"打开命盘", "birth.edit":"保存生辰资料", "shape.open":"打开命的形状",
         "shape.natal":"选择本命", "shape.dayun":"选择大运", "shape.year":"选择流年",
         "shape.month":"选择流月", "shape.day":"选择流日", "shape.hour":"选择流时",
-        "shape.element":"打开五行分轨", "shape.core":"打开合核", "shape.ask":"从星图问癸癸",
-        "chat.send":"提交提问", "character.tap":"点按癸癸",
+        "shape.element":"打开五行分轨", "shape.core":"打开合核", "shape.ask":"从星图提问",
+        "chat.send":"提交提问", "character.tap":"点按角色",
         "character.expand":"展开大屏互动", "character.collapse":"收回到对话"
     ]
     private var token: String?

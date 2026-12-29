@@ -67,6 +67,7 @@ private struct SpiritPage: UIViewRepresentable {
 @MainActor
 final class InkSpiritSurface: UIView {
     private let gallery: Bool
+    fileprivate let gallerySpinner: UIActivityIndicatorView?
     private var player: InkSpiritPlayer?
     private weak var controller: GuiguiCharacterController?
     private var index = 0
@@ -78,9 +79,15 @@ final class InkSpiritSurface: UIView {
 
     init(gallery: Bool) {
         self.gallery = gallery
+        gallerySpinner = gallery ? UIActivityIndicatorView(style: .medium) : nil
         super.init(frame: .zero)
         isOpaque = false
-        if !gallery {
+        if let gallerySpinner {
+            gallerySpinner.isUserInteractionEnabled = false
+            gallerySpinner.hidesWhenStopped = true
+            gallerySpinner.accessibilityIdentifier = "guigui.spirit.gallery.loading"
+            addSubview(gallerySpinner)
+        } else {
             accessibilityTraits = .button
             accessibilityHint = "轻点互动，按住蓄力，滑动引导视线"
         }
@@ -111,6 +118,7 @@ final class InkSpiritSurface: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        gallerySpinner?.center = CGPoint(x: bounds.midX, y: bounds.midY)
         updateHost()
     }
 
@@ -177,6 +185,7 @@ final class InkSpiritSurface: UIView {
     }
 
     func close() {
+        gallerySpinner?.stopAnimating()
         controller?.presentSpirit(self, visible: false)
         controller = nil
         player = nil
@@ -243,6 +252,7 @@ final class InkSpiritPlayer: NSObject, WKNavigationDelegate {
               var address = URLComponents(url: file, resolvingAgainstBaseURL: false) else { return }
         address.fragment = (gallery ? "gallery-" : "stage-") + String(index)
         guard let url = address.url else { return }
+        surface.gallerySpinner?.startAnimating()
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.preferences.isTextInteractionEnabled = false
@@ -281,6 +291,14 @@ final class InkSpiritPlayer: NSObject, WKNavigationDelegate {
         synchronize()
     }
 
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if webView === web { surface?.gallerySpinner?.stopAnimating() }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if webView === web { surface?.gallerySpinner?.stopAnimating() }
+    }
+
     private func synchronize() {
         guard ready, let web else { return }
         guard surface != nil else {
@@ -298,8 +316,10 @@ final class InkSpiritPlayer: NSObject, WKNavigationDelegate {
         command += "window.inkPause(false);"
         if pendingTap { command += "window.inkTap();"; pendingTap = false }
         web.evaluateJavaScript(command + "true") { [weak self, weak web] _, error in
-            guard let self, let web, web === self.web, self.index == requested, error == nil else { return }
-            web.alpha = 1
+            guard let self, let web, web === self.web, self.index == requested else { return }
+            // Navigation can finish before the first selection is ready to show.
+            self.surface?.gallerySpinner?.stopAnimating()
+            if error == nil { web.alpha = 1 }
         }
     }
 

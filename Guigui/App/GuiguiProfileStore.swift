@@ -102,6 +102,12 @@ final class GuiguiProfileStore: ObservableObject {
         }
     }
 
+    /// A pair of saved people can be ready before the signed-in user's own profile.
+    /// Wait only for work already started by this session, without issuing a read.
+    func waitForPendingProfile() async {
+        _ = await profileOperation?.task.result
+    }
+
     /// A read joins an in-flight read/save for this session. Saves queue in caller order,
     /// so an earlier GET cannot overwrite a later authenticated PUT.
     func syncProfile(store: GuiguiStore, token: String, saving draft: GuiguiProfile? = nil) async throws -> GuiguiAPI.ProfileResponse {

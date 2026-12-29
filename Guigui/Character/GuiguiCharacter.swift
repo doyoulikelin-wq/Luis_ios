@@ -564,8 +564,8 @@ final class CharacterSurface: UIView {
         sprite.minificationFilter = .linear
         sprite.magnificationFilter = .linear
         layer.addSublayer(sprite)
-        accessibilityLabel = "癸癸"
-        accessibilityHint = "轻点和癸癸互动"
+        accessibilityLabel = "经典动作预览"
+        accessibilityHint = "轻点预览下一个动作"
         accessibilityTraits = .button
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(touch)))
     }

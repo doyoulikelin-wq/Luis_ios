@@ -26,7 +26,7 @@ struct GuiguiChatComposer: View {
     @State private var photoIssue: String?
 
     private var prompt: String {
-        starChat ? "接着追问" : "和癸癸聊聊"
+        starChat ? "接着追问" : "和\(store.spiritName)聊聊"
     }
 
     private var hint: String {

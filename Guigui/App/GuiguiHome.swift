@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 
 private enum GuiguiSheet: String, Identifiable {
@@ -80,12 +81,12 @@ struct GuiguiHome: View {
     private var starChat: Bool { store.chat.displayMode == .tianji }
     private var spiritQuestion: String { "为什么你叫\(store.spiritName)" }
     private var spiritActive: Bool {
-        readablePage == .renli && !starChat && sheet == nil && !showingShape && !store.chat.pairPresented
+        page == .renli && !starChat && sheet == nil && !showingShape && !store.chat.pairPresented
     }
     private var starAppearance: Bool { starChat && !closingTianji }
     private var starPosition: GuiguiStarPosition { store.chat.starPosition }
     @State private var upgradeGuide = false
-    @State private var savingGuide = false
+    @State private var offeredGuide = false
     @StateObject private var dictation = GuiguiDictation()
     @State private var photoTask: Task<Void, Never>?
     @State private var companionExpanded = false
@@ -282,6 +283,7 @@ struct GuiguiHome: View {
                 }.frame(width: 82, height: 44).contentShape(Rectangle())
             }
             .accessibilityIdentifier("home.pair")
+            .guideTarget(.pair)
         }
         .font(GuiguiType.fixed(15))
         .foregroundStyle(ChatInk.ivory.opacity(0.8))
@@ -352,6 +354,7 @@ struct GuiguiHome: View {
                             }
                         Color.clear
                             .frame(width: anchor.figure.width, height: anchor.figure.height)
+                            .guideTarget(.spirit)
                             .guiguiPageSwipeExcluded()
                             .anchorPreference(key: LandingSpiritBounds.self, value: .bounds) { $0 }
                         if !focused { pageLinks }
@@ -491,7 +494,7 @@ struct GuiguiHome: View {
                 Button(action: openSettings) {
                     Image(systemName: "slider.horizontal.3").font(.system(size: 18))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
-                }.accessibilityLabel("设置").accessibilityIdentifier(page == .renli ? "home.settings" : "").guideTarget(.profile)
+                }.accessibilityLabel("设置").accessibilityIdentifier(page == .renli ? "home.settings" : "")
             }.chatToolbarGlass()
         }
         .buttonStyle(ChatToolPress())
@@ -522,45 +525,49 @@ struct GuiguiHome: View {
     }
 
     private func selectGuide(_ step: GuiguiGuideStep?) {
-        page = step == .sky || step == .rhythm ? .pulse : .renli
+        page = step == .rhythm ? .pulse : .renli
         guide = step
     }
 
     private var guideSteps: [GuiguiGuideStep] {
-        var steps: [GuiguiGuideStep] = upgradeGuide ? [] : [.profile, .birth, .shape]
-        if store.canReadBirth { steps.append(.sky) }
-        else if upgradeGuide { steps.append(.profile) }
-        steps.append(.rhythm)
-        if !upgradeGuide { steps.append(.history) }
-        steps.append(.chat)
-        return steps
+        upgradeGuide ? [.spirit, .chat, .pair, .rhythm]
+                     : [.spirit, .birth, .shape, .chat, .pair, .rhythm, .history]
     }
 
-    private var featureGuideKey: String { "guigui.waterGuide.v1." + (store.session?.username ?? "") }
+    private func guideKey(_ session: GuiguiSession) -> String {
+        let identity = Data("\(session.username)\0\(session.phone ?? "")".utf8)
+        return "guigui.spiritGuide.v2." + SHA256.hash(data: identity).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private var readyForGuide: Bool {
+        !offeredGuide && store.profileLoaded && store.profileLoadIssue == nil && scene == .active &&
+            page == .renli && !store.chatStarted && !starChat && !store.chat.pairPresented &&
+            sheet == nil && !showingShape && !focused && !hasUnsentContent && !askIsland
+    }
 
     private func beginGuide(upgrade: Bool) {
+        offeredGuide = true
         focused = false
         openCompanion()
         upgradeGuide = upgrade
-        selectGuide(guideSteps.first)
+        selectGuide(.spirit)
     }
 
-    private func endGuide() {
-        if store.guideCompleted == true { UserDefaults.standard.set(true, forKey: featureGuideKey) }
+    private func endGuide(completed: Bool) {
         selectGuide(nil)
-    }
-
-    private func completeGuide() {
-        savingGuide = true
+        guard let session = store.session, session.isRegistered else { return }
+        // Both choices apply locally now. A late response never closes a replay
+        // or writes a marker for whoever has signed in since.
+        UserDefaults.standard.set(true, forKey: guideKey(session))
+        guard completed, store.guideCompleted != true else { return }
         Task {
-            defer { savingGuide = false }
+            guard store.session?.token == session.token else { return }
             do {
                 try await store.finishGuide()
-                endGuide()
             } catch {
-                store.error = "暂时无法保存指引进度，请重试或关闭。"
+                guard store.session?.token == session.token else { return }
+                store.error = "这台设备已记住你的选择，指引进度暂未同步到账号。"
             }
-            sheet = nil
         }
     }
 
@@ -604,25 +611,20 @@ struct GuiguiHome: View {
                     sheet == nil && !showingShape && !store.chat.pairPresented)
         .allowsHitTesting(guide == nil)
         .overlayPreferenceValue(GuideAnchors.self) { targets in
-            if sheet == nil, let guide, let anchor = targets[guide] {
-                GuiguiGuide(step: guide, steps: guideSteps, anchor: anchor, showProfile: {
-                    selectGuide(.birth)
-                    upgradeGuide = false
-                    sheet = .createProfile
-                }, select: { next in
-                    if let next { selectGuide(next) }
-                    else { endGuide() }
-                }, showWidget: { sheet = .widgetGuide })
-                // Leave the controls named by the chat guide visible even when its card scrolls.
-                .padding(.top, guide == .chat ? Self.toolbarHeight : 0)
-                .id(guide)
+            if sheet == nil, let guide {
+                GuiguiGuide(step: guide, steps: guideSteps, anchor: targets[guide],
+                            showProfile: { sheet = .createProfile },
+                            showGallery: { sheet = .spiritGallery },
+                            showWidget: { sheet = .widgetGuide },
+                            select: { selectGuide($0) }, finish: endGuide)
+                    .id(guide)
             }
         }
-        .onChange(of: store.guideCompleted, initial: true) { old, completed in
-            guard let completed, guide == nil, old != false else { return }
-            if !completed || !UserDefaults.standard.bool(forKey: featureGuideKey) {
-                beginGuide(upgrade: completed)
-            }
+        .onChange(of: readyForGuide, initial: true) { _, ready in
+            guard ready, let session = store.session, session.isRegistered,
+                  !UserDefaults.standard.bool(forKey: guideKey(session)) else { return }
+            let previous = UserDefaults.standard.bool(forKey: "guigui.waterGuide.v1." + session.username)
+            beginGuide(upgrade: previous || store.guideCompleted == true)
         }
         .sheet(item: $sheet, onDismiss: {
             if let origin = historyOrigin {
@@ -645,9 +647,7 @@ struct GuiguiHome: View {
         }) { which in
             switch which {
             case .widgetGuide:
-                GuiguiWidgetGuide(onDone: completeGuide)
-                    .disabled(savingGuide)
-                    .interactiveDismissDisabled(savingGuide)
+                GuiguiWidgetGuide { sheet = nil }
             case .history:
                 GuiguiHistory(needsConfirmation: { hasUnsentContent }, onNew: startNewConversation)
                     .environment(\.resumeCurrentThread, {
@@ -826,7 +826,7 @@ struct GuiguiHome: View {
             if let name = note.object as? String, name == store.session?.username { favorableSeen = name }
         }
         .onDisappear { character.setThinking(false); island.stop() }
-        .alert("在灵动岛显示癸癸和此刻喜用？", isPresented: $askIsland) {
+        .alert("在灵动岛显示\(store.spiritName)和此刻喜用？", isPresented: $askIsland) {
             Button("开启") { store.chooseIsland(true) }
             Button("暂不开启", role: .cancel) { store.chooseIsland(false) }
         } message: { Text("离开 App 后，可在灵动岛和锁屏上查看。") }
@@ -892,7 +892,7 @@ struct GuiguiHome: View {
         HStack(spacing: 10) {
             Button(action: openImpressions) {
                 Label {
-                    Text("癸癸眼中的我").font(GuiguiType.text(.subheadline))
+                    Text("\(store.spiritName)眼中的我").font(GuiguiType.text(.subheadline))
                 } icon: {
                     Image(systemName: "sparkles").font(.subheadline)
                 }
@@ -1303,12 +1303,13 @@ struct GuiguiQuickEntries: View {
 }
 
 struct GuiguiThinkingCaption: View {
+    @EnvironmentObject private var store: GuiguiStore
     let progress: GuiguiThinkingProgress
     let startedAt: Date
     @State private var index = 0
 
     var body: some View {
-        let captions = progress.captions
+        let captions = progress.captions(spiritName: store.spiritName)
         VStack(spacing: 6) {
             HStack(spacing: 9) {
                 ProgressView().controlSize(.small).accessibilityHidden(true)
@@ -1324,10 +1325,17 @@ struct GuiguiThinkingCaption: View {
             .foregroundStyle(ChatInk.ivory)
             Text(verbatim: captions[index % captions.count])
                 .font(GuiguiType.text(.footnote))
-                .foregroundStyle(ChatInk.secondary)
+                .foregroundStyle(ChatInk.ivory)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .accessibilityIdentifier("chat.thinking.status")
+        }
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(ChatInk.stage.opacity(0.88))
+                .padding(.horizontal, -11).padding(.vertical, -8)
+                .blur(radius: 6)
+                .allowsHitTesting(false).accessibilityHidden(true)
         }
         .padding(.bottom, 8)
         .task(id: progress) {

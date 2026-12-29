@@ -1,4 +1,5 @@
 #if GUIGUI_STREAM_TEST && targetEnvironment(simulator)
+import CryptoKit
 import XCTest
 import UIKit
 import UniformTypeIdentifiers
@@ -206,7 +207,9 @@ final class GuiguiAccountUITests: XCTestCase {
         let (guide, _) = try await service("guide", token: token, body: ["guide_completed": true], method: "PUT")
         XCTAssertEqual(guide, 200)
         app.terminate()
-        app.launchArguments += ["-guigui.waterGuide.v1." + name, "YES"]
+        let identity = Data("\(name)\0+86\(phone)".utf8)
+        let guideID = SHA256.hash(data: identity).map { String(format: "%02x", $0) }.joined()
+        app.launchArguments += ["-guigui.spiritGuide.v2." + guideID, "YES"]
         app.launch()
         login(phone, name, passphrase)
         openSettings()
@@ -292,6 +295,31 @@ final class GuiguiAccountUITests: XCTestCase {
         screenshot("06-出生地复核")
     }
 
+    @MainActor func testGuideSkipStaysWithTheAccount() async throws {
+        let phone = "139" + String(Int.random(in: 10000000...99999999))
+        let name = "skip" + phone.suffix(7)
+        let (_, first) = try await service("register", body: ["phone": phone, "username": name, "password": passphrase])
+        let token = try XCTUnwrap(first["token"] as? String)
+        login(phone, name, passphrase)
+        tap(get("guide.close"))
+        XCTAssertTrue(get("home.spirit.birth").waitForExistence(timeout: 8))
+        let (_, profile) = try await service("profile", token: token)
+        XCTAssertEqual(profile["guide_completed"] as? Bool, false)
+        logout()
+        login(phone, name, passphrase)
+        XCTAssertTrue(get("home.spirit.birth").waitForExistence(timeout: 10))
+        XCTAssertFalse(get("guide.close").waitForExistence(timeout: 1))
+        logout()
+
+        let other = "138" + String(Int.random(in: 10000000...99999999))
+        let otherName = "next" + other.suffix(7)
+        _ = try await service("register", body: ["phone": other, "username": otherName, "password": passphrase])
+        login(other, otherName, passphrase)
+        XCTAssertTrue(app.staticTexts["1/7"].waitForExistence(timeout: 12))
+        tap(get("guide.close"))
+        logout()
+    }
+
     @MainActor func testGuideProfilePersistenceAndReplay() async throws {
         let phone = "139" + String(Int.random(in: 10000000...99999999))
         let name = "guide" + phone.suffix(7)
@@ -304,6 +332,7 @@ final class GuiguiAccountUITests: XCTestCase {
         dismissSystemPasswordPrompt()
         XCTAssertTrue(get("guide.fill").waitForExistence(timeout: 12))
         if !get("guide.fill").isHittable { dismissSystemPasswordPrompt() }
+        XCTAssertTrue(app.staticTexts["1/7"].exists)
         screenshot("首次指引")
         tap(get("guide.fill"))
         screenshot("公历与生辰")
@@ -322,18 +351,42 @@ final class GuiguiAccountUITests: XCTestCase {
         reveal(get("profile.longitude"))
         screenshot("区县经度")
         tap(get("profile.save"))
+        XCTAssertTrue(get("guide.gallery").waitForExistence(timeout: 12))
+        XCTAssertEqual(get("guide.fill").label, "核对资料")
+        let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "你好，我是")).firstMatch
+        let nameAfterSave = String(title.label.suffix(2))
+        XCTAssertEqual(nameAfterSave.count, 2)
+        tap(get("guide.next"))
         XCTAssertTrue(get("guide.1").waitForExistence(timeout: 12))
         screenshot("命盘指引")
-        for _ in 0..<5 { tap(get("guide.next")) }
-        XCTAssertTrue(get("guide.4").waitForExistence(timeout: 4))
-        screenshot("聊天指引")
         tap(get("guide.next"))
+        XCTAssertTrue(get("guide.2").waitForExistence(timeout: 5))
+        screenshot("命的形状指引")
+        tap(get("guide.next"))
+        XCTAssertTrue(get("guide.4").waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["和" + nameAfterSave + "聊聊"].exists)
+        screenshot("聊天指引")
+        for id in ["guide.7", "guide.6", "guide.3"] {
+            tap(get("guide.next"))
+            XCTAssertTrue(get(id).waitForExistence(timeout: 5))
+        }
+        screenshot("新用户-历史与回看")
+        tap(get("guide.widget"))
         XCTAssertTrue(get("widgetGuide.sample").waitForExistence(timeout: 5))
         screenshot("首次添加桌面小组件")
         tap(get("widgetGuide.done"))
+        XCTAssertTrue(app.staticTexts["7/7"].waitForExistence(timeout: 5))
+        tap(get("guide.next"))
         XCTAssertTrue(get("home.shape").waitForExistence(timeout: 8))
         XCTAssertTrue(get("home.birth").isEnabled && get("home.shape").isEnabled)
-        let (_, saved) = try await service("profile", token: token)
+        XCTAssertEqual(get("home.spirit.question").label, "为什么你叫" + nameAfterSave)
+        // The guide closes locally before the asynchronous completion reaches the fixture.
+        var (_, saved) = try await service("profile", token: token)
+        for _ in 0..<15 {
+            if saved["guide_completed"] as? Bool == true { break }
+            try await Task.sleep(for: .milliseconds(100))
+            (_, saved) = try await service("profile", token: token)
+        }
         XCTAssertEqual(saved["guide_completed"] as? Bool, true)
         let p = try XCTUnwrap(saved["profile"] as? [String: Any])
         XCTAssertEqual(p["birth_country"] as? String, "CN")
@@ -352,6 +405,7 @@ final class GuiguiAccountUITests: XCTestCase {
         tap(get("pulse.home"))
         openSettings()
         tap(get("settings.guide"))
+        XCTAssertTrue(app.staticTexts["1/7"].waitForExistence(timeout: 6))
         tap(get("guide.close"))
         XCTAssertTrue(get("home.birth").waitForExistence(timeout: 8))
         let (_, after) = try await service("profile", token: token)
