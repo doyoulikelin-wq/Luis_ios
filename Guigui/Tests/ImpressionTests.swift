@@ -62,6 +62,9 @@ final class GuiguiGreetingLayoutTests: XCTestCase {
         for (width, height): (CGFloat, CGFloat) in [(375, 487), (375, 568), (402, 618), (420, 650)] {
             let plan = GuiguiLandingAnchor(viewport: CGSize(width: width, height: height),
                                            rowHeight: 44, lineHeight: 21, focused: false)
+            let invite = GuiguiLandingAnchor(viewport: CGSize(width: width, height: height),
+                                             rowHeight: 44, lineHeight: 21, focused: false, invite: true)
+            XCTAssertEqual(invite.figure, plan.figure, "读取生辰后切换气泡不移动精灵")
             XCTAssertTrue(plan.fortuneFirst)
             XCTAssertFalse(plan.scrollControls)
             XCTAssertEqual(plan.figure.midX, width / 2, accuracy: 0.01)
@@ -95,6 +98,17 @@ final class GuiguiGreetingLayoutTests: XCTestCase {
         XCTAssertEqual(keyboard.figure.midY, size.height / 2, accuracy: 0.01)
         XCTAssertGreaterThanOrEqual(keyboard.figure.width, 44)
         XCTAssertLessThanOrEqual(keyboard.figure.maxY, size.height)
+    }
+
+    func testBirthInvitationKeepsItsOwnTapTargetAboveSpiritWhileTyping() {
+        for (height, line): (CGFloat, CGFloat) in [(180, 21), (261, 59)] {
+            let plan = GuiguiLandingAnchor(viewport: CGSize(width: 375, height: height),
+                                           rowHeight: 44, lineHeight: line, focused: true, invite: true)
+            XCTAssertGreaterThanOrEqual(plan.readingHeight, 2 * line + 2 * GuiguiGreetingLayout.verticalInset + 14)
+            XCTAssertGreaterThanOrEqual(plan.figure.minY, plan.readingHeight)
+            XCTAssertGreaterThanOrEqual(plan.figure.width, 44)
+            XCTAssertLessThanOrEqual(plan.figure.maxY, height)
+        }
     }
 
     func testShortGreetingHugsTextAndLongGreetingKeepsItsFullHeight() {

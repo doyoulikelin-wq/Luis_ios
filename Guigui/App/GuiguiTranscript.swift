@@ -301,6 +301,7 @@ private struct RenliBubble: ViewModifier {
 }
 
 private struct RenliAvatar: View {
+    @EnvironmentObject private var store: GuiguiStore
     @EnvironmentObject private var character: GuiguiCharacterController
 
     var body: some View {
@@ -317,8 +318,8 @@ private struct RenliAvatar: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("癸癸")
-        .accessibilityHint("轻点和癸癸互动")
+        .accessibilityLabel(store.spiritName)
+        .accessibilityHint("轻点和\(store.spiritName)互动，下拉展开后可拖动切换视角")
         .accessibilityIdentifier("chat.latest.character")
         .renliCompanionDrag()
     }

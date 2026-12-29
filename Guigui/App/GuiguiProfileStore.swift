@@ -34,6 +34,7 @@ final class GuiguiProfileStore: ObservableObject {
     private let rippleSchedule = RippleScheduleSync()
     private let calendarQueue = DispatchQueue(label: "guigui.compute.calendar", qos: .userInitiated)
     @Published private(set) var profile: GuiguiProfile?
+    @Published private(set) var spirit = GuiguiSpiritIdentity()
     @Published private(set) var chart: GuiguiChart?
     @Published private(set) var dailyFortune: GuiguiDailyFortune?
     private var fortuneTask: Task<Void, Never>?
@@ -61,6 +62,7 @@ final class GuiguiProfileStore: ObservableObject {
         analysisID = UUID()
         birthDetails = nil; birthDetailsIssue = nil
         profile = nil; chart = nil; analysis = nil; profileLoadIssue = nil
+        spirit = GuiguiSpiritIdentity()
         analysisBusy = false; analysisError = nil
     }
 
@@ -133,6 +135,9 @@ final class GuiguiProfileStore: ObservableObject {
             } else {
                 response = try await GuiguiAPI.request(GuiguiAPI.ProfileResponse.self, "GET", ["profile"], token: token)
             }
+            if prepared == nil, profile != response.profile || spirit.natalDay == nil {
+                prepared = await spiritChart(for: response.profile)
+            }
             try Task.checkCancellation()
             guard store.session?.token == token else { throw CancellationError() }
             apply(response, prepared: prepared, store: store, token: token)
@@ -146,6 +151,7 @@ final class GuiguiProfileStore: ObservableObject {
         let changed = !store.profileLoaded || profile != response.profile
         if changed || profileRevision != response.profile_revision { store.chat.resetShapes() }
         if changed { birthDetails = nil; birthDetailsIssue = nil }
+        if changed || prepared != nil { spirit.natalDay = prepared?.day }
         profile = response.profile
         profileRevision = response.profile_revision
         store.profileDidLoad()
@@ -191,6 +197,14 @@ final class GuiguiProfileStore: ObservableObject {
             birthDetails = nil
             birthDetailsIssue = error.localizedDescription
         }
+    }
+
+    // Use only the authenticated birthday. Stored pillars can predate an edit.
+    // The day follows the local civil clock, even when place or hour is missing.
+    func spiritChart(for profile: GuiguiProfile?) async -> GuiguiChart? {
+        guard var p = profile, p.date_known != false else { return nil }
+        if p.birth_timezone?.isEmpty != false { p.birth_timezone = "Asia/Shanghai" }
+        return try? await calculate(p)
     }
 
     private func calculate(_ p: GuiguiProfile) async throws -> GuiguiChart {

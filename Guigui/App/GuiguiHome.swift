@@ -1,7 +1,7 @@
 import SwiftUI
 
 private enum GuiguiSheet: String, Identifiable {
-    case settings, history, birth, createProfile, dayMaster, widgetGuide, impressions
+    case settings, history, birth, createProfile, dayMaster, widgetGuide, impressions, spiritGallery
     var id: Self { self }
 }
 
@@ -51,6 +51,7 @@ struct GuiguiChatDestinationButton<Content: View>: View {
 
 struct GuiguiHome: View {
     private static let toolbarHeight: CGFloat = 48
+    private static let birthInvitation = "填写你的真实生辰，找到你的专属小精灵哦～"
     @EnvironmentObject var store: GuiguiStore
     @Environment(\.scenePhase) private var scene
     @Environment(\.guiguiPageScheme) private var scheme
@@ -77,6 +78,10 @@ struct GuiguiHome: View {
     @State private var explainingRipple = false
     @State private var closingTianji = false
     private var starChat: Bool { store.chat.displayMode == .tianji }
+    private var spiritQuestion: String { "为什么你叫\(store.spiritName)" }
+    private var spiritActive: Bool {
+        readablePage == .renli && !starChat && sheet == nil && !showingShape && !store.chat.pairPresented
+    }
     private var starAppearance: Bool { starChat && !closingTianji }
     private var starPosition: GuiguiStarPosition { store.chat.starPosition }
     @State private var upgradeGuide = false
@@ -143,6 +148,7 @@ struct GuiguiHome: View {
                     ZStack {
                         if store.chatStarted {
                             renliMessages(width: size.width)
+                                .guiguiSpiritActive(spiritActive && chat && !companionExpanded)
                                 .opacity(chat ? 1 : 0)
                                 .allowsHitTesting(chat)
                                 .disabled(!chat)
@@ -282,14 +288,35 @@ struct GuiguiHome: View {
         .buttonStyle(ChatToolPress())
     }
 
+    private func birthInvitationButton(width: CGFloat) -> some View {
+        Button {
+            focused = false
+            openDayMaster()
+        } label: {
+            GuiguiGreeting(greeting: Self.birthInvitation, width: width)
+                // Keep the whole invitation in the existing two-line space.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+                .accessibilityHidden(true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Self.birthInvitation)
+        .accessibilityHint("打开生辰资料")
+        .accessibilityIdentifier("home.spirit.birth")
+        .guiguiPageSwipeExcluded()
+    }
+
     private func landing(showSuggestions: Bool) -> some View {
+        let invite = store.needsSpiritBirth
         let welcome = showSuggestions && !store.chatStarted && store.impressions.preview?.hasEntry == true ? store.impressions.preview : nil
         let rowHeight: CGFloat = typeSize.isAccessibilitySize ? 44 : min(68, max(44, suggestionHeight))
         let controls = VStack(spacing: 0) {
             if let welcome { impressionWelcome(welcome) }
             if showSuggestions {
                 GuiguiQuickEntries(prompts: $prompts, star: false, rowHeight: rowHeight,
-                                   onChart: openDayMaster)
+                                   onChart: openDayMaster, spiritQuestion: spiritQuestion,
+                                   onSpirit: { sheet = .spiritGallery })
                     .padding(.top, 5).padding(.horizontal, 20)
                     .disabled(store.sending || store.loadingMessages)
             }
@@ -297,7 +324,7 @@ struct GuiguiHome: View {
         return GeometryReader { page in
             // Measure above the composer, before the optional buttons take any space.
             let anchor = GuiguiLandingAnchor(viewport: page.size, rowHeight: rowHeight,
-                                              lineHeight: greetingLineHeight, focused: focused)
+                                              lineHeight: greetingLineHeight, focused: focused, invite: invite)
             let fortune = store.dailyFortune.map { reading in
                 GuiguiFortuneHeader(reading: reading, unit: anchor.unit)
                     .overlay { ChatInk.ivory.blendMode(.sourceAtop) }
@@ -315,14 +342,18 @@ struct GuiguiHome: View {
                         }
                         Color.clear.frame(height: anchor.readingHeight)
                             .overlay(alignment: .bottom) {
-                                if showSuggestions || (showingLanding && !focused) {
+                                if invite {
+                                    birthInvitationButton(width: page.size.width)
+                                        .padding(.horizontal, 16).padding(.bottom, 14)
+                                } else if showSuggestions || (showingLanding && !focused) {
                                     GuiguiGreeting(greeting: welcome?.greeting, width: page.size.width)
                                         .padding(.horizontal, 16).padding(.bottom, 14)
                                 }
                             }
-                        GuiguiCharacterView(controller: character)
+                        Color.clear
                             .frame(width: anchor.figure.width, height: anchor.figure.height)
-                            .accessibilityIdentifier("guigui.character")
+                            .guiguiPageSwipeExcluded()
+                            .anchorPreference(key: LandingSpiritBounds.self, value: .bounds) { $0 }
                         if !focused { pageLinks }
                         if !anchor.fortuneFirst && !focused { fortune }
                         if anchor.scrollControls || welcome != nil { controls }
@@ -330,6 +361,20 @@ struct GuiguiHome: View {
                     .frame(width: page.size.width)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                // Track the slot as the page scrolls, but keep the interactive surface
+                // outside the scroll view's pan recognizer. Drags belong to their origin.
+                .overlayPreferenceValue(LandingSpiritBounds.self) { bounds in
+                    if let bounds {
+                        GeometryReader { viewport in
+                            let slot = viewport[bounds]
+                            GuiguiCharacterView(controller: character)
+                                .frame(width: slot.width, height: slot.height)
+                                .accessibilityIdentifier("guigui.character")
+                                .position(x: slot.midX, y: slot.midY)
+                        }
+                        .clipped()
+                    }
+                }
                 if !anchor.scrollControls && welcome == nil { controls }
             }
         }
@@ -341,6 +386,12 @@ struct GuiguiHome: View {
             let scale = min(min(size.width - 32, 300) / 352, max(1, size.height - 52) / 384,
                             (size.width - 16) / character.centeredWidth)
             ZStack(alignment: .bottom) {
+                Color.clear.contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 10).onEnded { drag in
+                        if drag.translation.height < -40 && -drag.translation.height > abs(drag.translation.width) {
+                            setCompanionExpanded(false)
+                        }
+                    })
                 GuiguiCharacterView(controller: character)
                     .frame(width: 352, height: 384)
                     .guiguiPageSwipeExcluded()
@@ -357,15 +408,9 @@ struct GuiguiHome: View {
                 }
                 .chatToolbarGlass()
                 .accessibilityIdentifier("home.companion.close")
-                .accessibilityHint("也可以从角色区域上滑")
+                .accessibilityHint("也可以从精灵周围的空白处上滑")
             }
             .frame(width: size.width, height: size.height)
-            .contentShape(Rectangle())
-            .simultaneousGesture(DragGesture(minimumDistance: 10).onEnded { drag in
-                if drag.translation.height < -40 && -drag.translation.height > abs(drag.translation.width) {
-                    setCompanionExpanded(false)
-                }
-            })
         }
     }
 
@@ -374,8 +419,8 @@ struct GuiguiHome: View {
             Image(systemName: "chevron.down").font(.system(size: 14, weight: .medium))
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
-        .accessibilityLabel("展开癸癸")
-        .accessibilityHint("也可以从最近回答左侧的癸癸下拉")
+        .accessibilityLabel("展开\(store.spiritName)")
+        .accessibilityHint("也可以从最近回答左侧的精灵下拉")
         .accessibilityIdentifier("home.companion.expand")
     }
 
@@ -535,6 +580,7 @@ struct GuiguiHome: View {
                 .accessibilityHidden(readablePage != .pulse)
         } renli: {
             companion
+                .guiguiSpiritActive(spiritActive)
                 .guiguiPairConversation(onOpen: { match in
                     pairOpening = match
                     visit(.pair)
@@ -609,6 +655,19 @@ struct GuiguiHome: View {
                         showingLanding = false
                     })
             case .impressions: GuiguiImpressionSheet()
+            case .spiritGallery:
+                NavigationStack {
+                    GuiguiSpiritGallery(index: store.spiritIndex)
+                        .guiguiInlineTitle("名字的由来")
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("关闭") { sheet = nil }
+                                    .font(GuiguiType.text(.body))
+                                    .accessibilityIdentifier("home.spirit.close")
+                            }
+                        }
+                }
+                .presentationDetents([.large])
             case .settings:
                 GuiguiSettings(island: island, enterManagement: {
                     guard store.session?.role == "admin" else { return }
@@ -740,6 +799,7 @@ struct GuiguiHome: View {
             syncIsland()
         }
         .onChange(of: store.chart?.validUntil) { _, _ in syncIsland() }
+        .onChange(of: store.spiritIndex) { _, _ in syncIsland() }
         .onChange(of: favorable) { _, _ in syncIsland() }
         .onChange(of: store.islandEnabled) { _, _ in syncIsland() }
         .onChange(of: store.session?.username, initial: true) { _, name in
@@ -856,7 +916,7 @@ struct GuiguiHome: View {
         .lineLimit(1).minimumScaleFactor(0.85)
         .foregroundStyle(ChatInk.ivory)
         .padding(.horizontal, 12)
-        .onChange(of: welcomeVisible ? preview.welcome : nil, initial: true) { _, welcome in
+        .onChange(of: store.profileLoaded && !store.needsSpiritBirth && welcomeVisible ? preview.welcome : nil, initial: true) { _, welcome in
             guard let welcome else { return }
             // A quick tap on “接着聊” removes this row. Let the receipt finish independently.
             Task { await store.impressions.markSeen(welcome) }
@@ -888,7 +948,16 @@ struct GuiguiHome: View {
             IslandSync.bind(controller: island, session: session, profile: store.profile)
             boundToken = session.token; boundProfile = store.profile; boundCutover = store.chart?.validUntil
         }
-        island.refresh(enabled: store.islandEnabled, phase: store.thinkingProgress != nil ? .thinking : .idle, favorable: favorable, validUntil: [store.chart?.validUntil, session.deadline].compactMap { $0 }.min())
+        island.refresh(enabled: store.islandEnabled, phase: store.thinkingProgress != nil ? .thinking : .idle,
+                       favorable: favorable, validUntil: [store.chart?.validUntil, session.deadline].compactMap { $0 }.min(),
+                       spiritIndex: store.spiritIndex)
+    }
+}
+
+private struct LandingSpiritBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
     }
 }
 
@@ -902,7 +971,7 @@ struct GuiguiLandingAnchor {
     let figure: CGRect
     let scrollControls: Bool
 
-    init(viewport: CGSize, rowHeight: CGFloat, lineHeight: CGFloat, focused: Bool) {
+    init(viewport: CGSize, rowHeight: CGFloat, lineHeight: CGFloat, focused: Bool, invite: Bool = false) {
         let w = viewport.width
         unit = min(24, max(0, w - 34) / 17.2)
         fortuneHeight = unit * 3.6 + 24
@@ -916,13 +985,15 @@ struct GuiguiLandingAnchor {
         // Leave room for the entire 672 × 384 canvas, even on the first idle frame.
         let cap = min(252, max(0, w - 16) * 384 / 672)
         let rows: CGFloat = lineHeight > 40 ? 3 : 2
-        let reading = focused ? 0 : ceil(lineHeight * rows) + (rows - 1) * GuiguiGreetingLayout.lineSpacing + insets
+        let hideGreeting = focused && !invite
+        let reading = hideGreeting ? 0 : ceil(lineHeight * rows) + (rows - 1) * GuiguiGreetingLayout.lineSpacing + insets
         fortuneFirst = room >= fortuneHeight + reading + (focused ? 155 : 108)
         let top = fortuneFirst ? fortuneHeight : 0
         let available = room - top
-        let height = min(cap, focused ? available : max(minimumFigure, available - reading - 8))
+        let height = min(cap, hideGreeting ? available : max(minimumFigure, available - reading - 8))
         // The bubble scrolls first. Never put the tap centre behind the return row.
-        readingHeight = focused ? (available - height) / 2 : max(lineHeight + insets, available - height - 8)
+        let minimumBubble = 44 + 2 * GuiguiGreetingLayout.verticalInset + 14
+        readingHeight = hideGreeting ? (available - height) / 2 : max(minimumBubble, lineHeight + insets, available - height - 8)
         let width = height * 352 / 384
         figure = CGRect(x: (w - width) / 2, y: top + readingHeight, width: width, height: height)
     }
@@ -1016,7 +1087,6 @@ private struct GuiguiGreeting: View {
                 .shadow(color: .black.opacity(0.09), radius: 8, y: 4)
                 .allowsHitTesting(false).accessibilityHidden(true)
         }
-        .frame(maxHeight: .infinity, alignment: .bottom)
     }
 }
 
@@ -1130,17 +1200,30 @@ struct GuiguiQuickEntries: View {
     let star: Bool
     let rowHeight: CGFloat
     let onChart: () -> Void
+    let spiritQuestion: String
+    let onSpirit: () -> Void
 
     var body: some View {
         if let current = departing ?? prompts {
             let titles = current.titles(star: star, suitable: store.dailyFortune?.suitable.first)
             VStack(spacing: 0) {
                 ForEach(titles.indices, id: \.self) { slot in
-                    if slot != 0 || store.profileLoaded {
+                    if slot != 0 || store.profileLoaded || !star {
                         let chart = slot == 0 && (!store.canReadBirth || current.showsDayMaster)
                         let title = slot == 0 && !store.canReadBirth
                             ? (store.profile == nil ? "填写生辰资料" : "补全生辰资料") : titles[slot]
-                        entry(slot: slot, title: title, chart: chart)
+                        if slot == 0 && !star {
+                            // The name question is independent of the rotating prompt deck.
+                            HStack(spacing: 6) {
+                                spiritEntry
+                                if store.profileLoaded {
+                                    Rectangle().fill(ChatInk.line.opacity(0.4)).frame(width: 0.5, height: 18)
+                                    entry(slot: slot, title: title, chart: chart)
+                                }
+                            }
+                        } else {
+                            entry(slot: slot, title: title, chart: chart)
+                        }
                         if slot < titles.count - 1 {
                             Rectangle().fill(ChatInk.line.opacity(star ? 0.40 : 0.34)).frame(height: 0.5)
                         }
@@ -1149,6 +1232,29 @@ struct GuiguiQuickEntries: View {
             }
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
+    }
+
+    private var spiritEntry: some View {
+        Button(action: onSpirit) {
+            HStack(spacing: 5) {
+                ViewThatFits(in: .horizontal) {
+                    Text(spiritQuestion).fixedSize()
+                    Text(verbatim: "为什么\n你叫\(store.spiritName)").fixedSize()
+                }
+                .font(GuiguiType.text(.subheadline, emphasis: true))
+                .multilineTextAlignment(.leading)
+                Image(systemName: "chevron.right")
+                    .font(.caption).foregroundStyle(ChatInk.secondary).fixedSize()
+            }
+            .foregroundStyle(ChatInk.ivory)
+            .padding(.horizontal, 5)
+            .frame(minHeight: rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(spiritQuestion)
+        .accessibilityHint("打开小精灵图鉴")
+        .accessibilityIdentifier("home.spirit.question")
     }
 
     private func entry(slot: Int, title: String, chart: Bool) -> some View {

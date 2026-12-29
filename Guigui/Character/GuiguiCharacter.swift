@@ -247,13 +247,17 @@ final class GuiguiCharacterController: ObservableObject {
     @Published private(set) var centeredWidth: CGFloat = 352
     var hapticsEnabled = true
     private let haptic = UIImpactFeedbackGenerator(style: .light)
-    private let library = AnimationLibrary.bundled()
+    private lazy var library = AnimationLibrary.bundled()
     private let decoder = FrameDecoder()
     private let displayTarget = DisplayTarget()
     private let surfaces = NSHashTable<CharacterSurface>.weakObjects()
-    private let pack = GuiguiActionPack.shared
+    private var spirits: [InkSpiritSurface] = []
+    // Transfer the rendered stage between home, progress, reply and zoom.
+    // The gallery owns a separate document so browsing never changes this one.
+    lazy var spiritStage = InkSpiritPlayer(gallery: false)
+    private lazy var pack = GuiguiActionPack.shared
     private var packChanges: AnyCancellable?
-    private var deck: GuiguiTouchDeck
+    private var deck = GuiguiTouchDeck(ids: [])
     private var unavailable: Set<String> = []
     private var displayLink: CADisplayLink?
     private var observers: [NSObjectProtocol] = []
@@ -288,11 +292,6 @@ final class GuiguiCharacterController: ObservableObject {
     private var deadline: CFTimeInterval?
 
     init() {
-        deck = GuiguiTouchDeck(ids: pack.availableIDs)
-        packChanges = pack.$isInstalled.dropFirst().sink { [weak self] _ in
-            // @Published sends before the pack's new URLs are visible.
-            Task { @MainActor in self?.refreshPack() }
-        }
         displayTarget.owner = self
         let center = NotificationCenter.default
         for (notification, visible) in [(UIApplication.didBecomeActiveNotification, true),
@@ -318,6 +317,7 @@ final class GuiguiCharacterController: ObservableObject {
     func setThinking(_ enabled: Bool) {
         guard thinking != enabled else { return }
         thinking = enabled
+        spirits.last?.showThinking(enabled)
         afterThought = nil
         if enabled {
             begin(.thinking, soften: true)
@@ -343,6 +343,10 @@ final class GuiguiCharacterController: ObservableObject {
 
     func perform(_ requested: GuiguiAction) {
         guard !thinking else { return }
+        guard surfaces.anyObject != nil else {
+            if requested != .idle { spirits.last?.react() }
+            return
+        }
         refreshPack()
         let action = requested.resolved(packInstalled: pack.isInstalled)
         if playback == .finishingThought { afterThought = action; return }
@@ -351,10 +355,15 @@ final class GuiguiCharacterController: ObservableObject {
         begin(.reaction(action), soften: true)
     }
 
-    // The compact reply can provide a full-size button around its scaled sprite.
-    func tapCharacter() {
+    // The HTML already reacted to the finger. Do not send another tap back.
+    func recordCharacterTap() {
         GuiguiUsage.shared.record("character.tap")
         if hapticsEnabled { haptic.impactOccurred() }
+    }
+
+    // The compact reply can provide a full-size button around its scaled sprite.
+    func tapCharacter() {
+        recordCharacterTap()
         if !UIAccessibility.isReduceMotionEnabled {
             for surface in surfaces.allObjects { surface.showTapFeedback() }
         }
@@ -362,6 +371,10 @@ final class GuiguiCharacterController: ObservableObject {
     }
 
     func performTouch() {
+        guard surfaces.anyObject != nil else {
+            spirits.last?.react()
+            return
+        }
         refreshPack()
         guard let id = deck.reserve(excluding: unavailable) else { return }
         // Coalesce taps while the first frame is loading; after it actually plays,
@@ -426,8 +439,34 @@ final class GuiguiCharacterController: ObservableObject {
         }
     }
 
+    // Only the front surface runs. A sheet can cover an otherwise mounted
+    // character, and the latest reply stays mounted under the enlarged view.
+    func presentSpirit(_ view: InkSpiritSurface, visible: Bool) {
+        guard visible != spirits.contains(where: { $0 === view }) else { return }
+        let previous = spirits.last
+        if visible { spirits.append(view) }
+        else { spirits.removeAll { $0 === view } }
+        if previous !== spirits.last {
+            previous?.setPlaying(false)
+            updateSpirit()
+        }
+    }
+
+    private func updateSpirit() {
+        spirits.last?.setPlaying(foreground && surfaces.anyObject == nil)
+        spirits.last?.showThinking(thinking)
+    }
+
     fileprivate func attach(_ view: CharacterSurface) {
+        if packChanges == nil {
+            refreshPack()
+            packChanges = pack.$isInstalled.dropFirst().sink { [weak self] _ in
+                // @Published sends before the pack's new URLs are visible.
+                Task { @MainActor in self?.refreshPack() }
+            }
+        }
         surfaces.add(view)
+        updateSpirit()
         if let lastFrame { view.display(lastFrame, blend: false) }
         else if let library,
                 let poster = UIImage(contentsOfFile: library.directory.appendingPathComponent("poster.png").path)?.cgImage {
@@ -446,11 +485,25 @@ final class GuiguiCharacterController: ObservableObject {
 
     fileprivate func detach(_ view: CharacterSurface) {
         surfaces.remove(view)
-        if surfaces.anyObject == nil { displayLink?.isPaused = true; deadline = nil }
+        if surfaces.anyObject == nil {
+            displayLink?.isPaused = true
+            lastFrame = nil
+            suspend()
+            // A wide accessory in the classic preview must not shrink the
+            // inline spirit after dismissal. Publish outside dismantleUIView.
+            if centeredWidth != 352 {
+                Task { @MainActor [weak self] in
+                    guard let self, surfaces.anyObject == nil else { return }
+                    centeredWidth = 352
+                }
+            }
+            updateSpirit()
+        }
     }
 
     private func setForeground(_ visible: Bool) {
         foreground = visible
+        updateSpirit()
         displayLink?.isPaused = !visible || surfaces.anyObject == nil
         if visible { deadline = nil; refill() } else { suspend() }
     }
@@ -567,7 +620,7 @@ final class CharacterSurface: UIView {
     }
 }
 
-struct GuiguiCharacterView: UIViewRepresentable {
+struct GuiguiLegacyCharacterView: UIViewRepresentable {
     let controller: GuiguiCharacterController
     var decorative: Bool = false
 

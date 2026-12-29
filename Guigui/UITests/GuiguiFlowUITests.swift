@@ -4215,20 +4215,69 @@ extension GuiguiFlowUITests {
         snapshot("印象-次日新题")
     }
 
+    func testSpiritBirthInvitationAndNameGalleryStayLocal() {
+        launchStreamFixture(birthMode: "empty")
+        let invite = app.buttons["home.spirit.birth"]
+        let question = app.buttons["home.spirit.question"]
+        let role = app.buttons["guigui.character"].firstMatch
+        let chart = app.buttons["home.chartAction"]
+        let first = app.buttons["home.question.0"]
+        waitUI("缺生辰时，提示和姓名问题都能直接点开", timeout: 8) {
+            invite.isHittable && question.isHittable && role.isHittable && chart.isHittable && first.isHittable
+        }
+        let name = role.label, initial = role.frame, original = first.label
+        XCTAssertTrue(["蓁蓁", "依依", "夭夭", "烛红", "安如", "知春", "如霜", "小星", "潮生", "癸癸"].contains(name))
+        XCTAssertEqual(invite.label, "填写你的真实生辰，找到你的专属小精灵哦～")
+        XCTAssertEqual(question.label, "为什么你叫" + name)
+        XCTAssertFalse(app.staticTexts["home.greeting"].exists)
+        XCTAssertFalse(invite.frame.intersects(initial))
+        XCTAssertFalse(question.frame.intersects(chart.frame))
+        XCTAssertFalse(question.frame.intersects(first.frame))
+        snapshot("GX64-缺生辰与姓名问题")
+        tap(invite)
+        XCTAssertTrue(app.buttons["profile.save"].waitForExistence(timeout: 6))
+        tap(app.navigationBars.buttons["取消"])
+        tap(question)
+        let close = app.buttons["home.spirit.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.navigationBars["名字的由来"].exists || app.navigationBars.staticTexts["名字的由来"].exists)
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 6))
+        snapshot("GX64-名字的由来")
+        tap(close)
+        waitUI("关闭图鉴后恢复同一只精灵", timeout: 6) {
+            invite.isHittable && question.isHittable && role.isHittable
+        }
+        XCTAssertEqual(role.label, name)
+        XCTAssertEqual(role.frame, initial)
+        XCTAssertEqual(first.label, original)
+        XCTAssertFalse(app.buttons["home.resume"].exists)
+        tap(first)
+        XCTAssertTrue(app.staticTexts["收到完整回答：" + original].waitForExistence(timeout: 8))
+        tap(app.buttons["home.history"])
+        tap(app.buttons["history.new"])
+        waitUI("换题后姓名问题仍常驻", timeout: 6) {
+            question.isHittable && first.isHittable && invite.isHittable
+        }
+        XCTAssertNotEqual(first.label, original)
+        XCTAssertEqual(question.label, "为什么你叫" + name)
+    }
+
     func testBlankRenliDraftKeepsGreetingAndQuickQuestionWithoutErasingSpaces() {
         launchStreamFixture(birthMode: "empty")
-        let greeting = app.staticTexts["home.greeting"]
+        let greeting = app.buttons["home.spirit.birth"]
+        let role = app.buttons["guigui.character"].firstMatch
         let first = app.buttons["home.question.0"]
-        XCTAssertTrue(greeting.waitForExistence(timeout: 5))
-        let initial = app.buttons["guigui.character"].firstMatch.frame
+        waitUI("生辰提示和精灵就绪", timeout: 5) { greeting.isHittable && role.isHittable }
+        let initial = role.frame
         editor.tap()
         editor.typeText(" ")
         XCTAssertFalse(app.buttons["chat.send"].isEnabled)
-        XCTAssertFalse(greeting.exists)
+        XCTAssertTrue(greeting.isHittable)
+        XCTAssertFalse(app.buttons["home.spirit.question"].exists)
         tap(app.buttons["home.history"])
         tap(app.buttons["完成"])
-        XCTAssertTrue(greeting.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["guigui.character"].firstMatch.frame, initial)
+        waitUI("收键盘后保留生辰提示", timeout: 5) { greeting.isHittable && role.isHittable && first.isHittable }
+        XCTAssertEqual(role.frame, initial)
         XCTAssertEqual(editor.value as? String, " ")
         let title = first.label
         tap(first)
@@ -4269,7 +4318,7 @@ extension GuiguiFlowUITests {
     func testImpressionsHomeKeepsThreeDayQuickQuestions() {
         launchStreamFixture(birthMode: "empty", impressions: true)
         let role = app.buttons["guigui.character"].firstMatch
-        let greeting = app.staticTexts["home.greeting"]
+        let greeting = app.buttons["home.spirit.birth"]
         XCTAssertTrue(greeting.waitForExistence(timeout: 5))
         if greeting.frame.height <= 44 {
             XCTAssertFalse(app.scrollViews["home.greeting.scroll"].exists)
@@ -4286,6 +4335,10 @@ extension GuiguiFlowUITests {
         waitUI("人理空态入口与两条快问都可点", timeout: 6) {
             entry.isHittable && first.isHittable && second.isHittable
         }
+        XCTAssertTrue(greeting.isHittable)
+        XCTAssertEqual(greeting.label, "填写你的真实生辰，找到你的专属小精灵哦～")
+        XCTAssertFalse(app.staticTexts["impression.greeting"].exists)
+        XCTAssertTrue(app.buttons["home.spirit.question"].isHittable)
         let returned = role.frame
         XCTAssertEqual(returned.midX, initial.midX, accuracy: 0.5)
         XCTAssertEqual(returned.maxY, initial.maxY, accuracy: 0.5)
@@ -4402,6 +4455,12 @@ extension GuiguiFlowUITests {
         XCTAssertTrue(close.waitForExistence(timeout: 5))
         let push = role.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
         push.press(forDuration: 0.12, thenDragTo: push.withOffset(CGVector(dx: 0, dy: -216)))
+        XCTAssertTrue(close.isHittable, "精灵上的上滑只引导视线")
+        let outside = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: role.frame.minX / 2, dy: role.frame.midY))
+        XCTAssertFalse(role.frame.contains(outside.screenPoint))
+        outside.press(forDuration: 0.12, thenDragTo: outside.withOffset(CGVector(dx: 0, dy: -150)))
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         XCTAssertTrue(open.waitForExistence(timeout: 5))
         XCTAssertEqual(anchor.frame.midY, oldY, accuracy: 2, "返回后保留阅读位置")
         signalFixture("companion/check")
@@ -4487,23 +4546,23 @@ extension GuiguiFlowUITests {
         checkRenliHome()
         let role = app.buttons["guigui.character"]
         let initial = role.frame
-        print("GX49 role", initial)
-        snapshot("GX49-角色起点")
-        var reached: [Bool] = []
+        XCTAssertFalse(app.buttons["home.spirit.birth"].exists)
+        XCTAssertEqual(role.label, "蓁蓁")
+        XCTAssertEqual(app.buttons["home.spirit.question"].label, "为什么你叫蓁蓁")
+        snapshot("GX64-本人精灵")
         for direction: CGFloat in [1, -1] {
             horizontalPan(x: initial.midX, y: initial.midY, by: app.frame.width * 0.4 * direction)
             let back = app.buttons[direction > 0 ? "pulse.home" : "pair.home"]
-            let moved = back.waitForExistence(timeout: 5) && back.isHittable
-            snapshot(direction > 0 ? "GX49-角色右拖" : "GX49-角色左拖")
-            if moved { tap(back) }
+            XCTAssertFalse(back.exists, "从精灵身上横拖不应翻页")
             checkRenliHome()
-            reached.append(moved)
+            snapshot(direction > 0 ? "GX64-精灵右拖" : "GX64-精灵左拖")
         }
+        let origin = role.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        origin.press(forDuration: 0.12, thenDragTo: origin.withOffset(CGVector(dx: 0, dy: -120)))
         XCTAssertEqual(role.frame, initial)
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: initial.midX, dy: initial.midY)).tap()
-        snapshot("GX49-原坐标点按")
+        snapshot("GX64-原坐标点按")
         signalFixture("companion/tap")
-        XCTAssertEqual(reached, [true, true], "角色处左右拖动都应能翻页")
     }
 
     func testRenliSlidesBothWaysAndKeepsCharacterTarget() {

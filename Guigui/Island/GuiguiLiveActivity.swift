@@ -3,24 +3,35 @@ import SwiftUI
 import WidgetKit
 
 private struct IslandPortrait: View {
-    let state: GuiguiActivityAttributes.ContentState
+    let context: ActivityViewContext<GuiguiActivityAttributes>
     var compact = false
+
     var body: some View {
-        let name = state.wave == 1 ? "IslandWave" : switchImage
-        Image(name + (compact ? "Compact" : ""))
+        let index = context.attributes.portraitIndex
+        let waving = context.state.wave == 1
+        let pose = "\(context.state.phase.rawValue)-\(context.state.wave)"
+        // Mirror the same spirit when petted, retaining its phase and the
+        // original island footprint. 知春 faces left in the source atlas.
+        let angle = tilt * (index == 5 ? -1 : 1) * (waving ? -1 : 1)
+        Image("IslandSpirit\(index)" + (compact ? "Compact" : ""))
             .renderingMode(.original)
             .resizable()
+            .interpolation(.high)
             .scaledToFit()
-            .id(name)
+            .scaleEffect(x: waving ? -1 : 1, y: 1)
+            .rotationEffect(.degrees(angle))
+            .scaleEffect(1 - CGFloat(abs(angle)) / 100)
+            .id(pose)
             .transition(.scale(scale: 0.86).combined(with: .opacity))
-            .animation(.easeInOut(duration: 0.30), value: name)
-            .accessibilityLabel("癸癸")
+            .animation(.easeInOut(duration: 0.30), value: pose)
+            .accessibilityLabel(context.attributes.nickname)
     }
-    private var switchImage: String {
-        switch state.phase {
-        case .idle: return "IslandIdle"
-        case .thinking: return "IslandThink"
-        case .answering: return "IslandRecord"
+
+    private var tilt: Double {
+        switch context.state.phase {
+        case .idle: return context.state.wave == 1 ? -10 : 0
+        case .thinking: return -16
+        case .answering: return 10
         }
     }
 }
@@ -57,13 +68,13 @@ private struct ValidityTime: View {
 }
 
 private struct TouchPetButton: View {
-    let id: String
+    let context: ActivityViewContext<GuiguiActivityAttributes>
     var body: some View {
-        Button(intent: GuiguiPetIntent(activityID: id)) {
+        Button(intent: GuiguiPetIntent(activityID: context.activityID)) {
             Image(systemName: "hand.tap").font(.body).frame(minWidth: 32, minHeight: 32)
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel("摸摸癸癸")
+        .accessibilityLabel("摸摸\(context.attributes.nickname)")
     }
 }
 
@@ -79,7 +90,7 @@ struct GuiguiLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: GuiguiActivityAttributes.self) { context in
             HStack(spacing: 12) {
-                IslandPortrait(state: context.state).frame(width: 56, height: 56)
+                IslandPortrait(context: context).frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(context.attributes.nickname).font(GuiguiType.text(.headline, emphasis: true))
                     Text("此刻喜用 · \(favorable(context))").font(GuiguiType.text(.subheadline))
@@ -87,7 +98,7 @@ struct GuiguiLiveActivity: Widget {
                     ValidityTime(context: context)
                 }
                 Spacer()
-                TouchPetButton(id: context.activityID)
+                TouchPetButton(context: context)
             }
             .padding(.horizontal)
             .padding(.vertical, 8)
@@ -98,7 +109,7 @@ struct GuiguiLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    IslandPortrait(state: context.state).frame(width: 66, height: 60)
+                    IslandPortrait(context: context).frame(width: 66, height: 60)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -108,9 +119,9 @@ struct GuiguiLiveActivity: Widget {
                         ValidityTime(context: context)
                     }
                 }
-                DynamicIslandExpandedRegion(.trailing) { TouchPetButton(id: context.activityID).tint(.white) }
+                DynamicIslandExpandedRegion(.trailing) { TouchPetButton(context: context).tint(.white) }
             } compactLeading: {
-                IslandPortrait(state: context.state, compact: true).frame(width: 23, height: 23)
+                IslandPortrait(context: context, compact: true).frame(width: 23, height: 23)
             } compactTrailing: {
                 VStack(spacing: 0) {
                     let full = favorable(context)
@@ -122,7 +133,7 @@ struct GuiguiLiveActivity: Widget {
                         .offset(y: -3)
                 }
             } minimal: {
-                IslandPortrait(state: context.state, compact: true)
+                IslandPortrait(context: context, compact: true)
             }
             .keylineTint(Color(white: 0.72))
         }

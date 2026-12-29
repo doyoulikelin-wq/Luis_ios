@@ -1,5 +1,6 @@
 import ImageIO
 import SwiftUI
+import WebKit
 import XCTest
 @testable import Guigui
 
@@ -286,6 +287,73 @@ final class CharacterPlaybackTests: XCTestCase {
         XCTAssertFalse(surface.point(inside: CGPoint(x: 3, y: 3), with: nil))
     }
 
+    @MainActor
+    func testBundledSpiritLoadsOfflineAndResumesAfterTouch() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let host = UIViewController()
+        window.rootViewController = host
+        window.isHidden = false
+        let controller = GuiguiCharacterController()
+        let stage = InkSpiritSurface(gallery: false)
+        defer { stage.close(); window.isHidden = true; window.rootViewController = nil }
+        stage.frame = CGRect(x: 0, y: 0, width: 180, height: 196)
+        stage.configure(controller, index: 3, name: "烛红", decorative: false, active: true)
+        host.view.addSubview(stage)
+        let page = try XCTUnwrap(stage.subviews.compactMap { $0 as? WKWebView }.first)
+        for _ in 0..<160 {
+            if page.alpha == 1 { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(page.alpha, 1)
+        XCTAssertEqual(page.url?.isFileURL, true)
+        XCTAssertEqual(page.url?.fragment, "stage-3")
+        XCTAssertFalse(page.configuration.preferences.isTextInteractionEnabled)
+        let interactive = try await page.evaluateJavaScript("""
+            !!document.querySelector('canvas') &&
+            ['inkSelect','inkTap','inkPause'].every(k => typeof window[k] === 'function')
+            """)
+        XCTAssertEqual(interactive as? Bool, true)
+        XCTAssertEqual(stage.accessibilityIdentifier, "guigui.character")
+        XCTAssertEqual(stage.accessibilityLabel, "烛红")
+        // First send: the old view can leave the window before SwiftUI
+        // attaches the progress row and gives its stage a nonzero size.
+        stage.removeFromSuperview()
+        XCTAssertFalse(stage.isAccessibilityElement)
+        XCTAssertFalse(stage.isUserInteractionEnabled)
+        controller.setThinking(true)
+        let progress = InkSpiritSurface(gallery: false)
+        defer { progress.close() }
+        progress.configure(controller, index: 3, name: "烛红", decorative: false, active: true)
+        host.view.addSubview(progress)
+        progress.frame = CGRect(x: 16, y: 320, width: 60, height: 66)
+        progress.layoutIfNeeded()
+        XCTAssertTrue(page.superview === progress)
+        XCTAssertEqual(page.frame, progress.bounds)
+        XCTAssertEqual(page.alpha, 1)
+        var painted = false
+        for _ in 0..<40 {
+            let visible = try await page.evaluateJavaScript("""
+                (() => {
+                    const c = document.querySelector('canvas');
+                    if (!c || document.hidden || Math.abs(c.clientWidth - 60) > 1) return false;
+                    const p = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+                    return p.some((v, i) => i % 4 === 3 && v > 96);
+                })()
+                """)
+            if visible as? Bool == true { painted = true; break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertTrue(painted, "The progress row must show the spirit, not just the thinking caption")
+        XCTAssertEqual(progress.accessibilityValue, "正在思考")
+        controller.performTouch()
+        XCTAssertNil(progress.accessibilityValue)
+        try await Task.sleep(for: .milliseconds(1600))
+        XCTAssertEqual(progress.accessibilityValue, "正在思考")
+        progress.configure(controller, index: 3, name: "烛红", decorative: false, active: false)
+        XCTAssertFalse(progress.isUserInteractionEnabled)
+    }
+
     #if DEBUG
     @MainActor
     func testRealPlaybackThinkingEndingAndAvailableTapClips() async throws {
@@ -297,7 +365,7 @@ final class CharacterPlaybackTests: XCTestCase {
         XCTAssertEqual(Set(pack.availableIDs), expected)
         let knock = pack.isInstalled ? "45" : "04"
         let controller = GuiguiCharacterController()
-        let host = UIHostingController(rootView: GuiguiCharacterView(controller: controller))
+        let host = UIHostingController(rootView: GuiguiLegacyCharacterView(controller: controller))
         let window = UIWindow(windowScene: scene)
         window.rootViewController = host
         window.isHidden = false

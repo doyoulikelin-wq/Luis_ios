@@ -270,7 +270,8 @@ struct GuiguiBirthWindow: View {
                 .contentShape(.interaction, Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("点癸癸返回聊天")
+            .accessibilityLabel("\(store.spiritName)，返回聊天")
+            .accessibilityHint("轻点与\(store.spiritName)互动后回到聊天")
             .accessibilityIdentifier("birth.chat")
             Button("回到聊天", action: onChat)
                 .buttonStyle(.plain)

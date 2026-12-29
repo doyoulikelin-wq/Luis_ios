@@ -126,9 +126,13 @@ struct GuiguiSettings: View {
                             Button("回看使用指引", action: replayGuide).font(GuiguiType.text(.body))
                                 .accessibilityIdentifier("settings.guide")
                         }
-                        NavigationLink("癸癸的动作") { GuiguiActionPackView() }
-                            .font(GuiguiType.text(.body))
-                            .accessibilityIdentifier("settings.actions")
+                        NavigationLink {
+                            GuiguiActionPackView()
+                        } label: {
+                            LabeledContent("癸癸的动作", value: "经典预览")
+                        }
+                        .font(GuiguiType.text(.body))
+                        .accessibilityIdentifier("settings.actions")
                         Button("桌面小组件") { showingWidgetGuide = true }
                             .font(GuiguiType.text(.body))
                             .accessibilityIdentifier("settings.widgetGuide")
@@ -886,7 +890,7 @@ private struct GuiguiActionPackView: View {
 
     var body: some View {
         List {
-            GuiguiCharacterView(controller: character)
+            GuiguiLegacyCharacterView(controller: character)
                 .frame(width: 132, height: 142).frame(maxWidth: .infinity)
                 .listRowBackground(GuiguiStyle.stage)
             Section {
@@ -896,7 +900,7 @@ private struct GuiguiActionPackView: View {
                 .font(GuiguiType.text(.body).monospacedDigit())
                 .accessibilityIdentifier("actions.count")
             } footer: {
-                Text(pack.isInstalled ? "轻点癸癸，看看她的下一个动作。" : "内置 10 个常用动作。下载后，轻点癸癸就能看到更多动作。")
+                Text("轻点癸癸，预览经典动作。动作包只在此页使用，不影响小精灵。")
                     .font(GuiguiType.text(.footnote)).foregroundStyle(GuiguiStyle.secondary)
             }
             Section {

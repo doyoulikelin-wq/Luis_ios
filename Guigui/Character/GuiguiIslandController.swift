@@ -28,7 +28,8 @@ final class GuiguiIslandController: ObservableObject {
         }
     }
 
-    func refresh(enabled: Bool, phase: GuiguiIslandPhase, favorable: String?, validUntil: Date? = nil) {
+    func refresh(enabled: Bool, phase: GuiguiIslandPhase, favorable: String?, validUntil: Date? = nil,
+                 spiritIndex: Int) {
         guard enabled else { stop(); return }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
             stop()
@@ -48,34 +49,40 @@ final class GuiguiIslandController: ObservableObject {
             phase: phase, favorable: limited,
             validUntilEpoch: validUntil?.timeIntervalSince1970, wave: 0)
         let content = ActivityContent(state: state, staleDate: validUntil)
-        if let existing {
+        let attributes = GuiguiActivityAttributes(spiritIndex: spiritIndex)
+        // Only a matching portrait may receive this profile's reading.
+        if let existing, existing.attributes.portraitIndex == attributes.portraitIndex {
             if activity?.id != existing.id { observe(existing) }
             let current = latest ?? existing.content.state
             if current == state && existing.content.state == state { return }
             update(content, for: existing)
             return
         }
-        let attributes = GuiguiActivityAttributes(nickname: "癸癸")
         do {
             let fresh: Companion
             do {
                 fresh = try Companion.request(attributes: attributes, content: content, pushType: .token)
             } catch {
-                // Development or personal-team builds can lack the remote-push entitlement.
+                // Do not silently downgrade a push-enabled activity to local updates.
+                guard existing?.pushToken == nil else { throw error }
                 fresh = try Companion.request(attributes: attributes, content: content, pushType: nil)
             }
             observe(fresh)
             latest = state
-            status = nil
         } catch {
-            status = "实时活动暂未开启：\(error.localizedDescription)"
+            if existing != nil {
+                stop()
+                status = "小精灵切换失败，实时活动已暂停。下次刷新时重试。"
+            } else {
+                status = "实时活动暂未开启：\(error.localizedDescription)"
+            }
         }
     }
 
     func showCompanionPose() {
         guard let activity, activity.activityState == .active || activity.activityState == .stale else { return }
         var state = latest ?? activity.content.state
-        state.wave = state.wave == 1 ? 0 : 1
+        state.toggleWave()
         let until = state.validUntilEpoch.map(Date.init(timeIntervalSince1970:))
         update(ActivityContent(state: state, staleDate: until), for: activity)
     }

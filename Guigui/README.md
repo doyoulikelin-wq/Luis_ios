@@ -1,6 +1,6 @@
 # 癸癸 iPhone 应用
 
-当前工程为 1.0（24），支持 iOS 17 及以上。用 Xcode 26.3 打开 [Guigui.xcodeproj](Guigui.xcodeproj)，选择 `Guigui` 和 iPhone 模拟器。工程已生成，修改目标、版本号或资源配置时同步更新 [project.yml](project.yml) 和 Xcode 工程。开发设备如仅需本地实时活动，可用 `Guigui-LocalDevice` 方案。
+当前工程为 1.0（25），支持 iOS 17 及以上。用 Xcode 26.3 打开 [Guigui.xcodeproj](Guigui.xcodeproj)，选择 `Guigui` 和 iPhone 模拟器。工程已生成，修改目标、版本号或资源配置时同步更新 [project.yml](project.yml) 和 Xcode 工程。开发设备如仅需本地实时活动，可用 `Guigui-LocalDevice` 方案。
 
 [仓库更改日志](../README.md) · [后端与算法](https://github.com/doyoulikelin-wq/Luis_alg) · [原问道示例](../ios/README.md)
 
@@ -12,13 +12,23 @@
 
 **新建和切换对话**　在人理点左上角「＋」开始新对话。天机展开时先点左上角的下箭头收回。也可以从「对话记录」点「新对话」。底部的图片按钮仍用于添加附件。新建或切到另一段对话前，若有未发送的文字、图片、引用或待重试的问题，App 会先询问。取消可继续编辑，确认后清除未发送的内容，已保存的对话仍能从记录中打开。回答生成时，等它完成或先停止再新建。
 
-**人理空对话**　新开人理对话时，癸癸的小气泡默认显示「今天过得怎么样？」。回访时，如果「癸癸眼中的我」有新的问候，气泡就改用这句问候。
+**找到自己的小精灵**　还没填生日时，人理首页随机显示一只水墨精灵。点它上方的「填写你的真实生辰，找到你的专属小精灵哦～」就能打开生辰资料。保存后，精灵按生日的日干确定，时辰未知也可以。改生日后会重新匹配。
 
-问候气泡在癸癸上方。屏幕可用空间和字号相同时，问候出现、消失或换行，癸癸的位置、大小和点按区域都保持不变。短问候的气泡随文字收窄，长问候按可用宽度换行。右侧出现细条时，在气泡内上下滑动就能读到末行。点一下癸癸可以互动，动作结束后回到待机。
+| 日干 | 甲 | 乙 | 丙 | 丁 | 戊 | 己 | 庚 | 辛 | 壬 | 癸 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 精灵 | 蓁蓁 | 依依 | 夭夭 | 烛红 | 安如 | 知春 | 如霜 | 小星 | 潮生 | 癸癸 |
 
-点进输入框或开始听写时，问候和快问收起。如果只输入了空格或换行，且没有附图或主动选择引用，收起键盘后问候和快问会回到原位。点快问只发送题目，重新点进输入框仍可编辑原有空白和换行。
+**名字的由来**　点首页的「为什么你叫蓁蓁」打开图鉴，问题里的名字跟随当前精灵。点其他精灵可看对应的诗句和来历。图鉴在本机打开，不发送聊天消息，也不消耗三日快问。关闭后回到自己的精灵。
 
-**聊天中的癸癸**　点小癸癸可以互动。下拉它或点「展开癸癸」看完整角色，上滑或点「返回对话」收起。翻看旧消息后，点「回到最新回答」回到底部。
+**和精灵互动**　轻点让它跳跃，按住蓄力后松开，拖动手指引导它的视线。
+
+**人理空对话**　填过生日后，新开对话默认显示「今天过得怎么样？」。回访时，「癸癸眼中的我」有新问候就显示新内容。同一屏幕和字号下，问候出现、消失或换行时，精灵的位置、大小和点按区域保持不变。长问候可在气泡内上下滑动。
+
+点进输入框或开始听写时，普通问候和快问收起。未填生日的提示仍显示在精灵上方。如果只输入了空格或换行，且没有附图或主动选择引用，收起键盘后问候和快问会回到原位。点快问只发送题目，重新点进输入框仍可编辑原有空白和换行。
+
+**聊天中的精灵**　从最近回答左侧的精灵下拉，或点向下箭头，能展开精灵。点「返回对话」或从精灵周围的空白处上滑即可收起。翻看旧消息后，点「回到最新回答」回到底部。
+
+**灵动岛与锁屏**　资料齐全后，在设置中开启「灵动岛与锁屏显示喜用」。支持实时活动的设备会显示对应精灵的静态头像。长按灵动岛展开，点手形按钮摸摸精灵，再点一次切回原姿势。系统显示可能稍有延迟。
 
 ### 癸癸眼中的我
 
@@ -79,7 +89,7 @@
 | 人物与合盘 | [人物资料](App/GuiguiPairLibrary.swift) · [选人](App/GuiguiPairPage.swift) · [总分](App/GuiguiPairScore.swift) · [水墨绘制](App/GuiguiPairInk.swift) · [结果](App/GuiguiPairResult.swift) |
 | 合盘对话 | [聊天选人](App/GuiguiPairConversation.swift) · [相处建议](App/GuiguiPairAdvice.swift) · [追问与重试](App/GuiguiPairFollowup.swift) |
 | 聊天与媒体 | [输入](App/GuiguiChatComposer.swift) · [听写](App/GuiguiDictation.swift) · [图片](App/GuiguiChatMedia.swift) · [消息和出处](App/GuiguiTranscript.swift) |
-| 人理待机与最近回复 | [待机和点按互动](Character/GuiguiCharacter.swift) · [对话中的角色位置](App/GuiguiTranscript.swift) · [新建对话与展开角色](App/GuiguiHome.swift) |
+| 十天干精灵 | [日干与名字](App/GuiguiSpiritIdentity.swift) · [互动与图鉴](Character/InkSpirit.html) · [视图切换](Character/GuiguiSpirit.swift) · [首页与快问](App/GuiguiHome.swift) · [最近回复](App/GuiguiTranscript.swift) |
 | 天机卡片与展开 | [远岫与寸景](App/GuiguiTianjiReply.swift) · [原位展开和收回](App/GuiguiTianjiReader.swift) · [流光与水墨](App/GuiguiTianjiInk.swift) · [首页和输入框](App/GuiguiHome.swift) |
 | 选轮与阅读 | [横向星轨](App/GuiguiStarSky.swift) · [定位和阅读位置](App/GuiguiStarTrackStage.swift) · [问答配对](App/GuiguiStarTurn.swift) · [正文、追问和出处](App/GuiguiStarCard.swift) · [题签](App/GuiguiTopicClassifier.swift) |
 | App、小组件和实时活动的字体 | [字重与辅助字号](Shared/GuiguiType.swift) · [按需加载与刷新](App/GuiguiAppFonts.swift) · [回退与签名](#行楷简体) · [字体测试](Tests/GuiguiTypeTests.swift) |
@@ -89,7 +99,7 @@
 | 账号、喜用排名、用户管理 | [设置](App/GuiguiSettings.swift)、[管理员界面](App/GuiguiAdminView.swift)、[使用统计](App/GuiguiUsage.swift) |
 | 出生信息与排盘 | [命盘页面](App/GuiguiBirthWindow.swift)、[历法计算](Calendar/CalendarEngine.swift)、[历法资源](CalendarResources/) |
 | 命的形状与五层流盘 | [交互入口](Shape/GuiguiShapeWindow.swift)、[轨迹计算](Shape/OrbitEngine.swift)、[本命粒子分配](Shape/Resources/natal-particles.js)、[算法说明](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/shape) |
-| 角色、灵动岛与锁屏 | [动作播放](Character/GuiguiCharacter.swift)、[实时活动控制](Character/GuiguiIslandController.swift)、[时段同步](Calendar/IslandSync.swift)、[共享数据](Shared/)、[小组件](Island/) |
+| 角色、灵动岛与锁屏 | [角色控制与经典动作](Character/GuiguiCharacter.swift)、[实时活动控制](Character/GuiguiIslandController.swift)、[时段同步](Calendar/IslandSync.swift)、[共享数据](Shared/)、[小组件](Island/) |
 
 ## 生辰与首次使用
 
@@ -149,8 +159,9 @@ xcodebuild -project Guigui.xcodeproj -scheme Guigui -configuration Debug \
 - 用 [人物资料测试](Tests/GuiguiPairLibraryTests.swift)、[合盘选人测试](Tests/GuiguiPairConversationTests.swift)和[追问测试](Tests/GuiguiPairAdviceTests.swift)核对账号隔离、同名消歧、换人及提问范围。用[总分测试](Tests/GuiguiPairScoreTests.swift)核对本地结果。
 - 在独立模拟器上使用上面的合成流夹具，依次运行 `testOnlyCurrentPageExposesNavigation`、`testRenliSlidesBothWaysAndKeepsCharacterTarget` 和 `testWaterGuideAndWidgetReplay`，检查当前页按钮唯一、横滑后角色可点及引导可回放。再用 `testPairIncompleteThenCompleteSwapAndRetryFollowup` 检查补时辰、交换人选和重试。
 - 用 [StarTopicTests](Tests/StarTopicTests.swift) 的 `testPairQuestionDoesNotAssumeRomanceOrAWorkReading` 核对合盘题签与换题。在 [StarTurnTests](Tests/StarTurnTests.swift) 中，`testStarDetailSkipsOneWholeOpeningButCopiesTheOriginal` 核对重复首段和复制原文，`testStarDetailOnlyEquatesFullWidthStopsAndSemicolonsBetweenHanCharacters` 核对汉字间的标点差异，`testStarDetailKeepsQualificationsAndNonidenticalOpenings` 核对同段条件和不同开头。
-- 用 `testRenliIdleAndTouchWithoutDailyProps` 检查人理空对话、点按、切回和重启后的界面，用 `testRealPlaybackThinkingEndingAndAvailableTapClips` 核对待机、触摸动作与播放结束后的状态。
-- 用 `testPullCompanionFromConversationAndReturn` 检查对话中的小癸癸与返回路径。用 `testTianjiCardsKeepFollowUpAcrossPageBoundaryAndRestartAfterOrdinaryAnswer` 检查分页和日常回复前后的卡片样式。
+- 用 [GuiguiSpiritIdentityTests](Tests/GuiguiSpiritIdentityTests.swift) 检查生辰与精灵的匹配，用 [GuiguiIslandSpiritTests](Tests/GuiguiIslandSpiritTests.swift) 检查实时活动的头像和摸摸状态。用 `testBundledSpiritLoadsOfflineAndResumesAfterTouch` 复验离线加载、思考行画布和触摸后恢复。
+- 用 `testSpiritBirthInvitationAndNameGalleryStayLocal` 检查生辰提示、姓名问题和关闭图鉴后的快问。用 `testRenliIdleAndTouchWithoutDailyProps` 检查人理点按和重启，用 `testRealPlaybackThinkingEndingAndAvailableTapClips` 检查经典动作播放。
+- 用 `testPullCompanionFromConversationAndReturn` 检查对话中的精灵与返回路径。用 `testTianjiCardsKeepFollowUpAcrossPageBoundaryAndRestartAfterOrdinaryAnswer` 检查分页和日常回复前后的卡片样式。
 - 用 `testChatNewProtectsTextPhotosAndHourDraft` 检查新建时的草稿保护，用 `testMemorySwitchProtectsDraftAndTargetsExactOlderAnswer` 检查从搜索结果回到旧回答。
 - 用 `testMultiplePhotosAppendDeleteSwitchAndReopenHistory` 检查追加、单删、指定替换、两种视图和历史回读。用 `testStarMultiPhotoManualRetryKeepsExplicitRipple` 检查断流重试保留多图与原时辰引用。
 - 用 `testStarSwitchDuringStreamAndRetry` 和 `testStarManualRetryKeepsExplicitRipple` 核对生成中切换视图、断流重试与时辰引用。用 `testStarTrackReadingLockKeyboardAndReturn` 核对长文滚动、出处、复制与键盘收放。
@@ -165,9 +176,11 @@ python3 UITests/account_service_fixture.py --port 19738 --runner-env "$runner_en
 
 ## 随包资源
 
-[动作清单](Character/GuiguiCharacterAssets/animations.json) 保留 [114 个原始 WebP](Character/GuiguiCharacterAssets/clips/)。[构建脚本](Character/pack_actions.py) 仅将 01、03、04、15、44、48、74、76、110 和 113 复制到应用，约 56 MB，同时生成扩展文件大小和 SHA-256 清单。
+十只精灵的原图和互动脚本随 [InkSpirit.html](Character/InkSpirit.html) 打包，可离线使用。原人形角色仅在「设置 → 癸癸的动作」中供经典预览。下载或移除动作包不影响精灵。
 
-设置 → 癸癸的动作 → 下载完整动作包。通过[独立静态地址](https://github.com/doyoulikelin-wq/Luis_alg/blob/main/SERVER.md#癸癸动作下载)补齐 104 个动作，另需约 605 MB。每个文件校验后才保存，暂停或中断后从未完成的文件继续。下载完成后即可离线使用全部 114 个动作，移除后保留内置的 10 个。保留[角色素材署名与许可](Character/GuiguiCharacterAssets/ASSET-LICENSE.md)。
+经典角色的[动作清单](Character/GuiguiCharacterAssets/animations.json) 保留 [114 个原始 WebP](Character/GuiguiCharacterAssets/clips/)。[构建脚本](Character/pack_actions.py) 仅将 01、03、04、15、44、48、74、76、110 和 113 复制到应用，约 56 MB，同时生成扩展文件大小和 SHA-256 清单。
+
+在经典预览页点「下载完整动作包」，通过[独立静态地址](https://github.com/doyoulikelin-wq/Luis_alg/blob/main/SERVER.md#癸癸动作下载)补齐 104 个动作，另需约 605 MB。每个文件校验后才保存，暂停或中断后从未完成的文件继续。下载完成后即可离线使用全部 114 个动作，移除后保留内置的 10 个。保留[角色素材署名与许可](Character/GuiguiCharacterAssets/ASSET-LICENSE.md)。
 
 历法与地理资料许可见 [lunar](CalendarResources/lunar-MIT-LICENSE.txt) 和 [GeoNames](CalendarResources/GeoNames-LICENSE.txt)。
 
