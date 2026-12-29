@@ -3,6 +3,44 @@ import UIKit
 @testable import Guigui
 
 final class GuiguiPairFusionTests: XCTestCase {
+    func testPortraitsStartAtRestAndRetapWithoutResettingOrCancellingEachOther() {
+        let start = ContinuousClock.now
+        var left = PairSpiritMotion(at: start)
+        var right = PairSpiritMotion(at: start)
+        XCTAssertEqual(left.pose(at: start, seat: .upper, reduced: false), .init())
+        XCTAssertEqual(right.pose(at: start, seat: .lower, reduced: false), .init())
+        let tap = start + .seconds(1)
+        XCTAssertNotEqual(left.pose(at: tap, seat: .upper, reduced: false).lift,
+                          right.pose(at: tap, seat: .lower, reduced: false).lift)
+        left.tap(at: tap, reduced: false)
+        let again = tap + .milliseconds(160)
+        let airborne = left.pose(at: again, seat: .upper, reduced: false)
+        XCTAssertGreaterThan(airborne.lift, 8)
+        XCTAssertNil(right.tapped)
+        right.tap(at: again, reduced: false)
+        left.tap(at: again, reduced: false)
+        left.finish(tap)
+        XCTAssertEqual(left.tapped, again)
+        XCTAssertEqual(left.pose(at: again, seat: .upper, reduced: false), airborne)
+        XCTAssertGreaterThan(left.pose(at: again + .milliseconds(470), seat: .upper, reduced: false).squeeze, 0)
+        left.finish(again)
+        XCTAssertNil(left.tapped)
+        XCTAssertEqual(right.tapped, again)
+    }
+
+    func testReducedMotionRespondsWithLightOnly() {
+        let start = ContinuousClock.now
+        var motion = PairSpiritMotion(at: start)
+        motion.tap(at: start, reduced: true)
+        let pose = motion.pose(at: start + .milliseconds(150), seat: .lower, reduced: true)
+        XCTAssertGreaterThan(pose.light, 0)
+        XCTAssertEqual(pose.lift, 0)
+        XCTAssertEqual(pose.squeeze, 0)
+        XCTAssertEqual(pose.tilt, 0)
+        motion.finish(start)
+        XCTAssertEqual(motion.pose(at: start + .seconds(2), seat: .lower, reduced: true), .init())
+    }
+
     func testSpiritsUseEachParticipantsDayAndFaceTheirPartner() throws {
         func person(_ id: String, _ day: String) -> GuiguiPairPerson {
             GuiguiPairPerson(id: id, name: "林", profile: GuiguiProfile(pillars: ["day": "癸亥"]),

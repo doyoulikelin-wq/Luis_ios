@@ -81,7 +81,7 @@ struct GuiguiPairPage: View {
                 .guiguiPageControls(active: active)
                 .animation(nil, value: reading?.merging)
             if let reading {
-                GuiguiPairResult(match: reading.match, total: reading.total, flight: reading.flight)
+                GuiguiPairResult(match: reading.match, total: reading.total, flight: reading.flight, active: active)
                     .id(reading.id)
                     .allowsHitTesting(!reading.merging)
                     .accessibilityHidden(reading.merging)
