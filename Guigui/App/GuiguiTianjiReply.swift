@@ -129,7 +129,7 @@ struct GuiguiTianjiReply: View {
 
     private var excerpt: some View {
         Text(verbatim: summary)
-            .font(GuiguiType.text(.body)).lineSpacing(4)
+            .font(.custom("PingFangSC-Regular", size: 17, relativeTo: .body)).lineSpacing(4)
             .foregroundStyle(Color(red: 0.90, green: 0.96, blue: 1))
             .fixedSize(horizontal: false, vertical: true)
     }

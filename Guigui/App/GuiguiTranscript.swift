@@ -636,12 +636,17 @@ private struct StarParagraph: UIViewRepresentable {
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 6
         style.lineBreakStrategy = .pushOut
+        func answerFont(emphasis: Bool) -> UIFont {
+            let face = emphasis ? "PingFangSC-Semibold" : "PingFangSC-Regular"
+            let base = UIFont(name: face, size: 18) ?? .systemFont(ofSize: 18, weight: emphasis ? .semibold : .regular)
+            return UIFontMetrics(forTextStyle: .body).scaledFont(for: base)
+        }
         let content = NSMutableAttributedString(string: text, attributes: [
-            .font: GuiguiType.uiFont(18),
+            .font: answerFont(emphasis: false),
             .foregroundColor: UIColor(palette.ink),
             .paragraphStyle: style
         ])
-        let emphasis = GuiguiType.uiFont(18, emphasis: true)
+        let emphasis = answerFont(emphasis: true)
         let cyan = UIColor(red: 0.64, green: 0.92, blue: 1, alpha: 1)
         for match in Self.lead.matches(in: text, range: NSRange(location: 0, length: content.length)) {
             content.addAttributes([.font: emphasis, .foregroundColor: cyan], range: match.range)
