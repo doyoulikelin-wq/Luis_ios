@@ -35,34 +35,22 @@ html.stage,html.stage *,.gallery :is(.scene,.scene *,button,button *){
 #ink-ten-names .sense span{color:var(--cinnabar);padding-right:10px;line-height:1.1;border-right:1px solid var(--line)}
 #ink-ten-names .voice cite{display:block;font-style:normal;font-size:clamp(13px,3.4cqw,15px);letter-spacing:.025em;margin:5px 0 0;color:var(--source)}
 #ink-ten-names .pick small{font-size:12px;line-height:1.3;letter-spacing:.08em;color:var(--stem)}
-#ink-ten-names .acts{display:flex;align-items:center;justify-content:center;gap:clamp(1px,1.8cqw,12px);margin:8px auto 12px}
-#ink-ten-names .acts button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;min-width:44px;white-space:nowrap;padding:0 clamp(4px,2cqw,14px);font-size:clamp(15px,3.7cqw,17px);border-radius:24px;line-height:1.15}
-#ink-ten-names .acts svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.55}
-#ink-ten-names .acts .bounce{color:var(--cinnabar);background:color-mix(in srgb,var(--cinnabar) 8%,transparent);min-width:98px}
-#ink-ten-names .acts button:active{background:color-mix(in srgb,var(--cinnabar) 16%,transparent)}
-@media(hover:hover){#ink-ten-names .acts button:hover{color:var(--cinnabar);box-shadow:inset 0 0 0 1px var(--line)}}
-#ink-ten-names .rowpets{margin:0 auto;padding:12px 0 0;width:94%;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));border-top:1px solid var(--line);gap:6px 0}
+#ink-ten-names .rowpets{margin:12px auto 0;padding:12px 0 0;width:94%;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));border-top:1px solid var(--line);gap:6px 0}
 #ink-ten-names .pick{width:100%;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;position:relative;min-height:48px;padding:5px 0 7px;font-size:clamp(14px,2.55cqw,17px);line-height:1.2;transition:background-color .2s}
 #ink-ten-names .pick img{height:auto;width:min(72%,46px);aspect-ratio:1;object-fit:contain;pointer-events:none}
 #ink-ten-names .pick[aria-pressed="true"]{color:var(--cinnabar);background:color-mix(in srgb,var(--cinnabar) 7%, transparent)}
 #ink-ten-names .pick[aria-pressed="true"]:after{content:"";position:absolute;bottom:0px;left:32%;right:32%;height:2px;border-radius:60% 20% 80% 40%;background:var(--cinnabar);transform:rotate(-3deg)}
 @media(hover:hover){#ink-ten-names .pick:hover{background-color:color-mix(in srgb,var(--ink) 5%,transparent)}}
-@container(max-width:525px){#ink-ten-names .rowpets{grid-template-columns:repeat(5,minmax(0,1fr));padding-top:8px;width:90%;gap:3px 0}#ink-ten-names .pick img{width:38px}#ink-ten-names .acts{margin:6px auto 9px}}
-@container(max-width:438px){#ink-ten-names .acts button:not(.bounce) svg{display:none}}
+@container(max-width:525px){#ink-ten-names .rowpets{grid-template-columns:repeat(5,minmax(0,1fr));padding-top:8px;width:90%;gap:3px 0}#ink-ten-names .pick img{width:38px}}
 #ink-ten-names .story{max-width:25em;margin:12px auto 0;padding:0 3%;font-size:clamp(16px,4.25cqw,18px);line-height:1.6;letter-spacing:.025em;min-height:3.2em;text-wrap:balance}
 #ink-ten-names .sense span{flex-shrink:0}
 #ink-ten-names button:focus-visible{outline:2px solid var(--cinnabar);outline-offset:-2px}
 #ink-ten-names .rowpets{max-width:780px}
-@container(max-width:525px){
- #ink-ten-names .acts{display:grid;grid-template-columns:1fr 1fr 1.45fr 1fr 1fr;gap:2px;width:96%}
- #ink-ten-names .acts button{min-width:44px;padding:0;gap:3px}
- #ink-ten-names .acts .bounce{min-width:68px}
-}
 .stage,.stage body,.stage #ink-ten-names,.stage #ink-ten-names .paper,.stage #ink-ten-names .scene,.stage #ink-ten-names .hero{
  width:100%;height:100%;max-width:none;background:transparent;border-radius:0;padding:0;overflow:hidden;touch-action:none
 }
 .stage #ink-ten-names canvas{height:100%;mask-image:linear-gradient(to right,transparent,#000 6%,#000 94%,transparent)}
-.stage #ink-ten-names :is(.seal,.voice,.acts,.rowpets){display:none}
+.stage #ink-ten-names :is(.seal,.voice,.rowpets){display:none}
 @media(prefers-reduced-motion:reduce){#ink-ten-names .pick{transition:none}}
 </style>
 </head>
@@ -78,13 +66,6 @@ html.stage,html.stage *,.gallery :is(.scene,.scene *,button,button *){
    <cite>《诗经·周南·桃夭》第一章</cite>
    <p class="story"></p>
    <div class="sense"><span>阳火</span>蓁蓁，第一缕阳光给你！</div>
-  </div>
-  <div class="acts" role="group" aria-label="动作">
-   <button type="button" data-side="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3 9l5 5M3 9h12a5 5 0 0 1 0 10h-3"/></svg>左转</button>
-   <button type="button" data-height="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12 12 5l7 7m-7-7v14"/></svg>抬头</button>
-   <button type="button" class="bounce"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16Q12-9 20 16m-6-2 6 2 1-6M2 20h5m10 0h5"/></svg>跳一跳</button>
-   <button type="button" data-height="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7 7 7-7m-7 7V5"/></svg>低头</button>
-   <button type="button" data-side="1">右转<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 4 5 5-5 5m5-5H9a5 5 0 0 0 0 10h3"/></svg></button>
   </div>
   <div role="group" class="rowpets" aria-label="十天干小精灵"></div>
  </div>
@@ -904,16 +885,6 @@ html.stage,html.stage *,.gallery :is(.scene,.scene *,button,button *){
  for(const type of ['selectstart','dragstart','contextmenu'])document.addEventListener(type,e=>{
   if(!gallery||e.target.closest?.('.scene,button'))e.preventDefault()
  },true);
- for(const button of root.querySelectorAll('[data-side]'))button.addEventListener('click',()=>{
-  const dir=Number(button.dataset.side);
-  if(target?.mode==='preset')return follow(dir*abs(target.x),target.y,clock(),'preset');
-  target=null;swivel(dir,clock())
- });
- for(const button of root.querySelectorAll('[data-height]'))button.addEventListener('click',()=>{
-  const up=Number(button.dataset.height)>0;
-  follow(side()*(up?165:226),up?62:505,clock(),'preset')
- });
- $('.bounce').addEventListener('click',()=>react(side(),1));
  reduced.addEventListener('change',()=>{lastPaint=-1;wake()});
  function syncPlayback(){
   const stop=paused||document.hidden||!visible;
