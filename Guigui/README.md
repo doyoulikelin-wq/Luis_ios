@@ -143,6 +143,12 @@
 
 排查一条回答的出处时，先查看流式 `progress.sources` 和最终 `done.message.citations`。客户端的 `GuiguiCitation` 显示 `book` 和 `chapter`。模型测试、资料评注及索引核对在 [Luis_alg 的服务端](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/server) 进行，可对照 [LLM 说明](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/llm) 与 [资料目录](https://github.com/doyoulikelin-wq/Luis_alg/tree/main/materials)。更改服务端引用结构时需兼容已保存的历史对话。
 
+## 管理中心
+
+管理员在设置中选择「进入管理模式」。[模型线路](App/GuiguiAdminModels.swift)展示当前和备用的供应商、来源、模型、故障原因与恢复记录。管理员在前台时每 4 秒更新，故障会弹出提醒。点「查看密钥」，再次输入管理员登录密码后，原文最多显示 30 秒。切到后台立即收起。
+
+[全部登录和全部对话](App/GuiguiAdminRecords.swift)支持分页和搜索，点入一轮可读原文、天机详解和请求记录，点图片放大，再打开完整会话查看前后文。旧的账号详情与找回处理入口仍在[管理中心](App/GuiguiAdminView.swift)。
+
 ## 本地检查
 
 [自动检查](../.github/workflows/guigui.yml)运行 Node 测试，用 App 实际资源与后端主分支校验清浊结果，并在 iPhone 17 Pro 模拟器串行运行 GuiguiTests。模拟器测试附加 `GUIGUI_STREAM_TEST` 编译条件，档案和重试测试通过 URLProtocol 模拟响应。

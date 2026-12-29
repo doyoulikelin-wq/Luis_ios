@@ -34,6 +34,8 @@
 		29174CD0898E9FD74C444870 /* GuiguiSpiritIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B376D46572D204C61ED305BD /* GuiguiSpiritIdentity.swift */; };
 		2936A2008CADF288CBF6B392 /* GuiguiPairLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76F8CA63950844BA5AD5767A /* GuiguiPairLibrary.swift */; };
 		2AABC1C3214C2DD93506464F /* GuiguiActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83AC60799931E4780E407A1F /* GuiguiActivityAttributes.swift */; };
+		AB70FDE09EE9C515560DB457 /* GuiguiAdminModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB705E195AB9CBE5718B8FC1 /* GuiguiAdminModels.swift */; };
+		AB70FDE09EE9C515560DB45A /* GuiguiAdminRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB705E195AB9CBE5718B8FC4 /* GuiguiAdminRecords.swift */; };
 		2BC193E6CBB73A4ADB64E3E2 /* GuiguiAdminView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 858E91BF9A34D844D71F0F3E /* GuiguiAdminView.swift */; };
 		2CB54A387CBC1446101665E9 /* GuiguiQuickPrompts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E30CA572D5BACEF28BFD21DE /* GuiguiQuickPrompts.swift */; };
 		2DBDB963354EB4B3454862EA /* GuiguiCharacter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2261B143BF1A5A825C4D096D /* GuiguiCharacter.swift */; };
@@ -275,6 +277,8 @@
 		83AC60799931E4780E407A1F /* GuiguiActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiActivityAttributes.swift; sourceTree = "<group>"; };
 		84A0541FE8AC23BBEA864302 /* GuiguiPairFusion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiPairFusion.swift; sourceTree = "<group>"; };
 		857373EFD3D3804AD68837B2 /* GuiguiPairConversationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiPairConversationView.swift; sourceTree = "<group>"; };
+		AB705E195AB9CBE5718B8FC1 /* GuiguiAdminModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiAdminModels.swift; sourceTree = "<group>"; };
+		AB705E195AB9CBE5718B8FC4 /* GuiguiAdminRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiAdminRecords.swift; sourceTree = "<group>"; };
 		858E91BF9A34D844D71F0F3E /* GuiguiAdminView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiAdminView.swift; sourceTree = "<group>"; };
 		873CB153A143D866E1542ECC /* GuiguiHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuiguiHome.swift; sourceTree = "<group>"; };
 		8CE1B07A0089A4772A596FC6 /* guigui-orbit-bridge.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "guigui-orbit-bridge.js"; sourceTree = "<group>"; };
@@ -473,6 +477,8 @@
 		95A669B116B195451A4B5C78 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				AB705E195AB9CBE5718B8FC1 /* GuiguiAdminModels.swift */,
+				AB705E195AB9CBE5718B8FC4 /* GuiguiAdminRecords.swift */,
 				858E91BF9A34D844D71F0F3E /* GuiguiAdminView.swift */,
 				01D3FB5242F711BF4AFBB8D7 /* GuiguiAnswerStream.swift */,
 				F5947E817614AE64546D68B3 /* GuiguiAPI.swift */,
@@ -884,6 +890,8 @@
 				FDE3F12381F5BF6543525DCA /* GuiguiAPI.swift in Sources */,
 				2194211CC72BC95F548AC043 /* GuiguiActionPack.swift in Sources */,
 				2AABC1C3214C2DD93506464F /* GuiguiActivityAttributes.swift in Sources */,
+				AB70FDE09EE9C515560DB457 /* GuiguiAdminModels.swift in Sources */,
+				AB70FDE09EE9C515560DB45A /* GuiguiAdminRecords.swift in Sources */,
 				2BC193E6CBB73A4ADB64E3E2 /* GuiguiAdminView.swift in Sources */,
 				F4D45240B99367E37D89457C /* GuiguiAnswerStream.swift in Sources */,
 				20220B488D41F00E0CEF2473 /* GuiguiApp.swift in Sources */,

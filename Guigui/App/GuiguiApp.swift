@@ -132,6 +132,7 @@ private struct GuiguiSignedIn: View {
                 })
             }
         }
+        .modifier(AdminModelWatch(managing: $managing))
         .onChange(of: store.session?.role) { _, role in
             if role != "admin" { managing = false }
         }

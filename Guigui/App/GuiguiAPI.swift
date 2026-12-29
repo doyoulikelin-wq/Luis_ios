@@ -80,8 +80,9 @@ struct GuiguiAPI {
         }.value
     }
 
-    static func image(id: String, token: String) async throws -> Data {
-        let req = try makeRequest("GET", ["images", id], token: token, body: nil, accept: "image/jpeg")
+    static func image(id: String, token: String, asAdmin: Bool = false) async throws -> Data {
+        let path = asAdmin ? ["admin", "chat", "images", id] : ["images", id]
+        let req = try makeRequest("GET", path, token: token, body: nil, accept: "image/jpeg")
         let (data, response) = try await fetch(req)
         guard response.mimeType == "image/jpeg" else { throw GuiguiFailure.local("图片格式有误。") }
         return data
@@ -105,11 +106,18 @@ struct GuiguiAPI {
                                     queryItems: [URLQueryItem] = [], accept: String = "application/json") throws -> URLRequest {
         let url = path.reduce(base) { $0.appendingPathComponent($1) }
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        if !queryItems.isEmpty { components?.queryItems = queryItems }
+        if !queryItems.isEmpty {
+            components?.queryItems = queryItems
+            // The server parses form queries, where a literal "+" otherwise becomes a space.
+            if let encoded = components?.percentEncodedQuery, encoded.contains("+") {
+                components?.percentEncodedQuery = encoded.replacingOccurrences(of: "+", with: "%2B")
+            }
+        }
         guard let endpoint = components?.url else { throw GuiguiFailure.local("接口地址无效。") }
         var req = URLRequest(url: endpoint)
         req.httpMethod = method
         if path == ["me"] { req.timeoutInterval = 12 }
+        if path.starts(with: ["admin", "models"]) { req.timeoutInterval = 8 }
         if path == ["analytics", "consent"], let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String {
             req.setValue(build, forHTTPHeaderField: "X-Guigui-Build")
         }
