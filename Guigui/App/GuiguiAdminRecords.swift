@@ -16,6 +16,18 @@ private struct TurnRecord: Decodable, Identifiable {
             struct Call: Decodable {
                 let model, purpose: String
                 let total_tokens: Int?
+                let issue: String?
+                let format_retry: Bool?
+
+                var issueLabel: String? {
+                    switch issue {
+                    case "invalid_format": return "输出格式错误"
+                    case "invalid_tool_call": return "工具参数异常"
+                    case "truncated": return "输出被截断"
+                    case "refusal": return "模型拒答或内容拦截"
+                    default: return nil
+                    }
+                }
             }
             let calls: [Call]?
         }
@@ -192,19 +204,33 @@ private struct AttemptInfo: View {
             Text(adminDate(attempt.started_at)).foregroundStyle(.secondary)
             if let ms = attempt.response_ms { Text("耗时 \(ms) 毫秒") }
             if let error = attempt.error_code { Text(error).foregroundStyle(GuiguiStyle.errorText) }
-            if let ip = attempt.request_ip { Text("请求 IP  " + ip) }
-            if let at = attempt.login_at { Text("登录时间  " + adminDate(at)) }
-            if let ip = attempt.login_ip { Text("登录 IP  " + ip) }
             if let calls = attempt.usage?.calls {
                 ForEach(calls.indices, id: \.self) { index in
                     let call = calls[index]
                     let purpose = ["routing": "意图识别", "answer": "回答", "summary": "摘要"][call.purpose] ?? call.purpose
-                    Text(purpose + " · " + call.model + (call.total_tokens.map { " · \($0) tokens" } ?? ""))
-                        .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("第\(index + 1)次 · " + purpose + (call.format_retry == true ? " · 自动重试" : ""))
+                            .fontWeight(.medium)
+                        if let issue = call.issueLabel {
+                            Text(issue).foregroundStyle(GuiguiStyle.errorText)
+                        }
+                        Text(call.model + (call.total_tokens.map { " · \($0) tokens" } ?? ""))
+                            .foregroundStyle(.secondary)
+                    }.font(.footnote.monospacedDigit()).padding(.top, 3)
                 }
             }
+            if let ip = attempt.request_ip { address("请求 IP", ip) }
+            if let at = attempt.login_at { Text("登录时间  " + adminDate(at)).font(.footnote.monospacedDigit()) }
+            if let ip = attempt.login_ip { address("登录 IP", ip) }
         }.font(.subheadline.monospacedDigit()).textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true).padding(.vertical, 4)
+    }
+
+    private func address(_ label: String, _ ip: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).foregroundStyle(.secondary)
+            Text(verbatim: ip)
+        }.font(.footnote.monospacedDigit())
     }
 }
 
